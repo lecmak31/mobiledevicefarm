@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Farm agent — adb-connection watchdog on the phone side.
+
+  Exists for the one case where the computer is helpless: when adb stops working,
+  there's no way to send a repair command. The phone is then the only side that
+  can do anything.
+
+  Why an app, not a script launched via adb: we checked it live — a process
+  detached with `setsid` does NOT survive an `adbd` restart. The script would
+  disable debugging and have no way to turn it back on. The app process is not a
+  child of adbd, so it finishes the job.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.mdf.agent">
+
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="33" />
+
+    <!-- Toggles debugging. Granted once, via adb:
+         pm grant dev.mdf.agent android.permission.WRITE_SECURE_SETTINGS -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application android:label="MDF Agent" android:allowBackup="false">
+        <activity android:name=".StatusActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Foreground service: the system kills it far less often than a
+             regular one, and a watchdog useless after an hour is no watchdog. -->
+        <service android:name=".WatchdogService" android:exported="false" />
+
+        <receiver android:name=".RestoreAdbReceiver" android:exported="false" />
+
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

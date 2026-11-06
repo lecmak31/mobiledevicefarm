@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MobileDeviceFarm</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      /*
+        Theme set BEFORE the first paint.
+
+        ThemeProvider does the same, but only in an effect after React mounts
+        - a dark-mode user would otherwise see a flash of white
+        background. This script is deliberately blocking and runs before <body>.
+
+        No stored choice leaves the document without the attribute, i.e. in
+        automatic mode driven by prefers-color-scheme in CSS.
+      */
+      try {
+        var stored = localStorage.getItem('mdf.theme');
+        if (stored === 'dark' || stored === 'light') {
+          document.documentElement.setAttribute('data-theme', stored);
+        }
+        var lang = localStorage.getItem('mdf.language');
+        if (lang === 'pl' || lang === 'en') {
+          document.documentElement.lang = lang;
+        }
+      } catch (e) {
+        /* Private window or blocked site data - automatic mode stays. */
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

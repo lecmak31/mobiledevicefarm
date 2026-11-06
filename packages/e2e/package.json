@@ -1,0 +1,20 @@
+{
+  "name": "@mdf/e2e",
+  "version": "0.4.4",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "echo 'E2E uruchamia si\u0119 na \u017cywej farmie: pnpm e2e' && exit 0",
+    "e2e": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@mdf/server": "workspace:*",
+    "@types/node": "^22.20.1",
+    "playwright": "^1.63.0",
+    "typescript": "^5.7.3",
+    "vitest": "3.2.7",
+    "drizzle-orm": "0.45.2"
+  }
+}

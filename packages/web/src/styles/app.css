@@ -1,0 +1,173 @@
+@import "tailwindcss";
+
+/*
+  Light/dark theme via semantic tokens, not a `dark:` variant
+  on every class.
+
+  The UI has ~450 color-class uses. Adding a `dark:` counterpart to each
+  would mean 450 spots to miss on the next change - and a missed one
+  only surfaces when someone enables dark mode and sees a white rectangle.
+  Instead colors are named by ROLE (`surface`, `muted`, `border`),
+  and the theme swaps the values in one place.
+
+  `data-theme` on <html> is set by ThemeProvider. No attribute means
+  automatic mode, driven by `prefers-color-scheme`.
+*/
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  /* Brand colors - constant regardless of theme. */
+  --color-brand-red: #DC0032;
+  --color-brand-red-dark: #B80029;
+  --color-brand-navy: #1A1F71;
+  --color-brand-navy-light: #2A2F81;
+
+  --font-family-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Semantic tokens - names registered here, values below. */
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-content: var(--content);
+  --color-content-muted: var(--content-muted);
+  --color-content-faint: var(--content-faint);
+  --color-brand-surface: var(--brand-surface);
+  --color-brand-content: var(--brand-content);
+
+  /*
+    State colors: warning, error, success, info.
+
+    Tailwind palettes (`amber-50`, `red-50`...) are fixed, so a light warning
+    tile glowed on a dark background like a flashlight - the "Needs attention"
+    bar on the dashboard was cream on navy. A state must be a token, just like
+    surface and content.
+  */
+  --color-warn-surface: var(--warn-surface);
+  --color-warn-border: var(--warn-border);
+  --color-warn-content: var(--warn-content);
+  --color-danger-surface: var(--danger-surface);
+  --color-danger-border: var(--danger-border);
+  --color-danger-content: var(--danger-content);
+  --color-ok-surface: var(--ok-surface);
+  --color-ok-border: var(--ok-border);
+  --color-ok-content: var(--ok-content);
+  --color-info-surface: var(--info-surface);
+  --color-info-border: var(--info-border);
+  --color-info-content: var(--info-content);
+  --color-accent-surface: var(--accent-surface);
+  --color-accent-content: var(--accent-content);
+}
+
+/* Light theme - the default. */
+:root {
+  --canvas: #F8FAFC;
+  --surface: #FFFFFF;
+  --surface-raised: #F1F5F9;
+  --border-subtle: #F1F5F9;
+  --border-strong: #CBD5E1;
+  --content: #0F172A;
+  --content-muted: #64748B;
+  --content-faint: #94A3B8;
+  --warn-surface: #FFFBEB;
+  --warn-border: #FDE68A;
+  --warn-content: #92400E;
+  --danger-surface: #FEF2F2;
+  --danger-border: #FECACA;
+  --danger-content: #B91C1C;
+  --ok-surface: #F0FDF4;
+  --ok-border: #BBF7D0;
+  --ok-content: #15803D;
+  --info-surface: #EFF6FF;
+  --info-border: #BFDBFE;
+  --info-content: #1D4ED8;
+  --accent-surface: #FAF5FF;
+  --accent-content: #7E22CE;
+
+  --brand-surface: #1A1F71;
+  --brand-content: #FFFFFF;
+
+  color-scheme: light;
+}
+
+/*
+  Automatic mode: with no `data-theme` attribute we follow the system setting.
+  The selector excludes an explicitly chosen light theme so the user choice wins
+  over the system preference.
+*/
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas: #0B1120;
+    --surface: #131C2E;
+    --surface-raised: #1C2740;
+    --border-subtle: #1E293B;
+    --border-strong: #334155;
+    --content: #E2E8F0;
+    --content-muted: #94A3B8;
+    --content-faint: #64748B;
+    /*
+      In dark mode a state carries a dimmed background and LIGHT text - the opposite
+      of light mode. Flipping only the background would leave dark text on dark.
+    */
+    --warn-surface: #2A2113;
+    --warn-border: #4D3A17;
+    --warn-content: #FCD34D;
+    --danger-surface: #2C1618;
+    --danger-border: #4C1D22;
+    --danger-content: #FCA5A5;
+    --ok-surface: #12241A;
+    --ok-border: #1C4030;
+    --ok-content: #6EE7B7;
+    --info-surface: #141F35;
+    --info-border: #1E3A5F;
+    --info-content: #93C5FD;
+    --accent-surface: #201733;
+    --accent-content: #D8B4FE;
+
+    --brand-surface: #131C2E;
+    --brand-content: #E2E8F0;
+
+    color-scheme: dark;
+  }
+}
+
+/* Explicit dark-theme choice - wins over the system preference. */
+:root[data-theme="dark"] {
+  --canvas: #0B1120;
+  --surface: #131C2E;
+  --surface-raised: #1C2740;
+  --border-subtle: #1E293B;
+  --border-strong: #334155;
+  --content: #E2E8F0;
+  --content-muted: #94A3B8;
+  --content-faint: #64748B;
+  /*
+    In dark mode a state carries a dimmed background and LIGHT text - the opposite
+    of light mode. Flipping only the background would leave dark text on dark.
+  */
+  --warn-surface: #2A2113;
+  --warn-border: #4D3A17;
+  --warn-content: #FCD34D;
+  --danger-surface: #2C1618;
+  --danger-border: #4C1D22;
+  --danger-content: #FCA5A5;
+  --ok-surface: #12241A;
+  --ok-border: #1C4030;
+  --ok-content: #6EE7B7;
+  --info-surface: #141F35;
+  --info-border: #1E3A5F;
+  --info-content: #93C5FD;
+  --accent-surface: #201733;
+  --accent-content: #D8B4FE;
+  --brand-surface: #131C2E;
+  --brand-content: #E2E8F0;
+
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--canvas);
+  color: var(--content);
+}

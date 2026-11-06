@@ -1,0 +1,1 @@
+ALTER TABLE "devices" ADD COLUMN "connection_state" varchar(30);

@@ -1,0 +1,178 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderScreen } from '../helpers/render.js';
+
+const removeMock = vi.fn();
+const setPasswordMock = vi.fn();
+const listMock = vi.fn();
+const updateMock = vi.fn();
+const registerMock = vi.fn();
+const teamsMock = vi.fn();
+
+vi.mock('../../src/lib/api.js', () => ({
+  userApi: {
+    list: () => listMock(),
+    update: (id: string, d: unknown) => updateMock(id, d),
+    remove: (id: string) => removeMock(id),
+    setPassword: (id: string, password: string) => setPasswordMock(id, password),
+  },
+  teamApi: { list: () => teamsMock() },
+  auth: { register: (d: unknown) => registerMock(d) },
+  // The screen reads the custom identifier-field label via usePublicInfo.
+  publicApi: { info: () => Promise.resolve({}) },
+}));
+
+const { default: AdminUsers } = await import('../../src/pages/AdminUsers.js');
+
+const USER = {
+  id: 'u1',
+  email: 'anna@example.com',
+  name: 'Anna',
+  role: 'tester',
+  teamId: null,
+  isActive: true,
+  lastLoginAt: null,
+};
+
+/**
+ * User management.
+ *
+ * Since signup was closed this is the only place anyone can get an account — the
+ * screen must carry that, along with role and team, since they determine what the
+ * person sees at all.
+ */
+describe('Ekran zarządzania użytkownikami', () => {
+  beforeEach(() => {
+    listMock.mockReset().mockResolvedValue({ users: [USER] });
+    updateMock.mockReset().mockResolvedValue({ user: USER });
+    registerMock.mockReset().mockResolvedValue({ user: USER });
+    teamsMock.mockReset().mockResolvedValue({ teams: [{ id: 'z1', name: 'Zespół A' }] });
+  });
+
+  it('pokazuje użytkowników z rolą i stanem', async () => {
+    renderScreen(<AdminUsers />);
+    expect(await screen.findByText('Anna')).toBeInTheDocument();
+    expect(screen.getByText('anna@example.com')).toBeInTheDocument();
+  });
+
+  it('zakłada konto z rolą i zespołem', async () => {
+    renderScreen(<AdminUsers />);
+
+    await userEvent.type(await screen.findByLabelText(/^e-?mail$/i), 'nowy@example.com');
+    await userEvent.type(screen.getByLabelText(/^nazwa|^name$/i), 'Nowy');
+    await userEvent.type(screen.getByLabelText(/hasło tymczasowe|temporary password/i), 'tymczasoweHaslo123');
+
+    await userEvent.click(screen.getByRole('button', { name: /dodaj użytkownika|add user/i }));
+
+    await waitFor(() => expect(registerMock).toHaveBeenCalled());
+    const data = registerMock.mock.calls[0][0];
+    expect(data.email).toBe('nowy@example.com');
+    // Without a chosen role an account gets the lowest — raising privileges should
+    // be deliberate.
+    expect(data.role).toBe('viewer');
+  });
+
+  it('zmienia rolę', async () => {
+    renderScreen(<AdminUsers />);
+    // The name in the label distinguishes the row field from the one in the
+    // account-creation form — for the test and for a screen reader alike.
+    const role = await screen.findByLabelText(/rola: anna|role: anna/i);
+    await userEvent.selectOptions(role, 'team-lead');
+    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('u1', { role: 'team-lead' }));
+  });
+
+  it('dezaktywuje konto', async () => {
+    renderScreen(<AdminUsers />);
+    await userEvent.click(await screen.findByRole('button', { name: /dezaktywuj|deactivate/i }));
+
+    await waitFor(() => expect(updateMock).toHaveBeenCalledWith('u1', { isActive: false }));
+  });
+
+  it('pokazuje błąd, gdy adres jest już zajęty', async () => {
+    // Without a message the form looks as if nothing happened.
+    registerMock.mockRejectedValue(new Error('User with this email already exists'));
+    renderScreen(<AdminUsers />);
+
+    await userEvent.type(await screen.findByLabelText(/^e-?mail$/i), 'anna@example.com');
+    await userEvent.type(screen.getByLabelText(/^nazwa|^name$/i), 'Anna');
+    await userEvent.type(screen.getByLabelText(/hasło tymczasowe|temporary password/i), 'tymczasoweHaslo123');
+    await userEvent.click(screen.getByRole('button', { name: /dodaj użytkownika|add user/i }));
+
+    expect(await screen.findByText(/already exists|istnieje/i)).toBeInTheDocument();
+  });
+
+  /**
+   * Role description right at the point of choosing.
+   *
+   * The reference at the top of the screen explains roles, but the role is assigned
+   * in the row — and that's where you need to know what you're picking. Without it
+   * "viewer" looks like a full account until someone tries to take a phone.
+   */
+  it('opcje roli niosą krótki opis, nie samą nazwę', async () => {
+    renderScreen(<AdminUsers />);
+    await screen.findByText('anna@example.com');
+
+    const options = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(options.some((o) => o?.includes('viewer') && /view only|tylko podgląd/i.test(o))).toBe(true);
+    expect(options.some((o) => o?.includes('tester') && /works on phones|praca na telefonach/i.test(o))).toBe(true);
+  });
+
+  it('formularz nowego konta też opisuje role', async () => {
+    // This is where a new account is decided: a role picked "by eye" ends up as a
+    // person who sees phones but can't take them.
+    renderScreen(<AdminUsers />);
+    await screen.findByText('anna@example.com');
+
+    const form = screen.getAllByRole('combobox')[0];
+    const options = [...form.querySelectorAll('option')].map((o) => o.textContent);
+    expect(options.every((o) => o?.includes('—')), 'któraś opcja bez opisu').toBe(true);
+  });
+
+  it('pod wyborem widać, co znaczy obecna rola', async () => {
+    renderScreen(<AdminUsers />);
+    await screen.findByText('anna@example.com');
+
+    // The mock account has the `tester` role.
+    expect(screen.getAllByText(/works on phones|praca na telefonach/i).length).toBeGreaterThan(0);
+  });
+
+
+  /**
+   * Setting a password for someone who forgot theirs.
+   *
+   * The farm can't send email, so without this the only option was deleting the
+   * account and signing up again — which loses the role and team.
+   */
+  it('nadaje hasło wskazanemu koncie', async () => {
+    setPasswordMock.mockReset().mockResolvedValue({ message: 'Password set' });
+    renderScreen(<AdminUsers />);
+
+    const row = (await screen.findAllByRole('row'))[1];
+    await userEvent.click(
+      within(row).getByRole('button', { name: /nadaj hasło|set password/i })
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByRole('textbox'), 'noweHaslo8');
+    await userEvent.click(within(dialog).getByRole('button', { name: /zapisz|save/i }));
+
+    await waitFor(() => expect(setPasswordMock).toHaveBeenCalled());
+    expect(setPasswordMock.mock.calls[0][1]).toBe('noweHaslo8');
+  });
+
+  it('nie nadaje hasła po rezygnacji', async () => {
+    setPasswordMock.mockReset();
+    renderScreen(<AdminUsers />);
+
+    const row = (await screen.findAllByRole('row'))[1];
+    await userEvent.click(
+      within(row).getByRole('button', { name: /nadaj hasło|set password/i })
+    );
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: /anuluj|cancel/i }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(setPasswordMock).not.toHaveBeenCalled();
+  });
+});

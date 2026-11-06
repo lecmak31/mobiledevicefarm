@@ -1,0 +1,902 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { screen, waitFor, within, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { render } from '@testing-library/react';
+import { MemoryRouter, Routes, Route } from 'react-router';
+import { I18nProvider } from '../../src/lib/i18n/index.js';
+import { ThemeProvider } from '../../src/lib/theme.js';
+
+const api = {
+  get: vi.fn(),
+  acquire: vi.fn(),
+  release: vi.fn(),
+  keyevent: vi.fn(),
+  inputText: vi.fn(),
+  scrcpyText: vi.fn(),
+  openUrl: vi.fn(),
+  getClipboard: vi.fn(),
+  scrcpyClipboard: vi.fn(),
+  rotate: vi.fn(),
+  screenPower: vi.fn(),
+  panels: vi.fn(),
+  reboot: vi.fn(),
+  getAccessibility: vi.fn(),
+  setAccessibility: vi.fn(),
+  dumpAccessibilityTree: vi.fn(),
+  a11yAudit: vi.fn(),
+  listApps: vi.fn(),
+  launchApp: vi.fn(),
+  uninstallApp: vi.fn(),
+  shell: vi.fn(),
+  logcat: vi.fn(),
+  screenshot: vi.fn(),
+  startRecording: vi.fn(),
+  stopRecording: vi.fn(),
+  getInfo: vi.fn(),
+  update: vi.fn(),
+  setWifi: vi.fn(),
+  setBluetooth: vi.fn(),
+  listFiles: vi.fn(),
+  pullFile: vi.fn(() => '/plik'),
+  deleteFile: vi.fn(),
+  getRemoteDebugStatus: vi.fn(),
+  enableRemoteDebug: vi.fn(),
+  disableRemoteDebug: vi.fn(),
+  listForwards: vi.fn(),
+  listReverses: vi.fn(),
+  createForward: vi.fn(),
+  removeForward: vi.fn(),
+  createReverse: vi.fn(),
+  removeReverse: vi.fn(),
+  streamTicket: vi.fn(),
+};
+
+const feedback = { submit: vi.fn().mockResolvedValue({ ok: true }) };
+vi.mock('../../src/lib/api.js', () => ({
+  deviceApi: api,
+  feedbackApi: feedback,
+  getToken: () => 'token',
+}));
+
+let testRole = 'admin';
+vi.mock('../../src/lib/auth-context.js', () => ({
+  useAuth: () => ({ user: { id: 'u1', name: 'Anna', role: testRole } }),
+}));
+
+// The screen preview has its own unit tests (audio scheduling, layout);
+// here we care about the tabs around it.
+vi.mock('../../src/components/device/ScreenViewer.js', () => ({
+  default: () => <div data-testid="podglad" />,
+}));
+
+// Farm settings: controllable from the test (pinned apps). Same pattern as
+// `testRole` — a mutable variable closed over in the mock factory.
+let pinnedApps: string[] = [];
+vi.mock('../../src/lib/settings-context.js', () => ({
+  useSettingsOptional: () => ({ settings: { 'apps.pinned': pinnedApps } }),
+  useSettings: () => ({ settings: { 'apps.pinned': pinnedApps }, definitions: {}, loading: false, save: async () => {} }),
+  SettingsProvider: ({ children }: { children: unknown }) => children,
+  useHiddenNav: () => [],
+}));
+
+const { default: DeviceControl } = await import('../../src/pages/DeviceControl.js');
+const { NavGuardProvider, useNavGuard } = await import('../../src/lib/nav-guard.js');
+
+/**
+ * Stand-in for the nav bar: a click asks the guard about the transition, exactly
+ * like the links in `Layout`. We ignore the result — in the real bar "true" holds
+ * the link back, but here there's nothing to hold; what matters is that the guard
+ * was asked.
+ */
+function NavProbe({ to }: { to: string }) {
+  const { run } = useNavGuard();
+  return (
+    <button type="button" onClick={() => run(to)}>
+      GO_ELSEWHERE
+    </button>
+  );
+}
+
+function renderControl() {
+  return render(
+    <MemoryRouter initialEntries={['/devices/SERIAL1']}>
+      <ThemeProvider>
+        <I18nProvider>
+          <Routes>
+            <Route path="/devices/:serial" element={<DeviceControl />} />
+            {/* Wyjście z ekranu prowadzi na listę — test musi mieć dokąd wyjść. */}
+            <Route path="/" element={<div data-testid="lista" />} />
+          </Routes>
+        </I18nProvider>
+      </ThemeProvider>
+    </MemoryRouter>
+  );
+}
+
+/**
+ * Leaving the screen releases the device after 200 ms. Without waiting, the timer
+ * fires after the test environment is torn down and vitest reports it as an error
+ * — not an app bug, just cleanup after ourselves.
+ */
+afterEach(async () => {
+  await new Promise((r) => setTimeout(r, 250));
+});
+
+beforeEach(() => {
+  testRole = 'admin';
+});
+
+async function openTab(name: RegExp) {
+  await userEvent.click(await screen.findByRole('button', { name: name }));
+}
+
+/**
+ * Device control.
+ *
+ * Eight tabs around the screen preview. Each calls different provider routes, so
+ * the test checks that a tab opens at all and sends what it promises — because a
+ * bug in any of them ends as "nothing happens".
+ */
+describe('Ekran sterowania urządzeniem', () => {
+  beforeEach(() => {
+    Object.values(api).forEach((f) => (f as ReturnType<typeof vi.fn>).mockReset?.());
+
+    api.get.mockResolvedValue({
+      device: {
+        id: 'd1',
+        serial: 'SERIAL1',
+        model: 'Pixel 7',
+        manufacturer: 'Google',
+        status: 'online',
+        streamUrl: 'ws://127.0.0.1:28004',
+        metadata: null,
+        tags: [],
+      },
+      activeSession: { id: 'moja-sesja', userId: 'u1', userName: 'Anna' },
+    });
+    api.acquire.mockResolvedValue({ session: { id: 's1' }, streamUrl: 'ws://x', nextBooking: null });
+    // Leaving the screen releases the device — the stub must return a promise,
+    // since the code attaches `.catch` to it.
+    api.release.mockResolvedValue({ message: 'Device released' });
+    // Release now asks for confirmation; in jsdom `confirm` returns false by
+    // default, which would block the release — so we confirm automatically.
+    window.confirm = vi.fn(() => true);
+    api.getAccessibility.mockResolvedValue({
+      fontScale: 1, density: 450, physicalDensity: 450, densityOverridden: false,
+      colorInversion: false, highContrast: false,
+      animationsDisabled: false, daltonizer: -1, darkMode: false, talkback: false,
+      magnification: false, boldText: false, extraDim: false, captions: false,
+      monoAudio: false, longPressTimeout: null, interactionTimeout: null,
+      magnificationScale: 2,
+    });
+    api.listApps.mockResolvedValue({ apps: ['com.example.app'] });
+    api.shell.mockResolvedValue({ output: 'wynik polecenia' });
+    api.logcat.mockResolvedValue({ lines: ['09-05 10:00:00 I/Test: linia'] });
+    api.getInfo.mockResolvedValue({
+      network: { wifi: true, bluetooth: false },
+      battery: { level: 80 },
+      storage: {},
+    });
+    api.listFiles.mockResolvedValue({ files: [{ name: 'pobrane', isDir: true, size: 0 }] });
+    api.getRemoteDebugStatus.mockResolvedValue({ enabled: false });
+    api.listForwards.mockResolvedValue({ forwards: [] });
+    api.listReverses.mockResolvedValue({ reverses: [] });
+  });
+
+  it('wczytuje urządzenie i pokazuje podgląd', async () => {
+    renderControl();
+    expect(await screen.findByTestId('podglad')).toBeInTheDocument();
+    expect(api.get).toHaveBeenCalledWith('SERIAL1');
+  });
+
+  it('wysyła klawisz z zakładki narzędzi', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    await userEvent.click(await screen.findByRole('button', { name: /● |ekran główny|home/i }));
+    await waitFor(() => expect(api.keyevent).toHaveBeenCalled());
+  });
+
+  it('Tab przy fokusie na ramce idzie do telefonu, a Shift+Tab z niej wychodzi', async () => {
+    // The frame calls `keyevent(...).catch(...)` — the stub must be a promise.
+    api.keyevent.mockResolvedValue({});
+    renderControl();
+    const frame = (await screen.findByTestId('podglad')).closest('[tabindex]') as HTMLElement;
+
+    // Tab doesn't escape to the browser — it goes to the phone as KEYCODE_TAB (61).
+    fireEvent.keyDown(frame, { key: 'Tab' });
+    await waitFor(() => expect(api.keyevent).toHaveBeenCalledWith('SERIAL1', 61));
+
+    // Shift+Tab stays an escape hatch: it doesn't go to the phone, it moves focus on.
+    api.keyevent.mockClear();
+    fireEvent.keyDown(frame, { key: 'Tab', shiftKey: true });
+    expect(api.keyevent).not.toHaveBeenCalled();
+  });
+
+  it('wpisuje tekst na urządzeniu', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    await userEvent.type(await screen.findByPlaceholderText(/tekst do wpisania|text to type/i), 'abc');
+    await userEvent.click(screen.getByRole('button', { name: /^(wpisz|type)$/i }));
+
+    await waitFor(() => expect(api.scrcpyText).toHaveBeenCalledWith('SERIAL1', 'abc'));
+  });
+
+  it('otwiera zakładkę informacji o urządzeniu', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    await openTab(/^(urządzenie|device)$/i);
+    await waitFor(() => expect(api.getInfo).toHaveBeenCalledWith('SERIAL1'));
+  });
+
+  it('otwiera zakładkę plików i wchodzi do katalogu', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    await openTab(/^(pliki|files)$/i);
+    await waitFor(() => expect(api.listFiles).toHaveBeenCalled());
+    expect(await screen.findByText('pobrane')).toBeInTheDocument();
+  });
+
+  it('błąd instalacji APK pokazuje dialog aplikacji, nie natywny alert', async () => {
+    // Install goes through a raw fetch (not the mocked api) — we fake an error
+    // response and check the message is surfaced through the app dialog.
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: false, status: 415, json: async () => ({}) }) as unknown as typeof fetch;
+    const alertMock = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    try {
+      renderControl();
+      await screen.findByTestId('podglad');
+      await openTab(/^(aplikacje|apps)$/i);
+
+      const input = document.querySelector('input[type="file"][accept=".apk"]') as HTMLInputElement;
+      const apk = new File(['x'], 'build.apk', { type: 'application/vnd.android.package-archive' });
+      fireEvent.change(input, { target: { files: [apk] } });
+
+      const dialog = await screen.findByRole('dialog');
+      expect(
+        within(dialog).getByText(/installation failed|instalacja nie powiodła/i)
+      ).toBeInTheDocument();
+      expect(alertMock).not.toHaveBeenCalled();
+
+      await userEvent.click(within(dialog).getByRole('button', { name: /^(close|zamknij)$/i }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    } finally {
+      globalThis.fetch = origFetch;
+      alertMock.mockRestore();
+    }
+  });
+
+  it('restart do recovery ostrzega i wysyła tryb', async () => {
+    renderControl();
+    await screen.findByTestId('podglad'); // Tools tab by default
+    await userEvent.click(screen.getByRole('button', { name: /^(reboot|restart)$/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    // System (default) — no warning.
+    expect(within(dialog).queryByText(/leaves android|wychodzi z androida/i)).not.toBeInTheDocument();
+
+    await userEvent.selectOptions(within(dialog).getByRole('combobox'), 'recovery');
+    expect(within(dialog).getByText(/leaves android|wychodzi z androida/i)).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: /^(reboot|restart)$/i }));
+    await waitFor(() => expect(api.reboot).toHaveBeenCalledWith('SERIAL1', 'recovery'));
+  });
+
+  it('zwykły restart do systemu nie wysyła trybu', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+    await userEvent.click(screen.getByRole('button', { name: /^(reboot|restart)$/i }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^(reboot|restart)$/i }));
+    await waitFor(() => expect(api.reboot).toHaveBeenCalledWith('SERIAL1', undefined));
+  });
+
+  it('po restarcie pokazuje nakładkę na podglądzie zamiast zamrożonej klatki', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+    await userEvent.click(screen.getByRole('button', { name: /^(reboot|restart)$/i }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: /^(reboot|restart)$/i }));
+
+    expect(
+      await screen.findByText(/rebooting the device|restartuję urządzenie/i)
+    ).toBeInTheDocument();
+  });
+
+  it('otwiera zakładkę aplikacji', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    await openTab(/^(aplikacje|apps)$/i);
+    await waitFor(() => expect(api.listApps).toHaveBeenCalled());
+  });
+
+  it('wynosi przypięte aplikacje (z ustawień) na górę listy', async () => {
+    // Pinning is configured in farm settings (apps.pinned), matched by package
+    // prefix.
+    pinnedApps = ['com.example.bank'];
+    api.listApps.mockResolvedValue({
+      apps: [
+        'com.zzz.inna',
+        'com.example.bank.quality',
+        'com.aaa.pierwsza',
+      ],
+    });
+    renderControl();
+    await screen.findByTestId('podglad');
+    await openTab(/^(aplikacje|apps)$/i);
+
+    const pinned = await screen.findByText('com.example.bank.quality');
+    const other = screen.getByText('com.zzz.inna');
+    // the SECOND one is pinned in the data, but on the list it must come before "com.zzz.inna".
+    expect(
+      pinned.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('wykonuje polecenie w powłoce', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    await openTab(/^(powłoka|shell)$/i);
+    const field = await screen.findByRole('textbox');
+    await userEvent.type(field, 'getprop{enter}');
+
+    await waitFor(() => expect(api.shell).toHaveBeenCalledWith('SERIAL1', 'getprop'));
+    expect(await screen.findByText(/wynik polecenia/)).toBeInTheDocument();
+  });
+
+  it('pobiera logcat', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    await openTab(/^logcat$/i);
+    await waitFor(() => expect(api.logcat).toHaveBeenCalled());
+  });
+
+  it('otwiera zakładkę dostępności i przełącza czytnik', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    await openTab(/^(dostępność|accessibility)$/i);
+    await waitFor(() => expect(api.getAccessibility).toHaveBeenCalled());
+
+    const toggle = await screen.findByRole('switch', { name: /talkback/i });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await userEvent.click(toggle);
+    await waitFor(() => expect(api.setAccessibility).toHaveBeenCalledWith('SERIAL1', { talkback: true }));
+  });
+
+  it('włączenie TalkBacka przy wyłączonym dźwięku proponuje podsłuch i włącza go po potwierdzeniu', async () => {
+    // The screen reader speaks aloud — without audio in the preview you hear nothing.
+    renderControl();
+    await screen.findByTestId('podglad');
+    // Tools tab by default — audio starts off.
+    expect(screen.getByText(/sound: off|dźwięk: wył/i)).toBeInTheDocument();
+
+    await openTab(/^(dostępność|accessibility)$/i);
+    await waitFor(() => expect(api.getAccessibility).toHaveBeenCalled());
+    await userEvent.click(await screen.findByRole('switch', { name: /talkback/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText(/turn on audio to hear talkback|włączyć dźwięk/i)
+    ).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: /turn on audio|włącz dźwięk/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await openTab(/^(narzędzia|tools)$/i);
+    expect(screen.getByText(/sound: on|dźwięk: wł/i)).toBeInTheDocument();
+  });
+
+  it('odmowa w propozycji dźwięku nie włącza podsłuchu (TalkBack i tak działa)', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+    await openTab(/^(dostępność|accessibility)$/i);
+    await waitFor(() => expect(api.getAccessibility).toHaveBeenCalled());
+    await userEvent.click(await screen.findByRole('switch', { name: /talkback/i }));
+
+    // TalkBack toggles independently of the audio decision.
+    await waitFor(() => expect(api.setAccessibility).toHaveBeenCalledWith('SERIAL1', { talkback: true }));
+
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: /not now|nie teraz/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await openTab(/^(narzędzia|tools)$/i);
+    expect(screen.getByText(/sound: off|dźwięk: wył/i)).toBeInTheDocument();
+  });
+
+  it('wyłączenie TalkBacka proponuje zdjęcie dźwięku, który sam pod niego włączył', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+    await openTab(/^(dostępność|accessibility)$/i);
+    await waitFor(() => expect(api.getAccessibility).toHaveBeenCalled());
+
+    // Enable TalkBack → confirm listening in (audio becomes "ours").
+    await userEvent.click(await screen.findByRole('switch', { name: /talkback/i }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /turn on audio|włącz dźwięk/i })
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    // Disable TalkBack → offer to turn the audio off.
+    await userEvent.click(await screen.findByRole('switch', { name: /talkback/i }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/turn off audio too|wyłączyć też dźwięk/i)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: /turn off audio|wyłącz dźwięk/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await openTab(/^(narzędzia|tools)$/i);
+    expect(screen.getByText(/sound: off|dźwięk: wył/i)).toBeInTheDocument();
+  });
+
+  it('nie proponuje zdjęcia dźwięku włączonego niezależnie od TalkBacka', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    // Audio turned on manually in Tools — not via TalkBack.
+    await userEvent.click(screen.getByRole('button', { name: /sound: off|dźwięk: wył/i }));
+    expect(screen.getByText(/sound: on|dźwięk: wł/i)).toBeInTheDocument();
+
+    await openTab(/^(dostępność|accessibility)$/i);
+    await waitFor(() => expect(api.getAccessibility).toHaveBeenCalled());
+
+    // Audio is already on → enabling TalkBack offers nothing.
+    await userEvent.click(await screen.findByRole('switch', { name: /talkback/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Disabling TalkBack doesn't either — we didn't turn the audio on.
+    await userEvent.click(await screen.findByRole('switch', { name: /talkback/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  /**
+   * Accessibility toggles look the same regardless of description length.
+   *
+   * TalkBack carries a whole paragraph — how to use the screen reader via the
+   * preview — while the other items have one sentence. As a flex item the toggle
+   * gave up space to that paragraph: measured 16.8 px instead of 40 px in the
+   * browser, with the knob poking 1.2 px past its track. jsdom doesn't compute
+   * layout, so the measurement was done in Chrome; here we just guard the class
+   * that holds the size.
+   */
+  /**
+   * Settings added for EN 301 549 / WCAG 2.2.
+   *
+   * Each matches a barrier the farm couldn't reproduce before: magnification,
+   * display size and reaction times. The test guards what's easiest to break — the
+   * shape of the request sent to the phone.
+   */
+  it('liczy rozmiar wyświetlacza z gęstości fabrycznej, a domyślny resetuje', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+    await openTab(/^(dostępność|accessibility)$/i);
+    await waitFor(() => expect(api.getAccessibility).toHaveBeenCalled());
+
+    // 450 dpi × 1.15 — the same as Android's "Display size" screen.
+    await userEvent.click(await screen.findByRole('button', { name: /^(large|duży)$/i }));
+    await waitFor(() =>
+      expect(api.setAccessibility).toHaveBeenCalledWith('SERIAL1', { density: 518 })
+    );
+
+    // Returning to default is `wm density reset`, not a number — otherwise we'd
+    // leave an override on the phone pretending to be the factory state.
+    await userEvent.click(await screen.findByRole('button', { name: /^(default|domyślny)$/i }));
+    await waitFor(() =>
+      expect(api.setAccessibility).toHaveBeenCalledWith('SERIAL1', { resetDensity: true })
+    );
+  });
+
+  it('czas na reakcję wysyła null zamiast zgadywanej liczby', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+    await openTab(/^(dostępność|accessibility)$/i);
+    await waitFor(() => expect(api.getAccessibility).toHaveBeenCalled());
+
+    await userEvent.click(await screen.findByRole('button', { name: '30 s' }));
+    await waitFor(() =>
+      expect(api.setAccessibility).toHaveBeenCalledWith('SERIAL1', { interactionTimeout: 30000 })
+    );
+  });
+
+  it('nie ściska przełącznika, gdy opis jest długi', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    await openTab(/^(dostępność|accessibility)$/i);
+    await waitFor(() => expect(api.getAccessibility).toHaveBeenCalled());
+
+    const talkback = await screen.findByRole('switch', { name: /talkback/i });
+    const shortDesc = screen.getByRole('switch', { name: /color inversion/i });
+
+    expect(talkback.className).toContain('shrink-0');
+    // Both off, so a difference in classes would mean a difference in appearance.
+    expect(talkback.className).toBe(shortDesc.className);
+  });
+
+  it('otwiera zakładkę zdalnego debugowania', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    await openTab(/zdalne debugowanie|remote debug/i);
+    await waitFor(() => expect(api.getRemoteDebugStatus).toHaveBeenCalled());
+  });
+
+  /**
+   * Copying the command without a clipboard.
+   *
+   * `navigator.clipboard` exists only in a secure context, so a farm opened over
+   * plain http from the network doesn't have it. The button then threw and looked
+   * broken from outside — yet the command sits right there on screen, ready to
+   * select.
+   */
+  it('mówi, co zrobić, gdy schowka nie ma', async () => {
+    api.getRemoteDebugStatus.mockResolvedValue({
+      enabled: true,
+      connectCommand: 'adb connect 192.168.1.50:5555',
+    });
+
+    renderControl();
+    await screen.findByTestId('podglad');
+    await openTab(/zdalne debugowanie|remote debug/i);
+
+    await userEvent.click(await screen.findByRole('button', { name: /^copy$/i }));
+
+    expect(await screen.findByText(/https|schowek/i)).toBeInTheDocument();
+  });
+  /**
+   * Leaving the screen doesn't wait for the phone to be cleaned up.
+   *
+   * Release uninstalls the session's apps, clears the clipboard, closes apps and
+   * returns to the home screen — a dozen-odd adb round-trips, measured at 1.9 s on
+   * a phone with eleven apps open. Navigation used to wait for it, so after
+   * clicking back the user watched the phone they no longer use for two more
+   * seconds.
+   *
+   * The release stub deliberately never resolves: if the screen waited on it again,
+   * the test would hang on a list that isn't there.
+   */
+  it('wychodzi na listę, nie czekając na zwolnienie urządzenia', async () => {
+    api.release.mockImplementation(() => new Promise(() => {}));
+
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    // The deferred release from the previous test fires 200 ms after the library
+    // tears down its tree — i.e. during this test. We wait it out so we don't
+    // count someone else's release as our own.
+    await new Promise((r) => setTimeout(r, 300));
+    api.release.mockClear();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /back to the device list/i })
+    );
+    // We confirm the release in the app dialog (it replaced the native confirm).
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /release device/i })
+    );
+
+    expect(await screen.findByTestId('lista')).toBeInTheDocument();
+    expect(api.release).toHaveBeenCalledWith('SERIAL1');
+  });
+
+  it('zwolnienie z oceną wysyła feedback (a bez oceny — nie)', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+    await new Promise((r) => setTimeout(r, 300)); // wait out the deferred release
+    api.release.mockClear();
+    feedback.submit.mockClear();
+
+    await userEvent.click(screen.getByRole('button', { name: /back to the device list/i }));
+    const dialog = await screen.findByRole('dialog');
+    // Click the 4th star (aria-label "4 out of 5").
+    await userEvent.click(within(dialog).getByRole('button', { name: /^4 out of 5$/i }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /release device/i }));
+
+    await waitFor(() =>
+      expect(feedback.submit).toHaveBeenCalledWith('SERIAL1', { rating: 4, comment: undefined })
+    );
+
+    // The unmount timer must not release the same device twice: with an admin
+    // account a second `DELETE` would close someone else's session if they managed
+    // to take the phone in that second.
+    await new Promise((r) => setTimeout(r, 300));
+    expect(api.release).toHaveBeenCalledTimes(1);
+  });
+
+});
+
+/**
+ * Nav guard.
+ *
+ * Leaving the screen via the tab bar (not "Back"/"Release") quietly gave the phone
+ * back — no prompt, no feedback. Now a transition via the bar is taken over by the
+ * same modal as "Release", and after confirming it leads where the operator wanted,
+ * not hard-coded to the list.
+ */
+describe('Strażnik nawigacji', () => {
+  function renderWithGuard() {
+    return render(
+      <MemoryRouter initialEntries={['/devices/SERIAL1']}>
+        <ThemeProvider>
+          <I18nProvider>
+            <NavGuardProvider>
+              <NavProbe to="/audit" />
+              <Routes>
+                <Route path="/devices/:serial" element={<DeviceControl />} />
+                <Route path="/" element={<div data-testid="lista" />} />
+                <Route path="/audit" element={<div data-testid="audyt" />} />
+              </Routes>
+            </NavGuardProvider>
+          </I18nProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    );
+  }
+
+  it('przejmuje przejście przez pasek modalem, zamiast zwolnić po cichu', async () => {
+    renderWithGuard();
+    await screen.findByTestId('podglad');
+    await new Promise((r) => setTimeout(r, 300)); // wait out the deferred release
+    api.release.mockClear();
+
+    await userEvent.click(screen.getByRole('button', { name: /GO_ELSEWHERE/ }));
+
+    // Instead of quietly leaving, it shows the release modal and releases nothing yet.
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByTestId('audyt')).not.toBeInTheDocument();
+    expect(api.release).not.toHaveBeenCalled();
+  });
+
+  it('po potwierdzeniu zwalnia i idzie tam, gdzie operator chciał', async () => {
+    renderWithGuard();
+    await screen.findByTestId('podglad');
+    await new Promise((r) => setTimeout(r, 300));
+    api.release.mockClear();
+
+    await userEvent.click(screen.getByRole('button', { name: /GO_ELSEWHERE/ }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: /release device/i }));
+
+    // The bar's target, not the list: confirming leads to /audit.
+    expect(await screen.findByTestId('audyt')).toBeInTheDocument();
+    expect(api.release).toHaveBeenCalledWith('SERIAL1');
+  });
+
+  it('rezygnacja z modalu zostawia na miejscu i nie zwalnia', async () => {
+    renderWithGuard();
+    await screen.findByTestId('podglad');
+    await new Promise((r) => setTimeout(r, 300));
+    api.release.mockClear();
+
+    await userEvent.click(screen.getByRole('button', { name: /GO_ELSEWHERE/ }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: /cancel/i }));
+
+    expect(screen.queryByTestId('audyt')).not.toBeInTheDocument();
+    expect(screen.getByTestId('podglad')).toBeInTheDocument();
+    expect(api.release).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Releasing the device when the tab closes.
+ *
+ * This used to go through `sendBeacon`, which can't send an auth header — the
+ * request came back 401 and the phone stayed busy until the idle timeout kicked in.
+ * It showed with two tabs: closing the second one blocked the device for everyone,
+ * even though nobody was using it.
+ */
+describe('Zwolnienie przy zamknięciu karty', () => {
+  it('wysyła DELETE z nagłówkiem uwierzytelnienia', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    window.dispatchEvent(new Event('pagehide'));
+
+    const call = fetchMock.mock.calls.find(([url]) =>
+      String(url).includes('/devices/SERIAL1/control')
+    );
+    expect(call, 'brak żądania zwolnienia').toBeDefined();
+
+    const [, options] = call!;
+    expect(options.method).toBe('DELETE');
+    expect(options.keepalive).toBe(true);
+    expect(options.headers.Authorization).toBe('Bearer token');
+  });
+
+  /**
+   * A standalone window with just the screen.
+   *
+   * It only makes sense with your own session: without it the provider won't issue
+   * a stream ticket, so the window would open black. The window name contains the
+   * serial so a second click returns to the open window instead of multiplying
+   * previews of the same phone.
+   */
+  it('otwiera podgląd w osobnym oknie, jedno okno na telefon', async () => {
+    const open = vi.fn();
+    vi.stubGlobal('open', open);
+    renderControl();
+
+    await userEvent.click(await screen.findByRole('button', { name: /separate window/i }));
+
+    expect(open).toHaveBeenCalledTimes(1);
+    const [url, name, features] = open.mock.calls[0];
+    expect(url).toBe('/devices/SERIAL1/screen');
+    expect(name).toBe('mdf-screen-SERIAL1');
+    expect(features).toContain('popup=yes');
+    vi.unstubAllGlobals();
+  });
+
+  /**
+   * The button's placement, not just its existence.
+   *
+   * The standalone window used to sit above the preview and take its own row —
+   * height denied to the phone screen, the one thing on this view worth the space.
+   * In the header bar it costs nothing, since the bar already has the height of the
+   * release button. The test guards the adjacency so the row doesn't return at the
+   * next layout change.
+   */
+  it('trzyma osobne okno w pasku nagłówka, nie nad podglądem', async () => {
+    renderControl();
+
+    const separate = await screen.findByRole('button', { name: /separate window/i });
+    const releaseBtn = await screen.findByRole('button', { name: /release device/i });
+
+    expect(separate.parentElement).toBe(releaseBtn.parentElement);
+  });
+
+  it('nie proponuje osobnego okna przy cudzej sesji', async () => {
+    api.get.mockResolvedValue({
+      device: {
+        id: 'd1', serial: 'SERIAL1', model: 'Pixel 7', manufacturer: 'Google',
+        status: 'busy', streamUrl: 'ws://127.0.0.1:28004', metadata: null, tags: [],
+      },
+      activeSession: { userId: 'ktos-inny', userName: 'Bartek' },
+    });
+    renderControl();
+
+    await screen.findByText(/Pixel 7/);
+    expect(screen.queryByRole('button', { name: /separate window/i })).not.toBeInTheDocument();
+  });
+
+
+  /**
+   * Device taken over elsewhere.
+   *
+   * There's one session per phone, so opening it in a second window closes the
+   * first. The window that lost its session kept showing the image, and only the
+   * first action needing a session ended with the baffling "no access to the
+   * stream".
+   */
+  it('mówi o przejęciu urządzenia i nie zwalnia cudzej sesji', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.get.mockResolvedValue({
+      device: {
+        id: 'd1', serial: 'SERIAL1', model: 'Pixel 7', manufacturer: 'Google',
+        status: 'busy', streamUrl: 'ws://127.0.0.1:28004', metadata: null, tags: [],
+      },
+      activeSession: { id: 'moja-sesja', userId: 'u1', userName: 'Anna' },
+    });
+
+    const { unmount } = renderControl();
+    await screen.findByTestId('podglad');
+
+    // from now on another session holds the device
+    api.get.mockResolvedValue({
+      device: {
+        id: 'd1', serial: 'SERIAL1', model: 'Pixel 7', manufacturer: 'Google',
+        status: 'busy', streamUrl: 'ws://127.0.0.1:28004', metadata: null, tags: [],
+      },
+      activeSession: { id: 'inna-sesja', userId: 'u1', userName: 'Anna' },
+    });
+
+    await vi.advanceTimersByTimeAsync(16_000);
+
+    expect(await screen.findByText(/taken over elsewhere/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('podglad')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /separate window/i })).not.toBeInTheDocument();
+
+    // leaving such a window must not close the session that now holds the phone
+    api.release.mockClear();
+    unmount();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(api.release).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('pozwala przejąć urządzenie ponownie', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    api.get.mockResolvedValue({
+      device: {
+        id: 'd1', serial: 'SERIAL1', model: 'Pixel 7', manufacturer: 'Google',
+        status: 'busy', streamUrl: 'ws://127.0.0.1:28004', metadata: null, tags: [],
+      },
+      activeSession: { id: 'moja-sesja', userId: 'u1', userName: 'Anna' },
+    });
+
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    api.get.mockResolvedValue({
+      device: {
+        id: 'd1', serial: 'SERIAL1', model: 'Pixel 7', manufacturer: 'Google',
+        status: 'busy', streamUrl: 'ws://127.0.0.1:28004', metadata: null, tags: [],
+      },
+      activeSession: { id: 'inna-sesja', userId: 'u1', userName: 'Anna' },
+    });
+    await vi.advanceTimersByTimeAsync(16_000);
+    await screen.findByText(/taken over elsewhere/i);
+
+    api.acquire.mockResolvedValue({
+      session: { id: 'nowa-sesja', userId: 'u1' }, streamUrl: 'ws://x', nextBooking: null,
+    });
+    vi.useRealTimers();
+    await userEvent.click(screen.getByRole('button', { name: /take over again/i }));
+
+    expect(await screen.findByTestId('podglad')).toBeInTheDocument();
+    expect(screen.queryByText(/taken over elsewhere/i)).not.toBeInTheDocument();
+  });
+
+});
+
+/**
+ * A role without control rights.
+ *
+ * An account with the `viewer` role saw the phone on the list, entered it, and got
+ * a raw "Insufficient permissions" — a message that says neither what's wrong nor
+ * what to do. The screen should say it in plain terms and not offer actions that
+ * will be refused anyway.
+ */
+describe('Urządzenie oglądane rolą bez sterowania', () => {
+  beforeEach(() => {
+    Object.values(api).forEach((f) => (f as ReturnType<typeof vi.fn>).mockReset?.());
+    api.get.mockResolvedValue({
+      device: {
+        id: 'd1', serial: 'SERIAL1', model: 'Pixel 7', manufacturer: 'Google',
+        status: 'online', streamUrl: 'ws://127.0.0.1:28004', metadata: null, tags: [],
+      },
+      activeSession: null,
+    });
+    api.getInfo.mockResolvedValue({
+      network: { wifi: true, bluetooth: false }, battery: { level: 80 }, storage: {},
+    });
+    // Leaving the screen releases the device for this role too — the stub must
+    // return a promise, since the code attaches `.catch` to it.
+    api.release.mockResolvedValue({ message: 'Device released' });
+    testRole = 'viewer';
+  });
+
+  it('wyjaśnia ograniczenie zamiast pokazywać błąd uprawnień', async () => {
+    renderControl();
+
+    expect(await screen.findByText(/cannot take over this phone/i)).toBeInTheDocument();
+    expect(screen.getByText(/requires the tester role/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Insufficient permissions/i)).not.toBeInTheDocument();
+  });
+
+  it('nie próbuje przejmować urządzenia', async () => {
+    // The request would come back 403 anyway — all it gave was a contentless message.
+    renderControl();
+    await screen.findByText(/cannot take over this phone/i);
+
+    expect(api.acquire).not.toHaveBeenCalled();
+  });
+
+  it('nie proponuje zakładek, które zmieniają coś na telefonie', async () => {
+    renderControl();
+    await screen.findByText(/cannot take over this phone/i);
+
+    expect(screen.queryByRole('button', { name: /^tools$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^shell$/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('podglad')).not.toBeInTheDocument();
+  });
+});

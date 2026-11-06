@@ -1,0 +1,283 @@
+import { beforeAll, afterAll, beforeEach, afterEach, describe, expect, it } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { eq } from 'drizzle-orm';
+import { buildApp } from '../src/app.js';
+import { db } from '../src/db/client.js';
+import { devices, deviceSessions, deviceBookings, sessionArtifacts } from '../src/db/schema.js';
+import { createUser } from './helpers/users.js';
+import { commonPoolId, resetDatabase } from './helpers/db.js';
+import { setSetting } from '../src/services/settings.service.js';
+import { expireIdleSessions } from '../src/services/session-timeout.service.js';
+import { runBookingScheduler } from '../src/services/booking.service.js';
+import { env } from '../src/config/env.js';
+
+describe('Sesje iOS i wyjątki sprzątania', () => {
+  let app: FastifyInstance;
+  let token: string;
+  let otherToken: string;
+  let adminToken: string;
+  let userId: string;
+  let apps: string[];
+  let calls: { url: string; body?: { bundle?: string; voiceOver?: boolean } }[];
+  let failApps: boolean;
+  let voiceOver: boolean;
+  let failVoiceOver: boolean;
+  let loseVoiceOverResponse: boolean;
+  const realFetch = globalThis.fetch;
+  const realCleanup = env.DEVICE_CLEANUP_ENABLED;
+  beforeAll(async () => { app = await buildApp(); });
+  afterAll(async () => { await app.close(); });
+  afterEach(() => { globalThis.fetch = realFetch; env.DEVICE_CLEANUP_ENABLED = realCleanup; });
+  beforeEach(async () => {
+    await resetDatabase();
+    env.DEVICE_CLEANUP_ENABLED = true;
+    const login = async (email: string, role: 'tester' | 'admin' = 'tester') => {
+      const user = await createUser({ email, name: email, password: 'securePassword123' }, { role });
+      const res = await app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: { email, password: 'securePassword123' } });
+      return { user, token: res.json().accessToken as string };
+    };
+    const first = await login('first@example.com');
+    userId = first.user.id;
+    token = first.token;
+    otherToken = (await login('other@example.com')).token;
+    adminToken = (await login('admin@example.com', 'admin')).token;
+    await db.insert(devices).values({ serial: 'IOS1', platform: 'ios', status: 'online', poolId: await commonPoolId() });
+    apps = ['pl.baseline'];
+    calls = [];
+    failApps = false;
+    voiceOver = false;
+    failVoiceOver = false;
+    loseVoiceOverResponse = false;
+    globalThis.fetch = (async (input, init) => {
+      const url = String(input);
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+      calls.push({ url, body });
+      if (url.endsWith('/accessibility')) {
+        if (failVoiceOver) return Response.json({ error: 'offline' }, { status: 502 });
+        const changed = body && body.voiceOver !== voiceOver;
+        if (body) voiceOver = body.voiceOver;
+        if (body && loseVoiceOverResponse) throw new Error('lost response');
+        return Response.json({ voiceOver, changed: Boolean(changed) });
+      }
+      if (url.endsWith('/apps')) return failApps ? new Response('error', { status: 502 }) : Response.json({ apps: apps.map(bundle => ({ bundle })) });
+      return Response.json({ ok: true });
+    }) as typeof fetch;
+  });
+  const acquire = (auth = token) => app.inject({ method: 'POST', url: '/api/v1/ios/IOS1/acquire', headers: { authorization: `Bearer ${auth}` } });
+  const release = (sessionId: string, auth = token) => app.inject({ method: 'POST', url: '/api/v1/ios/IOS1/release', headers: { authorization: `Bearer ${auth}` }, payload: { sessionId } });
+  const removed = () => calls.filter(c => c.url.endsWith('/uninstall')).map(c => c.body?.bundle);
+  const accessibility = (state: unknown, auth = token) => app.inject({ method: 'POST', url: '/api/v1/ios/IOS1/accessibility', headers: { authorization: `Bearer ${auth}` }, payload: state });
+
+  it('odczyt nie wymaga sesji, ale zmiana wymaga własnej; cudza sesja pozostaje nietknięta', async () => {
+    const read = await app.inject({ method: 'GET', url: '/api/v1/ios/IOS1/accessibility', headers: { authorization: `Bearer ${token}` } });
+    expect(read.json()).toMatchObject({ voiceOver: false });
+    expect((await accessibility({ voiceOver: true })).statusCode).toBe(403);
+    await acquire();
+    expect((await accessibility({ voiceOver: true }, otherToken)).statusCode).toBe(403);
+    expect(voiceOver).toBe(false);
+    expect(calls.filter(c => c.body && c.url.endsWith('/accessibility'))).toHaveLength(0);
+  });
+
+  it.each([{ voiceOver: 'true' }, { voiceOver: 1 }, {}, { voiceOver: true, zoom: true }])('odrzuca błędną zmianę: %j', async body => {
+    await acquire();
+    expect((await accessibility(body)).statusCode).toBe(400);
+    expect(calls.some(c => c.url.endsWith('/accessibility'))).toBe(false);
+  });
+
+  it.each([false, true])('przy zwolnieniu przywraca stan %s sprzed pierwszej zmiany i zachowuje pozostałe metadane', async initial => {
+    voiceOver = initial;
+    const id = (await acquire()).json().sessionId;
+    expect((await accessibility({ voiceOver: !initial })).statusCode).toBe(200);
+    await accessibility({ voiceOver: initial });
+    await accessibility({ voiceOver: !initial });
+    let [session] = await db.select().from(deviceSessions);
+    expect(session.metadata?.iosAccessibilityBaseline).toEqual({ voiceOver: initial });
+    expect(session.metadata?.appBaseline).toEqual(['pl.baseline']);
+    await release(id);
+    expect(voiceOver).toBe(initial);
+    [session] = await db.select().from(deviceSessions);
+    expect(session.metadata?.restoredAccessibility).toEqual(['voiceOver']);
+  });
+
+  it('bez poprawnego odczytu nie zapisuje fałszywej migawki i nie zmienia telefonu', async () => {
+    await acquire();
+    failVoiceOver = true;
+    expect((await accessibility({ voiceOver: true })).statusCode).toBe(502);
+    expect((await db.select().from(deviceSessions))[0].metadata?.iosAccessibilityBaseline).toBeUndefined();
+    expect(calls.some(c => c.url.endsWith('/accessibility') && c.body)).toBe(false);
+  });
+
+  it('utrata odpowiedzi po zmianie zachowuje migawkę i pozwala ją odtworzyć', async () => {
+    const id = (await acquire()).json().sessionId;
+    loseVoiceOverResponse = true;
+    expect((await accessibility({ voiceOver: true })).statusCode).toBe(502);
+    expect(voiceOver).toBe(true);
+    expect((await db.select().from(deviceSessions))[0].metadata?.iosAccessibilityBaseline).toEqual({ voiceOver: false });
+    loseVoiceOverResponse = false;
+    await release(id);
+    expect(voiceOver).toBe(false);
+  });
+
+  it('przy wyłączonym sprzątaniu zachowuje ustawienie; bez zmian w sesji nie dotyka VoiceOver', async () => {
+    let id = (await acquire()).json().sessionId;
+    voiceOver = true;
+    await release(id);
+    expect(voiceOver).toBe(true);
+    expect(calls.some(c => c.url.endsWith('/accessibility'))).toBe(false);
+    id = (await acquire()).json().sessionId;
+    await accessibility({ voiceOver: false });
+    env.DEVICE_CLEANUP_ENABLED = false;
+    await release(id);
+    expect(voiceOver).toBe(false);
+  });
+
+  it('wygaśnięcie i administracyjne zwolnienie również przywracają VoiceOver', async () => {
+    let id = (await acquire()).json().sessionId;
+    await accessibility({ voiceOver: true });
+    await db.update(deviceSessions).set({ lastActivityAt: new Date(Date.now() - 60 * 60_000) }).where(eq(deviceSessions.id, id));
+    await expireIdleSessions(30);
+    expect(voiceOver).toBe(false);
+    id = (await acquire()).json().sessionId;
+    await accessibility({ voiceOver: true }, adminToken);
+    const forced = await app.inject({ method: 'DELETE', url: '/api/v1/devices/IOS1/control', headers: { authorization: `Bearer ${adminToken}` } });
+    expect(forced.statusCode).toBe(200);
+    expect(voiceOver).toBe(false);
+    expect((await db.select().from(deviceSessions).where(eq(deviceSessions.id, id)))[0].status).toBe('ended');
+  });
+
+  it('awaria przywrócenia nie blokuje zwolnienia telefonu', async () => {
+    const id = (await acquire()).json().sessionId;
+    await accessibility({ voiceOver: true });
+    failVoiceOver = true;
+    expect((await release(id)).statusCode).toBe(200);
+    expect((await db.select().from(deviceSessions))[0].status).toBe('ended');
+  });
+
+  it('równoległe wejścia tej samej osoby zwracają jedną sesję i zachowują migawkę', async () => {
+    const responses = await Promise.all([acquire(), acquire(), acquire()]);
+    expect(responses.map(r => r.statusCode)).toEqual([200, 200, 200]);
+    expect(new Set(responses.map(r => r.json().sessionId)).size).toBe(1);
+    apps.push('pl.new');
+    await acquire();
+    const sessions = await db.select().from(deviceSessions);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].metadata?.appBaseline).toEqual(['pl.baseline']);
+    expect(calls.filter(c => c.url.endsWith('/apps'))).toHaveLength(1);
+  });
+
+  it('równoległe wejście dwóch osób daje jeden sukces i rzeczywisty konflikt', async () => {
+    const responses = await Promise.all([acquire(), acquire(otherToken)]);
+    expect(responses.map(r => r.statusCode).sort()).toEqual([200, 409]);
+    expect(responses.find(r => r.statusCode === 409)?.json().code).toBe('in_use');
+    expect(await db.select().from(deviceSessions)).toHaveLength(1);
+  });
+
+  it('administrator nie otrzymuje cudzej sesji i cudze release jej nie kończy', async () => {
+    const sessionId = (await acquire()).json().sessionId;
+    expect((await acquire(adminToken)).statusCode).toBe(409);
+    expect((await release(sessionId, otherToken)).statusCode).toBe(200);
+    expect((await db.select().from(deviceSessions))[0].status).toBe('active');
+    expect(calls.some(c => c.url.endsWith('/record/abort'))).toBe(false);
+  });
+
+  it('spóźnione oraz powtórzone release nie kończy nowej sesji ani nie sprząta ponownie', async () => {
+    const old = (await acquire()).json().sessionId;
+    await Promise.all([release(old), release(old)]);
+    expect(calls.filter(c => c.url.endsWith('/record/abort'))).toHaveLength(1);
+    const current = (await acquire()).json().sessionId;
+    expect(current).not.toBe(old);
+    calls = [];
+    await release(old);
+    expect(calls).toHaveLength(0);
+    expect((await db.select().from(deviceSessions).where(eq(deviceSessions.id, current)))[0].status).toBe('active');
+  });
+
+  it('respektuje keepInstalled, migawkę i ochronę runnera, niezależnie od keepRunning', async () => {
+    const id = (await acquire()).json().sessionId;
+    await setSetting('cleanup.keepInstalled', ['pl.keep'], userId);
+    await setSetting('cleanup.keepRunning', ['pl.running'], userId);
+    apps = ['pl.baseline', 'pl.keep', 'pl.running', 'pl.remove', 'pl.wda.xctrunner'];
+    expect((await release(id)).statusCode).toBe(200);
+    expect(removed()).toEqual(['pl.running', 'pl.remove']);
+  });
+
+  it('nie odinstalowuje bez poprawnej migawki i mimo awarii pozwala oddać urządzenie', async () => {
+    failApps = true;
+    const id = (await acquire()).json().sessionId;
+    failApps = false;
+    apps = ['pl.existing'];
+    globalThis.fetch = (async () => { throw new Error('offline'); }) as typeof fetch;
+    expect((await release(id)).statusCode).toBe(200);
+    expect(removed()).toEqual([]);
+    expect((await db.select().from(deviceSessions))[0].status).toBe('ended');
+  });
+
+  it('przy wyłączonym sprzątaniu nie czyta listy i nie odinstalowuje', async () => {
+    env.DEVICE_CLEANUP_ENABLED = false;
+    const id = (await acquire()).json().sessionId;
+    apps = ['pl.remove'];
+    await release(id);
+    expect(calls.some(c => c.url.endsWith('/apps'))).toBe(false);
+    expect(removed()).toEqual([]);
+  });
+
+  it('wygaśnięcie i administracyjne zwolnienie stosują tę samą politykę iOS', async () => {
+    await setSetting('cleanup.keepInstalled', ['pl.keep'], userId);
+    let id = (await acquire()).json().sessionId;
+    apps = ['pl.baseline', 'pl.keep', 'pl.remove', 'pl.wda.xctrunner'];
+    await db.update(deviceSessions).set({ lastActivityAt: new Date(Date.now() - 60 * 60_000) }).where(eq(deviceSessions.id, id));
+    expect(await expireIdleSessions(30)).toBe(1);
+    expect(removed()).toEqual(['pl.remove']);
+    expect(calls.some(c => c.url.endsWith('/cleanup'))).toBe(false); // iOS doesn't use the Android /cleanup batch
+    expect(calls.some(c => c.url.endsWith('/stream/disconnect'))).toBe(true); // iOS cuts the preview on release (parity)
+    apps = ['pl.baseline'];
+    id = (await acquire()).json().sessionId;
+    apps = ['pl.baseline', 'pl.keep', 'pl.remove'];
+    calls = [];
+    const forced = await app.inject({ method: 'DELETE', url: '/api/v1/devices/IOS1/control', headers: { authorization: `Bearer ${adminToken}` } });
+    expect(forced.statusCode).toBe(200);
+    expect(removed()).toEqual(['pl.remove']);
+    expect((await db.select().from(deviceSessions).where(eq(deviceSessions.id, id)))[0].status).toBe('ended');
+  });
+  it('przejęcie przez rezerwację zachowuje wyjątki od odinstalowania', async () => {
+    const id = (await acquire()).json().sessionId;
+    await accessibility({ voiceOver: true });
+    const [session] = await db.select().from(deviceSessions).where(eq(deviceSessions.id, id));
+    const second = await createUser({ email: 'other@example.com', name: 'Other', password: 'securePassword123' });
+    await setSetting('cleanup.keepInstalled', ['pl.keep'], userId);
+    const now = new Date();
+    await db.insert(deviceBookings).values({ deviceId: session.deviceId, userId: second.id,
+      startsAt: new Date(now.getTime() - 1000), endsAt: new Date(now.getTime() + 60_000), status: 'scheduled',
+    });
+    apps = ['pl.baseline', 'pl.keep', 'pl.remove'];
+    expect((await runBookingScheduler(now)).preempted).toHaveLength(1);
+    expect(removed()).toEqual(['pl.remove']);
+    expect(voiceOver).toBe(false);
+    expect((await db.select().from(deviceSessions))[0].status).toBe('preempted');
+  });
+
+  it('zwolnienie zapisuje artefakt akcji bez zablokowania transakcji', async () => {
+    await setSetting('artifacts.actions.enabled', true, userId);
+    const id = (await acquire()).json().sessionId;
+    const originalStub = globalThis.fetch;
+    globalThis.fetch = (async (input, init) => String(input).endsWith('/recording/stop')
+      ? Response.json({ result: { sizeBytes: 100, eventCount: 2 } })
+      : originalStub(input, init)) as typeof fetch;
+    expect((await release(id)).statusCode).toBe(200);
+    expect((await db.select().from(sessionArtifacts))[0]).toMatchObject({ sessionId: id, kind: 'actions', lineCount: 2 });
+  });
+
+  it.each([
+    [new DOMException('timeout', 'TimeoutError'), 504, 'info_timeout'],
+    [new Error('connection refused'), 502, 'info_unavailable'],
+  ])('błąd informacji nie zostawia wiszącego żądania: %s', async (error, status, code) => {
+    globalThis.fetch = (async (_input, init) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      throw error;
+    }) as typeof fetch;
+    const response = await app.inject({ method: 'GET', url: '/api/v1/ios/IOS1/info', headers: { authorization: `Bearer ${token}` } });
+    expect(response.statusCode).toBe(status);
+    expect(response.json().code).toBe(code);
+  });
+
+});

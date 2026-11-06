@@ -1,0 +1,1 @@
+ALTER TABLE "devices" ADD COLUMN "form_factor" varchar(20);

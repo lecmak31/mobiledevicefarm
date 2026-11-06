@@ -1,0 +1,37 @@
+{
+  "name": "mobiledevicefarm",
+  "version": "0.4.4",
+  "license": "MIT",
+  "private": true,
+  "description": "MobileDeviceFarm - Modern Android Device Farm",
+  "packageManager": "pnpm@9.15.4",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "test:watch": "turbo test:watch",
+    "clean": "turbo clean",
+    "db:generate": "pnpm --filter @mdf/server db:generate",
+    "db:migrate": "pnpm --filter @mdf/server db:migrate",
+    "db:baseline": "pnpm --filter @mdf/server db:baseline",
+    "db:check": "pnpm --filter @mdf/server db:check",
+    "db:drift": "pnpm --filter @mdf/server db:drift",
+    "check": "pnpm lint && pnpm typecheck && pnpm build && pnpm db:drift && pnpm test",
+    "docs:export": "pnpm --filter @mdf/server docs:export",
+    "e2e": "pnpm --filter @mdf/e2e e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.9.1",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.6",
+    "globals": "17.12.0",
+    "turbo": "2.10.12",
+    "typescript-eslint": "8.69.0"
+  }
+}

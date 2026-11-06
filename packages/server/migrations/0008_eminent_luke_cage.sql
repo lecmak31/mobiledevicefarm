@@ -1,0 +1,1 @@
+ALTER TABLE "devices" ADD COLUMN "provider_version" varchar(100);
