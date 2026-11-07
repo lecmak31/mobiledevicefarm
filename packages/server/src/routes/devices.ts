@@ -1,3 +1,4 @@
+import { checkOpenUrl } from '../services/open-url.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { eq, and, or, lte, gt, ne, desc, isNull, isNotNull } from 'drizzle-orm';
 import { authenticate } from '../middleware/auth.js';
@@ -1105,12 +1106,14 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     '/:serial/open-url',
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
+      const checked = checkOpenUrl((request.body as { url?: unknown } | undefined)?.url);
+      if (!checked.ok) return reply.status(400).send(checked.body);
       const res = await fetch(
         `${env.PROVIDER_API_URL}/devices/${request.params.serial}/open-url`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(request.body),
+          body: JSON.stringify({ url: checked.url }),
         }
       );
       return reply.status(res.status).send(await res.json());

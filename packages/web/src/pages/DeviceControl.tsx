@@ -1,3 +1,5 @@
+import { normalizeOpenUrl } from '@mdf/shared';
+import { notifyError } from '../lib/notices.js';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useT } from '../lib/i18n/index.js';
 import type { TranslationKey } from '../lib/i18n/index.js';
@@ -930,6 +932,7 @@ function ToolsTab({ serial, audioEnabled, onAudioToggle, orientation, onRebootin
   // resets to this value. Empty setting = field starts empty.
   const DEFAULT_URL = String(settingsCtx?.settings['apps.openUrlDefault'] ?? '');
   const [url, setUrl] = useState(DEFAULT_URL);
+  const [urlError, setUrlError] = useState<string | null>(null);
   // Settings can arrive after this tab mounts (direct page load) — follow the default
   // unless the operator already typed something. Same fix as the iOS screen.
   const lastDefaultUrl = useRef(DEFAULT_URL);
@@ -1013,14 +1016,14 @@ function ToolsTab({ serial, audioEnabled, onAudioToggle, orientation, onRebootin
     try {
       await deviceApi.scrcpyText(serial, text);
       setText('');
-    } catch { alert(t('tools.errText')); }
+    } catch (err) { notifyError(t('tools.errText'), err); }
     finally { setSending(''); }
   }
 
   async function sendKey(keycode: number) {
     setSending(`key-${keycode}`);
     try { await deviceApi.keyevent(serial, keycode); }
-    catch { alert(t('tools.errKey')); }
+    catch (err) { notifyError(t('tools.errKey'), err); }
     finally { setSending(''); }
   }
 
@@ -1032,19 +1035,24 @@ function ToolsTab({ serial, audioEnabled, onAudioToggle, orientation, onRebootin
   async function openCamera() {
     setSending('key-27');
     try { await deviceApi.openCamera(serial); }
-    catch { alert(t('tools.errCamera')); }
+    catch (err) { notifyError(t('tools.errCamera'), err); }
     finally { setSending(''); }
   }
 
   async function openUrl(e: React.FormEvent) {
     e.preventDefault();
-    if (!url.trim()) return;
+    // Same rules as the server: https:// only when no scheme is given, app links kept.
+    const checked = normalizeOpenUrl(url);
+    if (!checked.ok) {
+      setUrlError(t(checked.reason === 'blocked_scheme' ? 'tools.urlBlocked' : 'tools.urlInvalid'));
+      return;
+    }
+    setUrlError(null);
     setSending('url');
-    const fullUrl = url.startsWith('http') ? url : `https://${url}`;
     try {
-      await deviceApi.openUrl(serial, fullUrl);
+      await deviceApi.openUrl(serial, checked.url);
       setUrl(DEFAULT_URL);
-    } catch { alert(t('tools.errUrl')); }
+    } catch (err) { notifyError(t('tools.errUrl'), err); }
     finally { setSending(''); }
   }
 
@@ -1064,7 +1072,7 @@ function ToolsTab({ serial, audioEnabled, onAudioToggle, orientation, onRebootin
     try {
       await deviceApi.scrcpyClipboard(serial, clipboardText);
       setClipboardText('');
-    } catch { alert(t('tools.errClipboard')); }
+    } catch (err) { notifyError(t('tools.errClipboard'), err); }
     finally { setSending(''); }
   }
 
@@ -1080,8 +1088,8 @@ function ToolsTab({ serial, audioEnabled, onAudioToggle, orientation, onRebootin
       } else {
         setRotateHint(null);
       }
-    } catch {
-      alert(t('tools.errRotate'));
+    } catch (err) {
+      notifyError(t('tools.errRotate'), err);
     } finally {
       setSending('');
     }
@@ -1097,8 +1105,8 @@ function ToolsTab({ serial, audioEnabled, onAudioToggle, orientation, onRebootin
     try {
       await deviceApi.screenPower(serial, toDim ? 0 : 2);
       setScreenDimmed(toDim);
-    } catch {
-      alert(t('tools.errScreen'));
+    } catch (err) {
+      notifyError(t('tools.errScreen'), err);
     } finally {
       setSending('');
     }
@@ -1107,7 +1115,7 @@ function ToolsTab({ serial, audioEnabled, onAudioToggle, orientation, onRebootin
   async function doPanels(action: 'notifications' | 'settings' | 'collapse') {
     setSending(`panel-${action}`);
     try { await deviceApi.panels(serial, action); }
-    catch { alert(t('control.panelFailed')); }
+    catch (err) { notifyError(t('control.panelFailed'), err); }
     finally { setSending(''); }
   }
 
@@ -1144,9 +1152,13 @@ function ToolsTab({ serial, audioEnabled, onAudioToggle, orientation, onRebootin
           <h3 className="text-sm font-medium text-content mb-2">{t('tools.openUrl')}</h3>
           <form onSubmit={openUrl} className="flex gap-2">
             <input
-              type="text" value={url} onChange={(e) => setUrl(e.target.value)}
+              type="text" inputMode="url" autoCapitalize="off" spellCheck={false}
+              value={url} onChange={(e) => { setUrl(e.target.value); setUrlError(null); }}
               placeholder="https://example.com" disabled={sending === 'url'}
-              className="flex-1 min-w-0 px-3 py-1.5 border border-border-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-red"
+              aria-label={t('tools.openUrl')}
+              aria-invalid={urlError ? true : undefined}
+              aria-describedby={urlError ? 'open-url-error' : undefined}
+              className={`flex-1 min-w-0 px-3 py-1.5 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-red ${urlError ? 'border-danger-border' : 'border-border-strong'}`}
             />
             {url && (
               <button type="button" onClick={() => setUrl('')} disabled={sending === 'url'}
@@ -1160,6 +1172,7 @@ function ToolsTab({ serial, audioEnabled, onAudioToggle, orientation, onRebootin
               {t('tools.open')}
             </button>
           </form>
+          {urlError && <p id="open-url-error" className="mt-1 text-xs text-danger-content">{urlError}</p>}
         </div>
         <div>
           <h3 className="text-sm font-medium text-content mb-2">{t('tools.typeText')}</h3>
@@ -1446,7 +1459,7 @@ function AccessibilityTab({ serial, audioEnabled, onAudioToggle, soundFromTalkba
         multiplier === 1 ? { resetDensity: true } : { density: Math.round(physical * multiplier) }
       );
       await load(false);
-    } catch { alert(t('a11y.applyFailed')); }
+    } catch (err) { notifyError(t('a11y.applyFailed'), err); }
     finally { setApplying(''); }
   }
 
@@ -1456,7 +1469,7 @@ function AccessibilityTab({ serial, audioEnabled, onAudioToggle, soundFromTalkba
       await deviceApi.setAccessibility(serial, { [key]: value });
       setSettings((s: any) => ({ ...s, [key]: value }));
       reportColorChange(enabledSimulation(key, value));
-    } catch { alert(t('a11y.applyFailed')); }
+    } catch (err) { notifyError(t('a11y.applyFailed'), err); }
     finally { setApplying(''); }
   }
 
@@ -1465,7 +1478,7 @@ function AccessibilityTab({ serial, audioEnabled, onAudioToggle, soundFromTalkba
     try {
       const data = await deviceApi.dumpAccessibilityTree(serial);
       setUiTree(data.xml);
-    } catch { alert(t('a11y.dumpFailed')); }
+    } catch (err) { notifyError(t('a11y.dumpFailed'), err); }
     finally { setApplying(''); }
   }
 
@@ -1483,7 +1496,7 @@ function AccessibilityTab({ serial, audioEnabled, onAudioToggle, soundFromTalkba
         talkback: false,
       });
       await load();
-    } catch { alert(t('a11y.resetFailed')); }
+    } catch (err) { notifyError(t('a11y.resetFailed'), err); }
     finally { setApplying(''); }
   }
 
@@ -1882,7 +1895,7 @@ function AppsTab({ serial }: { serial: string }) {
   async function launch(pkg: string) {
     setActing(pkg);
     try { await deviceApi.launchApp(serial, pkg); }
-    catch { alert(t('apps.launchFailed')); }
+    catch (err) { notifyError(t('apps.launchFailed'), err); }
     finally { setActing(''); }
   }
 
@@ -1897,7 +1910,7 @@ function AppsTab({ serial }: { serial: string }) {
     try {
       await deviceApi.uninstallApp(serial, pkg);
       setApps((a) => a.filter((p) => p !== pkg));
-    } catch { alert(t('apps.uninstallFailed')); }
+    } catch (err) { notifyError(t('apps.uninstallFailed'), err); }
     finally { setActing(''); }
   }
 
@@ -2202,7 +2215,7 @@ function ScreenshotTab({ serial }: { serial: string }) {
       a.download = `screenshot-${serial}-${new Date().toISOString().replace(/[:.]/g, '-')}.png`;
       a.click();
       URL.revokeObjectURL(url);
-    } catch { alert(t('screenshot.failed')); }
+    } catch (err) { notifyError(t('screenshot.failed'), err); }
     finally { setScreenshotLoading(false); }
   }
 
@@ -2212,7 +2225,7 @@ function ScreenshotTab({ serial }: { serial: string }) {
       const { maxDuration } = await deviceApi.startRecording(serial);
       setRecordLimit(maxDuration);
       setRecording(true);
-    } catch { alert(t('recording.startFailed')); }
+    } catch (err) { notifyError(t('recording.startFailed'), err); }
     finally { setRecordingLoading(false); }
   }
 
@@ -2228,7 +2241,7 @@ function ScreenshotTab({ serial }: { serial: string }) {
       a.download = `recording-${serial}-${new Date().toISOString().replace(/[:.]/g, '-')}.mp4`;
       a.click();
       URL.revokeObjectURL(url);
-    } catch { alert(t('recording.stopFailed')); }
+    } catch (err) { notifyError(t('recording.stopFailed'), err); }
     finally { setRecordingLoading(false); }
   }
 
@@ -2320,7 +2333,7 @@ function DeviceInfoTab({ serial, isAdmin }: { serial: string; isAdmin?: boolean 
     try {
       await deviceApi.update(serial, { customName });
       await loadDevice();
-    } catch { alert(t('control.saveNameFailed')); }
+    } catch (err) { notifyError(t('control.saveNameFailed'), err); }
     finally { setSaving(false); }
   }
 
@@ -2333,7 +2346,7 @@ function DeviceInfoTab({ serial, isAdmin }: { serial: string; isAdmin?: boolean 
       await deviceApi.update(serial, { tags });
       setTagInput('');
       await loadDevice();
-    } catch { alert(t('control.tagFailed')); }
+    } catch (err) { notifyError(t('control.tagFailed'), err); }
     finally { setSaving(false); }
   }
 
@@ -2343,7 +2356,7 @@ function DeviceInfoTab({ serial, isAdmin }: { serial: string; isAdmin?: boolean 
     try {
       await deviceApi.update(serial, { tags });
       await loadDevice();
-    } catch { alert(t('control.tagFailed')); }
+    } catch (err) { notifyError(t('control.tagFailed'), err); }
   }
 
   async function toggleWifi() {
@@ -2352,7 +2365,7 @@ function DeviceInfoTab({ serial, isAdmin }: { serial: string; isAdmin?: boolean 
     try {
       await deviceApi.setWifi(serial, !info.network?.wifi);
       await loadInfo();
-    } catch { alert(t('control.wifiFailed')); }
+    } catch (err) { notifyError(t('control.wifiFailed'), err); }
     finally { setToggling(''); }
   }
 
@@ -2362,7 +2375,7 @@ function DeviceInfoTab({ serial, isAdmin }: { serial: string; isAdmin?: boolean 
     try {
       await deviceApi.setBluetooth(serial, !info.network?.bluetooth);
       await loadInfo();
-    } catch { alert(t('control.btFailed')); }
+    } catch (err) { notifyError(t('control.btFailed'), err); }
     finally { setToggling(''); }
   }
 
@@ -2615,8 +2628,8 @@ function FilesTab({ serial }: { serial: string }) {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      alert(t('files.downloadFailed'));
+    } catch (err) {
+      notifyError(t('files.downloadFailed'), err);
     }
   }
 
@@ -2630,7 +2643,7 @@ function FilesTab({ serial }: { serial: string }) {
     try {
       await deviceApi.deleteFile(serial, `${currentPath}/${name}`);
       await loadFiles(currentPath);
-    } catch { alert(t('files.deleteFailed')); }
+    } catch (err) { notifyError(t('files.deleteFailed'), err); }
   }
 
   async function uploadFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -2648,7 +2661,7 @@ function FilesTab({ serial }: { serial: string }) {
         body: formData,
       });
       await loadFiles(currentPath);
-    } catch { alert(t('files.uploadFailed')); }
+    } catch (err) { notifyError(t('files.uploadFailed'), err); }
     finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -2877,7 +2890,7 @@ function DebugTab({ serial }: { serial: string }) {
       setFwdLocal('tcp:');
       setFwdRemote('tcp:');
       await loadForwards();
-    } catch { alert(t('debug.forwardAddFailed')); }
+    } catch (err) { notifyError(t('debug.forwardAddFailed'), err); }
     finally { setFwdBusy(false); }
   }
 
@@ -2885,7 +2898,7 @@ function DebugTab({ serial }: { serial: string }) {
     try {
       await deviceApi.removeForward(serial, local);
       await loadForwards();
-    } catch { alert(t('debug.forwardRemoveFailed')); }
+    } catch (err) { notifyError(t('debug.forwardRemoveFailed'), err); }
   }
 
   async function addReverse(e: React.FormEvent) {
@@ -2897,7 +2910,7 @@ function DebugTab({ serial }: { serial: string }) {
       setRevRemote('tcp:');
       setRevLocal('tcp:');
       await loadForwards();
-    } catch { alert(t('debug.reverseAddFailed')); }
+    } catch (err) { notifyError(t('debug.reverseAddFailed'), err); }
     finally { setFwdBusy(false); }
   }
 
@@ -2905,7 +2918,7 @@ function DebugTab({ serial }: { serial: string }) {
     try {
       await deviceApi.removeReverse(serial, remote);
       await loadForwards();
-    } catch { alert(t('debug.reverseRemoveFailed')); }
+    } catch (err) { notifyError(t('debug.reverseRemoveFailed'), err); }
   }
 
   if (loading) {

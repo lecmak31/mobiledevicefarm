@@ -531,6 +531,8 @@ export const pl: Record<keyof typeof en, string> = {
   'tools.keyPower': 'Zasilanie',
   'tools.keyCamera': 'Aparat',
   'tools.openUrl': 'Otwórz adres w przeglądarce',
+  'tools.urlInvalid': 'To nie jest poprawny adres — np. example.com, https://example.com/strona albo myapp://ekran',
+  'tools.urlBlocked': 'Adresów typu javascript:, file: ani data: nie da się otworzyć na telefonie',
   'tools.open': 'Otwórz',
   'tools.clear': 'Wyczyść',
   'tools.clipboard': 'Schowek',

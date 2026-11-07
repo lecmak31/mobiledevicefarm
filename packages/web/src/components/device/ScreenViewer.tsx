@@ -1,3 +1,4 @@
+import { notifyError } from '../../lib/notices.js';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { getToken, deviceApi } from '../../lib/api.js';
 import { useT } from '../../lib/i18n/index.js';
@@ -790,7 +791,7 @@ export default function ScreenViewer({
 
     const file = e.dataTransfer.files[0];
     if (!file || !file.name.endsWith('.apk')) {
-      alert(t('control.apkOnly'));
+      notifyError(t('control.apkOnly'));
       return;
     }
 
@@ -805,8 +806,8 @@ export default function ScreenViewer({
         body: formData,
       });
       if (!res.ok) throw new Error('Install failed');
-    } catch {
-      alert(t('control.installFailed', { name: file.name }));
+    } catch (err) {
+      notifyError(t('control.installFailed', { name: file.name }), err);
     } finally {
       setInstalling(null);
     }

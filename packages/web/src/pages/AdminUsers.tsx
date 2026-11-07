@@ -1,3 +1,4 @@
+import { notifyError, notifyInfo } from '../lib/notices.js';
 import { useState, useEffect } from 'react';
 import ConfirmDialog from '../components/ui/ConfirmDialog.js';
 import { userApi, teamApi, auth } from '../lib/api.js';
@@ -75,8 +76,8 @@ export default function AdminUsers() {
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, role } : u))
       );
-    } catch {
-      alert(t('admin.updateRoleFailed'));
+    } catch (err) {
+      notifyError(t('admin.updateRoleFailed'), err);
     }
   }
 
@@ -86,7 +87,7 @@ export default function AdminUsers() {
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, teamId: teamId || null } : u))
       );
-    } catch { alert(t('admin.updateTeamFailed')); }
+    } catch (err) { notifyError(t('admin.updateTeamFailed'), err); }
   }
 
   /**
@@ -117,9 +118,9 @@ export default function AdminUsers() {
       await userApi.setPassword(grantsFor.id, newPassword);
       setGrantsFor(null);
       setNewPassword('');
-      alert(t('admin.setPasswordSaved'));
+      notifyInfo(t('admin.setPasswordSaved'));
     } catch (err: any) {
-      alert(err?.message ?? t('admin.setPasswordFailed'));
+      notifyError(t('admin.setPasswordFailed'), err);
     }
   }
 
@@ -128,7 +129,7 @@ export default function AdminUsers() {
       const { code } = await userApi.generateResetCode(id);
       setResetCode({ name: name, code });
     } catch (err: any) {
-      alert(err?.message ?? t('admin.resetCodeFailed'));
+      notifyError(t('admin.resetCodeFailed'), err);
     }
   }
 
@@ -143,7 +144,7 @@ export default function AdminUsers() {
       await userApi.remove(id);
       setUsers((prev) => prev.filter((u) => u.id !== id));
     } catch (err: any) {
-      alert(err?.message ?? t('admin.deleteFailed'));
+      notifyError(t('admin.deleteFailed'), err);
     }
   }
 
@@ -155,8 +156,8 @@ export default function AdminUsers() {
           u.id === userId ? { ...u, isActive: !isActive } : u
         )
       );
-    } catch {
-      alert(t('admin.updateUserFailed'));
+    } catch (err) {
+      notifyError(t('admin.updateUserFailed'), err);
     }
   }
 

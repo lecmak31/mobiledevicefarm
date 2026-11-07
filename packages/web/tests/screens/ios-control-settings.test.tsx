@@ -84,6 +84,26 @@ describe('Sterowanie iOS: domyślny adres „Otwórz URL”', () => {
     await waitFor(() => expect(api.openUrl).toHaveBeenCalledWith('IOS1', 'https://example.org/'));
   });
 
+  // The field used type="url": the browser refused "example.com" with its own bubble.
+  it('przyjmuje adres bez https:// i sam go uzupełnia', async () => {
+    api.settings.mockResolvedValue({ settings: {}, definitions: {} });
+    open();
+    const field = await urlField();
+    expect(field).toHaveAttribute('type', 'text');
+    await userEvent.type(field, 'example.org/app');
+    await userEvent.click(screen.getByRole('button', { name: /^(open|otwórz)$/i }));
+    await waitFor(() => expect(api.openUrl).toHaveBeenCalledWith('IOS1', 'https://example.org/app'));
+  });
+
+  it('zły adres: komunikat pod polem, nic nie idzie na telefon', async () => {
+    api.settings.mockResolvedValue({ settings: {}, definitions: {} });
+    open();
+    await userEvent.type(await urlField(), 'exa mple.com');
+    await userEvent.click(screen.getByRole('button', { name: /^(open|otwórz)$/i }));
+    expect(await screen.findByText(/not a valid address|to nie jest poprawny adres/i)).toBeInTheDocument();
+    expect(api.openUrl).not.toHaveBeenCalled();
+  });
+
   // On a direct page load (refresh, link) the screen mounts while GET /settings is
   // still in flight; the default must still reach the field when it arrives.
   it('ustawienia wczytane po wejściu na ekran też wypełniają pole', async () => {

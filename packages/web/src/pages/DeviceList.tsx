@@ -1,3 +1,4 @@
+import { notifyError } from '../lib/notices.js';
 import { useState, useEffect, useRef } from 'react';
 import DeviceHealth from '../components/device/DeviceHealth.js';
 import SimBadge, { type StanSim } from '../components/device/SimBadge.js';
@@ -260,8 +261,8 @@ export default function DeviceList() {
     setRevoking(d.serial);
     try {
       await deviceApi.retire(d.serial);
-    } catch {
-      window.alert(t('devices.retireFailed', { serial: d.serial }));
+    } catch (err) {
+      notifyError(t('devices.retireFailed', { serial: d.serial }), err);
     } finally {
       await loadDevices();
       setRevoking(null);
@@ -272,8 +273,8 @@ export default function DeviceList() {
     setRevoking(d.serial);
     try {
       await deviceApi.restore(d.serial);
-    } catch {
-      window.alert(t('devices.retireFailed', { serial: d.serial }));
+    } catch (err) {
+      notifyError(t('devices.retireFailed', { serial: d.serial }), err);
     } finally {
       await loadDevices();
       setRevoking(null);
@@ -298,8 +299,8 @@ export default function DeviceList() {
     setReleasing(d.serial);
     try {
       await deviceApi.release(d.serial);
-    } catch {
-      window.alert(t('devices.forceReleaseFailed', { serial: d.serial }));
+    } catch (err) {
+      notifyError(t('devices.forceReleaseFailed', { serial: d.serial }), err);
     } finally {
       // Refresh either way — the list should show the phone's real state,
       // regardless of whether the release succeeded.

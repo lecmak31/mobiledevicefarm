@@ -1,3 +1,5 @@
+import { normalizeOpenUrl } from '@mdf/shared';
+import { notifyError } from '../lib/notices.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, KeyboardEvent as ReactKeyboardEvent, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router';
@@ -322,6 +324,7 @@ export default function IosControl() {
     lastDefaultUrl.current = defaultUrl;
     setUrlAddress((current) => (current === previous ? defaultUrl : current));
   }, [defaultUrl]);
+  const [urlError, setUrlError] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [previewFocus, setPreviewFocus] = useState(false); // whether the keyboard goes to the phone
   const [streamNonce, setStreamNonce] = useState(0); // forces a fresh MJPEG connection
@@ -657,12 +660,17 @@ export default function IosControl() {
     }
   }
   async function openUrl() {
-    if (!urlAddress.trim()) return;
+    const checked = normalizeOpenUrl(urlAddress);
+    if (!checked.ok) {
+      setUrlError(t(checked.reason === 'blocked_scheme' ? 'tools.urlBlocked' : 'tools.urlInvalid'));
+      return;
+    }
+    setUrlError(null);
     setNote('');
     try {
-      await iosApi.openUrl(serial!, urlAddress.trim());
-    } catch {
-      setNote(t('ios.actionFailed'));
+      await iosApi.openUrl(serial!, checked.url);
+    } catch (err) {
+      notifyError(t('tools.errUrl'), err);
     }
   }
   async function sendText(e: FormEvent) {
@@ -980,13 +988,20 @@ export default function IosControl() {
                 <form onSubmit={(e) => { e.preventDefault(); void openUrl(); }} className="mt-4">
                   <p className="text-[10px] text-content-faint uppercase tracking-wider mb-1.5">{t('tools.openUrl')}</p>
                   <div className="flex gap-2">
+                    {/* type="text", not "url": the browser's own check rejected "example.com"
+                        with an unstyled bubble; normalizeOpenUrl decides instead. */}
                     <input
-                      type="url" value={urlAddress} onChange={(e) => setUrlAddress(e.target.value)}
+                      type="text" inputMode="url" autoCapitalize="off" spellCheck={false}
+                      value={urlAddress} onChange={(e) => { setUrlAddress(e.target.value); setUrlError(null); }}
                       placeholder="https://…"
-                      className="flex-1 rounded-lg border border-border-strong px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-red"
+                      aria-label={t('tools.openUrl')}
+                      aria-invalid={urlError ? true : undefined}
+                      aria-describedby={urlError ? 'ios-open-url-error' : undefined}
+                      className={`flex-1 rounded-lg border px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-red ${urlError ? 'border-danger-border' : 'border-border-strong'}`}
                     />
-                    <button type="submit" className={key}>{t('tools.open')}</button>
+                    <button type="submit" className={key} disabled={!urlAddress.trim()}>{t('tools.open')}</button>
                   </div>
+                  {urlError && <p id="ios-open-url-error" className="mt-1 text-xs text-danger-content">{urlError}</p>}
                 </form>
 
                 <form onSubmit={sendText} className="mt-4">

@@ -1,3 +1,4 @@
+import { notifyError } from '../lib/notices.js';
 import { useState, useEffect } from 'react';
 import ConfirmDialog from '../components/ui/ConfirmDialog.js';
 import { poolApi, teamApi, deviceApi } from '../lib/api.js';
@@ -43,7 +44,7 @@ export default function AdminPools() {
       setDesc('');
       setTeamId('');
       await loadAll();
-    } catch { alert(t('admin.createPoolFailed')); }
+    } catch (err) { notifyError(t('admin.createPoolFailed'), err); }
   }
 
   function deletePool(id: string) {
@@ -56,7 +57,7 @@ export default function AdminPools() {
     try {
       await poolApi.delete(id);
       await loadAll();
-    } catch { alert(t('admin.deletePoolFailed')); }
+    } catch (err) { notifyError(t('admin.deletePoolFailed'), err); }
   }
 
   async function assignDevice(poolId: string) {
@@ -65,14 +66,14 @@ export default function AdminPools() {
       await poolApi.addDevice(poolId, assignSerial);
       setAssignSerial('');
       await loadAll();
-    } catch { alert(t('admin.assignDeviceFailed')); }
+    } catch (err) { notifyError(t('admin.assignDeviceFailed'), err); }
   }
 
   async function removeDevice(poolId: string, serial: string) {
     try {
       await poolApi.removeDevice(poolId, serial);
       await loadAll();
-    } catch { alert(t('admin.removeDeviceFailed')); }
+    } catch (err) { notifyError(t('admin.removeDeviceFailed'), err); }
   }
 
   function getPoolDevices(poolId: string) {
@@ -83,7 +84,7 @@ export default function AdminPools() {
     try {
       await poolApi.update(poolId, { teamId: newTeamId || null });
       await loadAll();
-    } catch { alert(t('admin.changeTeamFailed')); }
+    } catch (err) { notifyError(t('admin.changeTeamFailed'), err); }
   }
 
   /**

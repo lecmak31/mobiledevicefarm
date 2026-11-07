@@ -1,3 +1,5 @@
+import { renderScreen } from '../helpers/render.js';
+import { Notices } from '../../src/lib/notices.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, waitFor, within, fireEvent, act, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -679,6 +681,56 @@ describe('Ekran sterowania urządzeniem', () => {
     await waitFor(() => expect(api.openUrl).toHaveBeenCalledWith('SERIAL1', 'https://example.org/app'));
     // After opening, the field goes back to the farm default, not to empty.
     await waitFor(() => expect(field).toHaveValue('https://portal.example.com/builds'));
+  });
+
+  describe('„Otwórz URL” — wpisywanie i błędy', () => {
+    const typeAndOpen = async (value: string) => {
+      const field = await screen.findByPlaceholderText('https://example.com');
+      await userEvent.clear(field);
+      await userEvent.type(field, value);
+      await userEvent.click(screen.getByRole('button', { name: /^(otwórz|open)$/i }));
+      return field;
+    };
+
+    it.each([
+      ['  example.org/a?b=1  ', 'https://example.org/a?b=1'],
+      ['httpbin.org', 'https://httpbin.org'],
+      ['myapp://screen/42', 'myapp://screen/42'],
+    ])('%j otwiera %s', async (typed, expected) => {
+      api.openUrl.mockResolvedValue({ ok: true });
+      renderControl();
+      await screen.findByTestId('podglad');
+      await typeAndOpen(typed);
+      await waitFor(() => expect(api.openUrl).toHaveBeenCalledWith('SERIAL1', expected));
+    });
+
+    it('zły adres: komunikat pod polem w stylu aplikacji, nic nie idzie na telefon', async () => {
+      const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+      renderControl();
+      await screen.findByTestId('podglad');
+      const field = await typeAndOpen('javascript:alert(1)');
+      expect(await screen.findByText(/javascript:, file: or data:|javascript:, file: ani data:/i)).toBeInTheDocument();
+      expect(field).toHaveAttribute('aria-invalid', 'true');
+      expect(api.openUrl).not.toHaveBeenCalled();
+      // Typing again clears the message.
+      await userEvent.type(field, 'x');
+      expect(field).not.toHaveAttribute('aria-invalid');
+      expect(alertSpy).not.toHaveBeenCalled();
+      alertSpy.mockRestore();
+    });
+
+    it('błąd z telefonu: powiadomienie aplikacji z przyczyną zamiast systemowego okienka', async () => {
+      const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+      api.openUrl.mockRejectedValue({ status: 422, message: 'No app on the phone can open this address' });
+      renderScreen(<Notices />);
+      renderControl();
+      await screen.findByTestId('podglad');
+      await typeAndOpen('myapp://x');
+      const notice = await screen.findByRole('alert');
+      expect(notice).toHaveTextContent('No app on the phone can open this address');
+      expect(alertSpy).not.toHaveBeenCalled();
+      alertSpy.mockRestore();
+    });
   });
 
   it('bez apps.openUrlDefault pole „Otwórz URL” jest puste', async () => {

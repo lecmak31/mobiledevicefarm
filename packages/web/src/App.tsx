@@ -1,3 +1,4 @@
+import { Notices } from './lib/notices.js';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router';
 import { AuthProvider, useAuth } from './lib/auth-context.js';
 import Layout from './components/layout/Layout.js';
@@ -234,6 +235,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </NavGuardProvider>
+        <Notices />
       </AuthProvider>
       </I18nProvider>
       </ThemeProvider>

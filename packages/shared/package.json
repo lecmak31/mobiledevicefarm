@@ -14,7 +14,8 @@
     "./adb-key": "./dist/adb-key.js",
     "./load-env": "./dist/load-env.js",
     "./build-info": "./dist/build-info.js",
-    "./a11y-audit": "./dist/a11y-audit.js"
+    "./a11y-audit": "./dist/a11y-audit.js",
+    "./open-url": "./dist/open-url.js"
   },
   "scripts": {
     "build": "tsc",

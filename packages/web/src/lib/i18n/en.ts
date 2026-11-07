@@ -533,6 +533,8 @@ export const en = {
   'tools.keyPower': 'Power',
   'tools.keyCamera': 'Camera',
   'tools.openUrl': 'Open URL in browser',
+  'tools.urlInvalid': 'Not a valid address — e.g. example.com, https://example.com/page or myapp://screen',
+  'tools.urlBlocked': 'Addresses like javascript:, file: or data: cannot be opened on the phone',
   'tools.open': 'Open',
   'tools.clear': 'Clear',
   'tools.clipboard': 'Clipboard',

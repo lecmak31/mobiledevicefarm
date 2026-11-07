@@ -60,6 +60,18 @@ export const SERVER_ERRORS: Record<string, ServerErrorText> = {
     pl: 'Własne hasło zmienia się na ekranie zmiany hasła',
   },
   cannot_delete_self: { en: 'You cannot delete your own account', pl: 'Nie można usunąć własnego konta' },
+  invalid_url: {
+    en: 'Not a valid address',
+    pl: 'To nie jest poprawny adres',
+  },
+  url_scheme_blocked: {
+    en: 'This kind of address cannot be opened on the phone',
+    pl: 'Takiego adresu nie da się otworzyć na telefonie',
+  },
+  url_not_handled: {
+    en: 'No app on the phone can open this address',
+    pl: 'Żadna aplikacja na telefonie nie otworzy tego adresu',
+  },
   super_admin_protected: {
     en: 'Only a super-admin can manage a super-admin account',
     pl: 'Konto super-admina może zmieniać tylko super-admin',

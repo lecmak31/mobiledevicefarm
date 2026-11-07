@@ -1,3 +1,4 @@
+import { checkOpenUrl } from '../services/open-url.js';
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from 'fastify';
 import { eq, and, desc, gt, ne } from 'drizzle-orm';
 import { authenticate } from '../middleware/auth.js';
@@ -243,7 +244,9 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(r.status).send(r.body);
   });
   fastify.post<{ Params: { serial: string } }>('/:serial/openurl', controlSession, async (request, reply) => {
-    const r = await toProvider(request.params.serial, '/openurl', request.body);
+    const checked = checkOpenUrl((request.body as { url?: unknown } | undefined)?.url);
+    if (!checked.ok) return reply.status(400).send(checked.body);
+    const r = await toProvider(request.params.serial, '/openurl', { url: checked.url });
     return reply.status(r.status).send(r.body);
   });
   fastify.post<{ Params: { serial: string } }>('/:serial/key', controlSession, async (request, reply) => {

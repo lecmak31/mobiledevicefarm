@@ -1,3 +1,4 @@
+import { notifyError } from '../lib/notices.js';
 import { useState, useEffect } from 'react';
 import ConfirmDialog from '../components/ui/ConfirmDialog.js';
 import { teamApi } from '../lib/api.js';
@@ -34,7 +35,7 @@ export default function AdminTeams() {
       setName('');
       setDesc('');
       await loadTeams();
-    } catch { alert(t('admin.createTeamFailed')); }
+    } catch (err) { notifyError(t('admin.createTeamFailed'), err); }
   }
 
   function deleteTeam(id: string) {
@@ -47,7 +48,7 @@ export default function AdminTeams() {
     try {
       await teamApi.delete(id);
       await loadTeams();
-    } catch { alert(t('admin.deleteTeamFailed')); }
+    } catch (err) { notifyError(t('admin.deleteTeamFailed'), err); }
   }
 
   async function saveEdit() {
@@ -56,7 +57,7 @@ export default function AdminTeams() {
       await teamApi.update(editing, { name: editName, description: editDesc });
       setEditing(null);
       await loadTeams();
-    } catch { alert(t('admin.updateTeamFailed')); }
+    } catch (err) { notifyError(t('admin.updateTeamFailed'), err); }
   }
 
   function startEdit(team: any) {

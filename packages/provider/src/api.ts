@@ -11,6 +11,7 @@ import { executeShell } from './android/shell.js';
 import { installApk } from './android/install.js';
 import { getLogcatSnapshot } from './android/logcat.js';
 import { takeScreenshot, rebootDevice } from './android/screenshot.js';
+import { openUrlCommand, openUrlFailure } from './android/open-url.js';
 import {
   startRemoteDebug,
   stopRemoteDebug,
@@ -188,11 +189,12 @@ export async function startProviderApi(options: ProviderApiOptions) {
       if (!url) {
         return reply.status(400).send({ error: 'url is required' });
       }
-      await executeShell(
-        tracker,
-        request.params.serial,
-        `am start -a android.intent.action.VIEW -d '${url}'`
-      );
+      const output = await executeShell(tracker, request.params.serial, openUrlCommand(url));
+      // Nothing on the phone can open it (e.g. an app link without the app installed).
+      const failure = openUrlFailure(output);
+      if (failure) {
+        return reply.status(422).send({ error: failure, code: 'url_not_handled' });
+      }
       return reply.send({ message: 'URL opened' });
     }
   );
