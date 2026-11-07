@@ -220,6 +220,7 @@ const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
           model: devices.model,
           manufacturer: devices.manufacturer,
           osVersion: devices.osVersion,
+          platform: devices.platform,
           formFactor: devices.formFactor,
           sessionCount: count(),
           totalDurationSecs: sum(deviceSessions.durationSecs),
@@ -235,7 +236,7 @@ const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
             lte(deviceSessions.startedAt, to)
           )
         )
-        .groupBy(devices.serial, devices.model, devices.manufacturer, devices.osVersion, devices.formFactor)
+        .groupBy(devices.serial, devices.model, devices.manufacturer, devices.osVersion, devices.platform, devices.formFactor)
         .orderBy(desc(count()))
         .limit(limit);
 
@@ -485,16 +486,17 @@ const analyticsRoutes: FastifyPluginAsync = async (fastify) => {
         .limit(8);
 
       const byOs = await db
-        .select({ label: devices.osVersion, count: count() })
+        // Per platform: iOS 17 and Android 17 are different systems, not one bucket.
+        .select({ label: devices.osVersion, platform: devices.platform, count: count() })
         .from(devices)
         .leftJoin(devicePools, eq(devicePools.id, devices.poolId))
         .where(active)
-        .groupBy(devices.osVersion)
+        .groupBy(devices.platform, devices.osVersion)
         .orderBy(desc(count()));
 
       return reply.send({
         byModel: byModel.map((r) => ({ label: r.label, count: Number(r.count) })),
-        byOs: byOs.map((r) => ({ label: r.label, count: Number(r.count) })),
+        byOs: byOs.map((r) => ({ label: r.label, platform: r.platform, count: Number(r.count) })),
       });
     }
   );

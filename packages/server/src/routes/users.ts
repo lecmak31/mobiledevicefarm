@@ -55,6 +55,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
       if (!parsed.success) {
         return reply.status(400).send({
           error: 'Validation failed',
+          code: 'validation_failed',
           details: parsed.error.flatten().fieldErrors,
         });
       }
@@ -81,7 +82,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
         });
 
       if (!updated) {
-        return reply.status(404).send({ error: 'User not found' });
+        return reply.status(404).send({ error: 'User not found', code: 'user_not_found' });
       }
 
       return reply.send({ user: updated });
@@ -112,6 +113,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
       if (id === request.user!.sub) {
         return reply.status(400).send({
           error: 'Własne hasło zmienia się na ekranie zmiany hasła',
+          code: 'own_password_via_change_screen',
         });
       }
 
@@ -119,6 +121,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
       if (!parsed.success) {
         return reply.status(400).send({
           error: 'Validation failed',
+          code: 'validation_failed',
           details: parsed.error.flatten().fieldErrors,
         });
       }
@@ -130,7 +133,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
         .limit(1);
 
       if (!account) {
-        return reply.status(404).send({ error: 'User not found' });
+        return reply.status(404).send({ error: 'User not found', code: 'user_not_found' });
       }
 
       const now = new Date();
@@ -174,7 +177,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
         .where(and(eq(users.id, id), isNull(users.deletedAt)))
         .limit(1);
       if (!account) {
-        return reply.status(404).send({ error: 'User not found' });
+        return reply.status(404).send({ error: 'User not found', code: 'user_not_found' });
       }
       const code = await issueResetCode(id);
       await writeAuditLog({
@@ -209,7 +212,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
       const id = request.params.id;
 
       if (id === request.user!.sub) {
-        return reply.status(400).send({ error: 'Nie można usunąć własnego konta' });
+        return reply.status(400).send({ error: 'Nie można usunąć własnego konta', code: 'cannot_delete_self' });
       }
 
       const [account] = await db
@@ -219,7 +222,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
         .limit(1);
 
       if (!account) {
-        return reply.status(404).send({ error: 'User not found' });
+        return reply.status(404).send({ error: 'User not found', code: 'user_not_found' });
       }
 
       /*
@@ -237,6 +240,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
       if (heldDevice) {
         return reply.status(409).send({
           error: 'To konto trzyma urządzenie — najpierw je zwolnij',
+          code: 'user_holds_device',
         });
       }
 

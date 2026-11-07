@@ -45,7 +45,7 @@ const feedbackRoutes: FastifyPluginAsync = async (fastify) => {
 
       // Empty feedback has no reason to land in the DB.
       if (rating === null && comment === null) {
-        return reply.status(400).send({ error: 'Podaj ocenę albo komentarz' });
+        return reply.status(400).send({ error: 'Podaj ocenę albo komentarz', code: 'feedback_empty' });
       }
 
       // Context: this user's latest session on this device (active or just
@@ -156,7 +156,7 @@ const feedbackRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const status = (request.body as { status?: string } | undefined)?.status;
       if (status !== 'new' && status !== 'reviewed') {
-        return reply.status(400).send({ error: 'status musi być new albo reviewed' });
+        return reply.status(400).send({ error: 'status musi być new albo reviewed', code: 'invalid_feedback_status' });
       }
       const [entry] = await db
         .update(sessionFeedback)
@@ -168,7 +168,7 @@ const feedbackRoutes: FastifyPluginAsync = async (fastify) => {
         .where(eq(sessionFeedback.id, Number(request.params.id)))
         .returning({ id: sessionFeedback.id, status: sessionFeedback.status });
 
-      if (!entry) return reply.status(404).send({ error: 'Nie ma takiego wpisu' });
+      if (!entry) return reply.status(404).send({ error: 'Nie ma takiego wpisu', code: 'feedback_not_found' });
       return reply.send(entry);
     }
   );

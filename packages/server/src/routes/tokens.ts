@@ -85,13 +85,15 @@ const tokenRoutes: FastifyPluginAsync = async (fastify) => {
     };
 
     if (!title?.trim()) {
-      return reply.status(400).send({ error: 'title jest wymagany' });
+      return reply.status(400).send({ error: 'title jest wymagany', code: 'title_required' });
     }
 
     const days = expiresInDays ?? DEFAULT_TTL_DAYS;
     if (!Number.isInteger(days) || days < 1 || days > MAX_TTL_DAYS) {
       return reply.status(400).send({
         error: `expiresInDays musi być liczbą z zakresu 1–${MAX_TTL_DAYS}`,
+        code: 'invalid_token_ttl',
+        params: { maxDays: MAX_TTL_DAYS },
       });
     }
 
@@ -133,7 +135,7 @@ const tokenRoutes: FastifyPluginAsync = async (fastify) => {
       .returning({ id: accessTokens.id, title: accessTokens.title });
 
     if (!deleted) {
-      return reply.status(404).send({ error: 'Token nie znaleziony' });
+      return reply.status(404).send({ error: 'Token nie znaleziony', code: 'token_not_found' });
     }
 
     await writeAuditLog({

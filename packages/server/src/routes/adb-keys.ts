@@ -44,7 +44,7 @@ const adbKeyRoutes: FastifyPluginAsync = async (fastify) => {
     };
 
     if (!publicKey) {
-      return reply.status(400).send({ error: 'publicKey is required' });
+      return reply.status(400).send({ error: 'publicKey is required', code: 'public_key_required' });
     }
 
     let parsed;
@@ -52,7 +52,7 @@ const adbKeyRoutes: FastifyPluginAsync = async (fastify) => {
       parsed = parseAdbPublicKey(publicKey);
     } catch (err) {
       if (err instanceof InvalidAdbKeyError) {
-        return reply.status(400).send({ error: err.message });
+        return reply.status(400).send({ error: err.message, code: 'invalid_adb_key' });
       }
       throw err;
     }
@@ -71,6 +71,8 @@ const adbKeyRoutes: FastifyPluginAsync = async (fastify) => {
           existing.userId === request.user!.sub
             ? 'Ten klucz jest już dodany'
             : 'Ten klucz jest już zarejestrowany na innym koncie',
+        code:
+          existing.userId === request.user!.sub ? 'adb_key_already_added' : 'adb_key_taken',
         fingerprint: parsed.fingerprint,
       });
     }
@@ -116,7 +118,7 @@ const adbKeyRoutes: FastifyPluginAsync = async (fastify) => {
       .returning({ fingerprint: adbKeys.fingerprint });
 
     if (!deleted) {
-      return reply.status(404).send({ error: 'Klucz nie znaleziony' });
+      return reply.status(404).send({ error: 'Klucz nie znaleziony', code: 'adb_key_not_found' });
     }
 
     await writeAuditLog({

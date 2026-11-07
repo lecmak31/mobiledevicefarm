@@ -92,6 +92,7 @@ describe('Ustawienia globalne', () => {
     const res = await patch(adminToken, { 'wymyslone.cos': true });
     expect(res.statusCode).toBe(400);
     expect(JSON.parse(res.body).problems[0]).toContain('nieznane');
+    expect(JSON.parse(res.body).code).toBe('invalid_settings');
   });
 
   it.each([

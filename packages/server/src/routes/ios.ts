@@ -39,7 +39,7 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
     const viewer = await resolveViewer(request.user);
     const device = await findVisibleDevice(viewer, serial);
     if (!device || device.platform !== 'ios') {
-      return reply.status(404).send({ error: 'Device not found' });
+      return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
     }
   });
 
@@ -65,7 +65,7 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
   /** Session-ownership guard for input commands (admin without a session). */
   async function sessionGuard(request: FastifyRequest<{ Params: { serial: string } }>, reply: FastifyReply) {
     const dev = await device(request.params.serial);
-    if (!dev) return reply.status(404).send({ error: 'Device not found' });
+    if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
     // Ownership is checked for non-admins; activity is bumped FOR EVERYONE —
     // otherwise an admin's actions don't extend the session (the counter ticks
     // down despite taps).
@@ -102,7 +102,7 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
 
   fastify.post<{ Params: { serial: string } }>('/:serial/accessibility', controlSession, async (request, reply) => {
     const parsed = iosAccessibilityChange.safeParse(request.body);
-    if (!parsed.success) return reply.status(400).send({ error: 'Validation failed', details: parsed.error.flatten().fieldErrors });
+    if (!parsed.success) return reply.status(400).send({ error: 'Validation failed', code: 'validation_failed', details: parsed.error.flatten().fieldErrors });
     const dev = (await device(request.params.serial))!;
     const result = await db.transaction(async tx => {
       // Same lock as release: a change must not arrive after the session is cleaned up.
@@ -133,7 +133,7 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
   // POST /api/v1/ios/:serial/acquire — acquire (own session)
   fastify.post<{ Params: { serial: string } }>('/:serial/acquire', control, async (request, reply) => {
     const dev = await device(request.params.serial);
-    if (!dev) return reply.status(404).send({ error: 'Device not found' });
+    if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
     // The device lock also covers the snapshot and cleanup at release. The
     // unique index alone prevents duplicates, but a second acquire ended in a
     // 500. NO KEY UPDATE allows a concurrent write of an artifact with a
@@ -192,9 +192,9 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
   // session of the same user.
   fastify.post<{ Params: { serial: string } }>('/:serial/release', control, async (request, reply) => {
     const parsed = z.object({ sessionId: z.string().uuid() }).safeParse(request.body);
-    if (!parsed.success) return reply.status(400).send({ error: 'Validation failed', details: parsed.error.flatten().fieldErrors });
+    if (!parsed.success) return reply.status(400).send({ error: 'Validation failed', code: 'validation_failed', details: parsed.error.flatten().fieldErrors });
     const dev = await device(request.params.serial);
-    if (!dev) return reply.status(404).send({ error: 'Device not found' });
+    if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
     await db.transaction(async tx => {
       await tx.select({ id: devices.id }).from(devices).where(eq(devices.id, dev.id)).for('no key update');
       const [session] = await tx.select().from(deviceSessions).where(and(
@@ -257,7 +257,7 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
   });
   fastify.post<{ Params: { serial: string } }>('/:serial/record/stop', controlSession, async (request, reply) => {
     const res = await fetch(`${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/record/stop`, { method: 'POST' });
-    if (!res.ok) return reply.status(res.status).send(await res.json().catch(() => ({ error: 'record_stop_failed' })));
+    if (!res.ok) return reply.status(res.status).send(await res.json().catch(() => ({ error: 'record_stop_failed', code: 'record_stop_failed' })));
     return reply
       .type('video/mp4')
       .header('Content-Disposition', `attachment; filename="ios-recording-${request.params.serial}.mp4"`)
@@ -269,14 +269,14 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
   // the phone.
   fastify.get<{ Params: { serial: string } }>('/:serial/screenshot', control, async (request, reply) => {
     const dev = await device(request.params.serial);
-    if (!dev) return reply.status(404).send({ error: 'Device not found' });
+    if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
     const res = await fetch(`${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/screenshot`);
-    if (!res.ok) return reply.status(res.status).send({ error: 'screenshot_failed' });
+    if (!res.ok) return reply.status(res.status).send({ error: 'screenshot_failed', code: 'screenshot_failed' });
     return reply.type('image/png').send(Buffer.from(await res.arrayBuffer()));
   });
   fastify.get<{ Params: { serial: string }; Querystring: { after?: string } }>('/:serial/syslog/tail', control, async (request, reply) => {
     const dev = await device(request.params.serial);
-    if (!dev) return reply.status(404).send({ error: 'Device not found' });
+    if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
     const qs = new URLSearchParams();
     if (request.query.after) qs.set('after', request.query.after);
     const res = await fetch(`${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/syslog/tail?${qs}`);
@@ -285,7 +285,7 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
   });
   fastify.get<{ Params: { serial: string } }>('/:serial/source', control, async (request, reply) => {
     const dev = await device(request.params.serial);
-    if (!dev) return reply.status(404).send({ error: 'Device not found' });
+    if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
     const res = await fetch(`${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/source`);
     const text = await res.text();
     return reply.status(res.status).send(text ? JSON.parse(text) : {});
@@ -293,16 +293,17 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
   // Accessibility audit of the current screen (a read — the WCAG engine shared with the provider).
   fastify.get<{ Params: { serial: string } }>('/:serial/a11y-audit', control, async (request, reply) => {
     const dev = await device(request.params.serial);
-    if (!dev) return reply.status(404).send({ error: 'Device not found' });
+    if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
     const res = await fetch(`${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/a11y-audit`, {
-      signal: AbortSignal.timeout(20_000),
+      // Above the provider's 30 s WDA limit, so its own error message gets through.
+      signal: AbortSignal.timeout(40_000),
     });
     const text = await res.text();
     return reply.status(res.status).send(text ? JSON.parse(text) : {});
   });
   fastify.get<{ Params: { serial: string } }>('/:serial/info', control, async (request, reply) => {
     const dev = await device(request.params.serial);
-    if (!dev) return reply.status(404).send({ error: 'Device not found' });
+    if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
     try {
       const res = await fetch(`${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/info`, {
         signal: AbortSignal.timeout(12_000),
@@ -323,7 +324,7 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
   // interference with the phone → they require holding a session (like input).
   fastify.get<{ Params: { serial: string } }>('/:serial/apps', control, async (request, reply) => {
     const dev = await device(request.params.serial);
-    if (!dev) return reply.status(404).send({ error: 'Device not found' });
+    if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
     const res = await fetch(`${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/apps`);
     const text = await res.text();
     return reply.status(res.status).send(text ? JSON.parse(text) : {});

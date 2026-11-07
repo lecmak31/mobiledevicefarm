@@ -59,7 +59,7 @@ const settingsRoutes: FastifyPluginAsync = async (fastify) => {
       const entries = Object.entries(body);
 
       if (entries.length === 0) {
-        return reply.status(400).send({ error: 'Brak ustawień do zmiany' });
+        return reply.status(400).send({ error: 'Brak ustawień do zmiany', code: 'no_settings' });
       }
 
       // We validate EVERYTHING before writing anything: a partially applied
@@ -75,7 +75,7 @@ const settingsRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       if (problems.length > 0) {
-        return reply.status(400).send({ error: 'Nieprawidłowe ustawienia', problems });
+        return reply.status(400).send({ error: 'Nieprawidłowe ustawienia', code: 'invalid_settings', problems });
       }
 
       for (const [key, value] of entries) {
