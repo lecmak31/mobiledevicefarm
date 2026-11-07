@@ -7,7 +7,7 @@ w opisach commitów; tutaj liczy się to, co widać w działaniu.
 Format: najnowsze na górze. Wersja jest jedna dla całej farmy, bo wszystkie
 części wdrażają się razem.
 
-## Nieopublikowane
+## v0.5.3 — 2026-11-07
 
 **Bezpieczeństwo**
 
