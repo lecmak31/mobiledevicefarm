@@ -7,6 +7,16 @@ w opisach commitów; tutaj liczy się to, co widać w działaniu.
 Format: najnowsze na górze. Wersja jest jedna dla całej farmy, bo wszystkie
 części wdrażają się razem.
 
+## v0.5.1 — 2026-11-07
+
+Poprawki mechanizmu wdrażania z v0.5.0 — wersja do wdrożenia zamiast v0.5.0.
+
+- `farm.sh` uruchamia usługi także ze ścieżki ze spacją. Wydania leżą
+  w „Application Support”, więc pierwsze wdrożenie v0.5.0 nie wstało
+  (`deploy.sh` sam wrócił do poprzedniej wersji — zabezpieczenie zadziałało).
+- Wydanie budowane bez pamięci podręcznej turbo, żeby `/healthz` zawsze podawał
+  commit tego wydania.
+
 ## v0.5.0 — 2026-11-07
 
 Nowy wygląd, poprawki bezpieczeństwa i — po raz pierwszy — wdrożenie, z którego
