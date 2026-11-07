@@ -287,7 +287,8 @@ The docs are in Polish, under [`docs/`](docs/):
 |---|---|
 | 28001 | server: API and UI |
 | 28002 | API docs (Swagger) |
-| 28003 | provider (phone handling) |
+| 28003 | provider (phone handling); localhost only — the server calls it |
+| 27905 | iOS provider; localhost only, except the ticketed preview |
 | 28004+ | image streams, one port per phone |
 | 28100+ | remote ADB, one port per phone |
 | 28000 | UI in development mode (Vite) |

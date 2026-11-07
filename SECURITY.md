@@ -23,6 +23,10 @@ nie na publicznym internecie. Przy tym założeniu zwróć uwagę na:
 - **Dane wrażliwe w artefaktach** — czytnik SMS/OTP oraz dziennik akcji są
   domyślnie **wyłączone**; włączając je, wiedz, co zapisują (treść wiadomości,
   wpisywany tekst — dziennik akcji potrafi redagować pola haseł).
+- **API providerów** (28003 Android, 27905 iOS) nie mają własnego logowania —
+  sprawdza je serwer. Od v0.5.3 odpowiadają tylko localhostowi; z sieci
+  dostępne są wyłącznie strumienie obrazu, chronione jednorazowym biletem.
+  Do v0.5.2 każdy w sieci mógł przez nie wykonać polecenie na telefonie.
 
 ## Wersje
 

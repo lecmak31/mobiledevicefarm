@@ -13,6 +13,7 @@ import { getLogcatSnapshot } from './android/logcat.js';
 import { takeScreenshot, rebootDevice } from './android/screenshot.js';
 import { openUrlCommand, openUrlFailure } from './android/open-url.js';
 import { readUiTree, lazyDumpCommand, UiTreeUnavailable } from './android/ui-tree.js';
+import { loopbackOnly } from './loopback-only.js';
 import {
   startRemoteDebug,
   stopRemoteDebug,
@@ -70,6 +71,7 @@ export async function startProviderApi(options: ProviderApiOptions) {
   const { port, tracker, workers } = options;
 
   const app = Fastify({ logger: false });
+  loopbackOnly(app);
 
   await app.register(multipart, {
     limits: { fileSize: 500 * 1024 * 1024 }, // 500MB max APK
@@ -186,9 +188,9 @@ export async function startProviderApi(options: ProviderApiOptions) {
   app.post<{ Params: { serial: string } }>(
     '/devices/:serial/open-url',
     async (request, reply) => {
-      const { url } = request.body as { url?: string };
-      if (!url) {
-        return reply.status(400).send({ error: 'url is required' });
+      const url = (request.body as { url?: unknown } | undefined)?.url;
+      if (typeof url !== 'string' || !url) {
+        return reply.status(400).send({ error: 'url is required', code: 'invalid_url' });
       }
       const output = await executeShell(tracker, request.params.serial, openUrlCommand(url));
       // Nothing on the phone can open it (e.g. an app link without the app installed).
@@ -1415,7 +1417,8 @@ export async function startProviderApi(options: ProviderApiOptions) {
     }
   );
 
-  await app.listen({ port, host: '0.0.0.0' });
+  // `localhost` = both 127.0.0.1 and ::1, so the server's `http://localhost:28003` works either way.
+  await app.listen({ port, host: 'localhost' });
   logger.info({ port }, 'Provider API started');
 
   return app;

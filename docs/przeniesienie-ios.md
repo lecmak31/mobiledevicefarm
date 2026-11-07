@@ -40,7 +40,9 @@ pnpm --filter @mdf/web build
 MDF_USLUGI="server provider provider-ios" ./ops/farm.sh restart
 ```
 
-Jeśli serwer działa na innej maszynie, wybierz tylko `provider-ios` i ustaw
-`REDIS_URL` oraz `IOS_API_HOST` zgodnie z siecią farmy. Opis konfiguracji:
+Serwer i `provider-ios` muszą działać na tej samej maszynie: API providera nie ma
+własnego logowania, więc od v0.5.3 odpowiada tylko na połączenia z localhosta
+(z sieci przechodzi wyłącznie podgląd MJPEG z jednorazowym biletem). Provider na
+osobnej maszynie wymagałby wspólnego tokenu — dziś nie jest obsługiwany. Opis konfiguracji:
 [`packages/provider-ios/README.md`](../packages/provider-ios/README.md). Testy na
 fizycznym iPhonie/iPadzie wymagają osobnej weryfikacji po przygotowaniu WDA.

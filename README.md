@@ -284,7 +284,8 @@ jak wypadnięty kabel, a naprawia się kliknięciem.
 |---|---|
 | 28001 | serwer: API i interfejs |
 | 28002 | dokumentacja API (Swagger) |
-| 28003 | provider (obsługa telefonów) |
+| 28003 | provider (obsługa telefonów); tylko z localhosta — woła go serwer |
+| 27905 | provider iOS; tylko z localhosta, poza podglądem z biletem |
 | 28004+ | strumienie obrazu, jeden port na telefon |
 | 28100+ | zdalne ADB, jeden port na telefon |
 | 28000 | interfejs w trybie deweloperskim (Vite) |
