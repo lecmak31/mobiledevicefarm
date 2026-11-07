@@ -19,9 +19,11 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      # A tag push checks out the tag; a manual run checks out main, whose
-      # CHANGELOG.md (and ops/changelog.mjs) also describes older tags.
+      # Notes always come from main's CHANGELOG.md: it describes every tag, and an
+      # entry corrected after release (e.g. translated) is not frozen in the tag's commit.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
