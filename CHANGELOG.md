@@ -7,6 +7,46 @@ w opisach commitów; tutaj liczy się to, co widać w działaniu.
 Format: najnowsze na górze. Wersja jest jedna dla całej farmy, bo wszystkie
 części wdrażają się razem.
 
+## v0.5.2 — 2026-11-07
+
+Poprawki ustawień farmy, otwierania adresu na telefonie i komunikatów błędów.
+
+**Bezpieczeństwo**
+
+- „Otwórz adres w przeglądarce” na Androidzie: adres trafiał do powłoki telefonu
+  bez cytowania — apostrof w adresie psuł polecenie, a spreparowany adres mógł
+  wykonać dowolne polecenie na telefonie. Teraz adres jest zawsze jednym argumentem.
+- Adresy `javascript:`, `file:` i `data:` są odrzucane (interfejs i serwer).
+
+**Otwieranie adresu**
+
+- `example.com` dostaje `https://` automatycznie (także na iOS, gdzie przeglądarka
+  odrzucała go własnym dymkiem), a linki do aplikacji (`myapp://…`, `market://…`)
+  zostają bez zmian. Zły adres — komunikat pod polem.
+- Gdy na telefonie żadna aplikacja nie otworzy adresu, widać to wprost.
+
+**Komunikaty**
+
+- Systemowe okienka `alert()` zastąpione powiadomieniami w wyglądzie aplikacji,
+  z przyczyną błędu od serwera, zamiast ogólnego „nie udało się”.
+- Błąd wczytania telefonu pokazuje przyczynę; „nie znaleziono” tylko dla 404.
+- Komunikat (ogłoszenie) pojawia się od razu po zapisie ustawień.
+
+**Ustawienia farmy**
+
+- Nowe przełączniki: czytnik SMS i zbieranie wywrotek (dotąd tylko przez API).
+- Zapis wysyła tylko zmienione ustawienia — nie nadpisuje zmian innego admina;
+  powrót do wartości domyślnej nie zostawia zapisanej kopii.
+- Odrzucony zapis mówi, którego pola dotyczy.
+- Wyłączenie ostrzeżeń zamyka te już otwarte (lista nie zamarza na pulpicie).
+- Domyślny adres w „Otwórz adres” pojawia się także po odświeżeniu strony.
+
+**Testy**
+
+- Pełne pokrycie ustawień: każdy z 22 kluczy (wartości, granice, uprawnienia)
+  i skutek każdego z nich; nowe ustawienie bez testu skutku wywraca zestaw.
+- Testy GUI przywracają ustawienia farmy po każdym przebiegu.
+
 ## v0.5.1 — 2026-11-07
 
 Poprawki mechanizmu wdrażania z v0.5.0 — wersja do wdrożenia zamiast v0.5.0.
