@@ -72,6 +72,10 @@ export const SERVER_ERRORS: Record<string, ServerErrorText> = {
     en: 'No app on the phone can open this address',
     pl: 'Żadna aplikacja na telefonie nie otworzy tego adresu',
   },
+  ui_tree_unavailable: {
+    en: 'The phone did not hand over its screen tree — try again in a moment',
+    pl: 'Telefon nie oddał drzewa ekranu — spróbuj za chwilę',
+  },
   super_admin_protected: {
     en: 'Only a super-admin can manage a super-admin account',
     pl: 'Konto super-admina może zmieniać tylko super-admin',

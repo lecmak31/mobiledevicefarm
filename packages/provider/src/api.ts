@@ -1,5 +1,5 @@
 import { assessHealth } from './health-report.js';
-import Fastify from 'fastify';
+import Fastify, { type FastifyReply } from 'fastify';
 import multipart from '@fastify/multipart';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,6 +12,7 @@ import { installApk } from './android/install.js';
 import { getLogcatSnapshot } from './android/logcat.js';
 import { takeScreenshot, rebootDevice } from './android/screenshot.js';
 import { openUrlCommand, openUrlFailure } from './android/open-url.js';
+import { readUiTree, lazyDumpCommand, UiTreeUnavailable } from './android/ui-tree.js';
 import {
   startRemoteDebug,
   stopRemoteDebug,
@@ -1022,12 +1023,23 @@ export async function startProviderApi(options: ProviderApiOptions) {
    * target by package; when it didn't load, we fall back to the lazy dump so the
    * audit still works the old way.
    */
-  async function treeForAudit(serial: string, hasDaemon: boolean, pkg: string | null): Promise<string> {
-    if (hasDaemon && pkg) {
-      const xml = await daemonDumpTree(serial, pkg);
-      if (xml != null) return xml;
+  async function treeForAudit(serial: string, pkg: string | null): Promise<string> {
+    return readUiTree(
+      {
+        daemonRunning: () => isDaemonRunning(serial),
+        daemonDump: (target) => daemonDumpTree(serial, target),
+        lazyDump: () => executeShell(tracker, serial, lazyDumpCommand('/data/local/tmp/a11y.xml')),
+      },
+      pkg
+    );
+  }
+
+  /** A tree that couldn't be read is a 503 with a reason, not a 500 or an empty audit. */
+  function sendUiTreeError(reply: FastifyReply, err: unknown) {
+    if (err instanceof UiTreeUnavailable) {
+      return reply.status(503).send({ error: err.message, code: err.code });
     }
-    return executeShell(tracker, serial, 'uiautomator dump /data/local/tmp/a11y.xml >/dev/null 2>&1; cat /data/local/tmp/a11y.xml');
+    throw err;
   }
 
   /**
@@ -1062,14 +1074,20 @@ export async function startProviderApi(options: ProviderApiOptions) {
     '/devices/:serial/a11y-audit',
     async (request, reply) => {
       const serial = request.params.serial;
-      const { xml, capture, densityOutput, pkg } = await withDaemon(serial, async (hasDaemon, pkg) => {
-        const [xml, capture, densityOutput] = await Promise.all([
-          treeForAudit(serial, hasDaemon, pkg),
-          takeScreenshot(serial).catch(() => null),
-          executeShell(tracker, serial, 'wm density'),
-        ]);
-        return { xml, capture, densityOutput, pkg };
-      });
+      let collected;
+      try {
+        collected = await withDaemon(serial, async (_hasDaemon, pkg) => {
+          const [xml, capture, densityOutput] = await Promise.all([
+            treeForAudit(serial, pkg),
+            takeScreenshot(serial).catch(() => null),
+            executeShell(tracker, serial, 'wm density'),
+          ]);
+          return { xml, capture, densityOutput, pkg };
+        });
+      } catch (err) {
+        return sendUiTreeError(reply, err);
+      }
+      const { xml, capture, densityOutput, pkg } = collected;
 
       const density = parseDensity(densityOutput);
       const image = capture ? decodePng(capture) : null;
@@ -1115,52 +1133,57 @@ export async function startProviderApi(options: ProviderApiOptions) {
       const MAGNIFICATION = 2.0;
       const REBUILD_WAIT_MS = 2500;
 
-      const response = await withDaemon(serial, async (hasDaemon, pkg) => {
-        const collected = async () => {
-          const [xml, capture, densityOutput] = await Promise.all([
-            treeForAudit(serial, hasDaemon, pkg),
-            takeScreenshot(serial).catch(() => null),
-            executeShell(tracker, serial, 'wm density'),
-          ]);
-          const density = parseDensity(densityOutput);
-          const image = capture ? decodePng(capture) : null;
-          return {
-            result: audit({
-              nodes: parseTree(xml),
-              density: density.overridden ?? density.physical,
-              image: image,
-            }),
-            capture,
-            image,
+      let response;
+      try {
+        response = await withDaemon(serial, async (_hasDaemon, pkg) => {
+          const collected = async () => {
+            const [xml, capture, densityOutput] = await Promise.all([
+              treeForAudit(serial, pkg),
+              takeScreenshot(serial).catch(() => null),
+              executeShell(tracker, serial, 'wm density'),
+            ]);
+            const density = parseDensity(densityOutput);
+            const image = capture ? decodePng(capture) : null;
+            return {
+              result: audit({
+                nodes: parseTree(xml),
+                density: density.overridden ?? density.physical,
+                image: image,
+              }),
+              capture,
+              image,
+            };
           };
-        };
 
-        const initialScale = parseFloat(
-          (await executeShell(tracker, serial, 'settings get system font_scale')).trim()
-        ) || 1.0;
+          const initialScale = parseFloat(
+            (await executeShell(tracker, serial, 'settings get system font_scale')).trim()
+          ) || 1.0;
 
-        const before = await collected();
-        let po = before;
-        try {
-          await executeShell(tracker, serial, `settings put system font_scale ${MAGNIFICATION}`);
-          await new Promise((r) => setTimeout(r, REBUILD_WAIT_MS));
-          po = await collected();
-        } finally {
-          await executeShell(tracker, serial, `settings put system font_scale ${initialScale}`);
-        }
+          const before = await collected();
+          let po = before;
+          try {
+            await executeShell(tracker, serial, `settings put system font_scale ${MAGNIFICATION}`);
+            await new Promise((r) => setTimeout(r, REBUILD_WAIT_MS));
+            po = await collected();
+          } finally {
+            await executeShell(tracker, serial, `settings put system font_scale ${initialScale}`);
+          }
 
-        return {
-          scaleBefore: initialScale,
-          scaleAfter: MAGNIFICATION,
-          pkg,
-          before: before.result,
-          after: po.result,
-          new: auditDiff(before.result, po.result),
-          screenshot: po.capture ? po.capture.toString('base64') : null,
-          imageWidth: po.image?.width ?? null,
-          imageHeight: po.image?.height ?? null,
-        };
-      });
+          return {
+            scaleBefore: initialScale,
+            scaleAfter: MAGNIFICATION,
+            pkg,
+            before: before.result,
+            after: po.result,
+            new: auditDiff(before.result, po.result),
+            screenshot: po.capture ? po.capture.toString('base64') : null,
+            imageWidth: po.image?.width ?? null,
+            imageHeight: po.image?.height ?? null,
+          };
+        });
+      } catch (err) {
+        return sendUiTreeError(reply, err);
+      }
 
       return reply.send(response);
     }
@@ -1277,14 +1300,18 @@ export async function startProviderApi(options: ProviderApiOptions) {
     }
   );
 
-  // POST /devices/:serial/accessibility/dump — dump UI accessibility tree
+  // GET /devices/:serial/accessibility/dump — the UI tree, through the same reader
+  // as the audit, so it works alongside the action log's daemon.
   app.get<{ Params: { serial: string } }>(
     '/devices/:serial/accessibility/dump',
     async (request, reply) => {
       const serial = request.params.serial;
-      await executeShell(tracker, serial, 'uiautomator dump /data/local/tmp/ui-dump.xml');
-      const xml = await executeShell(tracker, serial, 'cat /data/local/tmp/ui-dump.xml');
-      return reply.send({ xml });
+      try {
+        const xml = await withDaemon(serial, (_hasDaemon, pkg) => treeForAudit(serial, pkg));
+        return reply.send({ xml });
+      } catch (err) {
+        return sendUiTreeError(reply, err);
+      }
     }
   );
 
