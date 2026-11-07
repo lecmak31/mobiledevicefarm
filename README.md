@@ -5,7 +5,9 @@
 Farma telefonów: podgląd ekranu i sterowanie z przeglądarki, przydział
 urządzeń do zespołów, rezerwacje, dziennik użycia i artefakty z sesji.
 
-<!-- TODO: zrzut ekranu lub GIF z podglądu urządzenia -->
+![Podgląd i sterowanie telefonem z Androidem z przeglądarki](docs/img/demo.gif)
+
+<sub>Nagranie w lepszej jakości: [docs/img/demo.mp4](docs/img/demo.mp4)</sub>
 
 ## Co potrafi
 
@@ -23,6 +25,32 @@ urządzeń do zespołów, rezerwacje, dziennik użycia i artefakty z sesji.
 - **Reset hasła** przy logowaniu — kodem od administratora albo wysyłką na e-mail.
 - **Dziennik audytu**, alerty stanu (bateria, temperatura, offline) i
   diagnostyka połączeń USB.
+
+## Zrzuty ekranu
+
+Zrzuty pokazują interfejs po angielsku; język przełącza się w nagłówku (PL/EN).
+
+### Farma
+
+| | |
+|---|---|
+| ![Lista urządzeń](docs/img/devices.webp) **Urządzenia** — filtry statusu, platformy i systemu | ![Pulpit](docs/img/dashboard.webp) **Pulpit** — kondycja floty, wykorzystanie, alerty |
+| ![Rezerwacje](docs/img/bookings.webp) **Rezerwacje** — termin na osi czasu | ![Artefakty sesji](docs/img/artifacts.webp) **Artefakty** — logcat i wywrotki z każdej sesji |
+
+### Telefon z Androidem
+
+| | |
+|---|---|
+| ![Narzędzia](docs/img/android-tools.webp) **Narzędzia** — klawisze, adres, tekst, zrzut, nagrywanie ekranu, schowek | ![Urządzenie](docs/img/android-device.webp) **Urządzenie** — bateria, pamięć, sieć |
+| ![Dostępność](docs/img/android-accessibility.webp) **Dostępność** — TalkBack, rozmiar czcionki i ekranu, korekcja kolorów | ![Powłoka](docs/img/android-shell.webp) **Powłoka** — `adb shell` z przeglądarki |
+| ![Logcat](docs/img/android-logcat.webp) **Logcat** — log na żywo z podświetleniem poziomów | ![Zdalne debugowanie](docs/img/android-remote-debug.webp) **Zdalne debugowanie** — `adb connect`, przekierowanie portów |
+
+### iPhone
+
+| | |
+|---|---|
+| ![Narzędzia iOS](docs/img/ios-tools.webp) **Narzędzia** — przyciski, Centrum sterowania, zrzut, nagrywanie | ![Urządzenie iOS](docs/img/ios-device.webp) **Urządzenie** — bateria, pamięć, sprzęt |
+| ![Logi iOS](docs/img/ios-logs.webp) **Logi** — syslog na żywo | ![Logowanie](docs/img/login.webp) **Logowanie** |
 
 ## Wsparcie platform
 
