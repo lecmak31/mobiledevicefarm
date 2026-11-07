@@ -7,6 +7,15 @@ w opisach commitów; tutaj liczy się to, co widać w działaniu.
 Format: najnowsze na górze. Wersja jest jedna dla całej farmy, bo wszystkie
 części wdrażają się razem.
 
+## Nieopublikowane
+
+Poprawka do v0.5.3, znaleziona przy sprawdzaniu jej na telefonie.
+
+- „Zrzut drzewa UI” i audyt dostępności zaraz po wzięciu telefonu (gdy dziennik
+  akcji dopiero się uruchamia) nie zwracają już błędu i nie wyłączają
+  dziennikowi czytnika nazw elementów. Dziennik zapisywał wtedy akcje bez nazw
+  tego, co kliknięto.
+
 ## v0.5.3 — 2026-11-07
 
 **Bezpieczeństwo**
