@@ -10,6 +10,7 @@ import { useNavGuard } from '../lib/nav-guard.js';
 import ConfirmDialog from '../components/ui/ConfirmDialog.js';
 import IosAccessibility from '../components/device/IosAccessibility.js';
 import { IosVideoView, webCodecsAvailable } from '../components/device/IosVideoView.js';
+import { withPageHost } from '../lib/stream-host.js';
 
 /**
  * iOS device control — a separate page, deliberately kept apart from the Android
@@ -462,7 +463,7 @@ export default function IosControl() {
         if (cancelled) return;
         if (videoStreamUrl && !videoFailed && webCodecsAvailable()) {
           setStreamSrc('');
-          setVideoSrc(`${videoStreamUrl}?ticket=${encodeURIComponent(ticket)}&r=${streamNonce}`);
+          setVideoSrc(`${withPageHost(videoStreamUrl)}?ticket=${encodeURIComponent(ticket)}&r=${streamNonce}`);
           return;
         }
         setVideoSrc('');

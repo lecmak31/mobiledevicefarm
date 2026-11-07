@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { deviceApi } from '../../lib/api.js';
+import { withPageHost } from '../../lib/stream-host.js';
 import { planAudioPlayback } from './audio-schedule.js';
 
 /**
@@ -97,7 +98,7 @@ export function useIosAudio(serial: string | undefined, enabled: boolean): IosAu
       try { if (ctx.state === 'suspended') await ctx.resume(); } catch { /* best-effort */ }
       if (cancelled) return;
 
-      const url = new URL(audioStreamUrl);
+      const url = new URL(withPageHost(audioStreamUrl));
       url.searchParams.set('ticket', ticket);
       ws = new WebSocket(url.toString());
       ws.binaryType = 'arraybuffer';
