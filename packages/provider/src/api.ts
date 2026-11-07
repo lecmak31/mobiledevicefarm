@@ -53,6 +53,8 @@ import {
   stopDaemon,
   daemonDumpTree,
   isDaemonRunning,
+  daemonOwned,
+  daemonKept,
 } from './recording/dump-daemon.js';
 
 const logger = pino({ level: 'info' });
@@ -304,7 +306,7 @@ export async function startProviderApi(options: ProviderApiOptions) {
       // Naming daemon in the background — startup can be slow (windows arrive
       // after connect) and the session shouldn't wait for it. Until it's ready,
       // names come from the lazy dump; if the daemon never comes up, it stays lazy.
-      void startDaemon(request.params.serial).catch(() => undefined);
+      void startDaemon(request.params.serial, { keep: true }).catch(() => undefined);
       return reply.send({ started });
     }
   );
@@ -1055,12 +1057,14 @@ export async function startProviderApi(options: ProviderApiOptions) {
     fn: (hasDaemon: boolean, pkg: string | null) => Promise<T>
   ): Promise<T> {
     const pkg = await foregroundPackage(serial);
-    const wasBefore = isDaemonRunning(serial);
-    const hasDaemon = wasBefore || (await startDaemon(serial).catch(() => false));
+    // "Already there" includes a daemon still starting for the action log: we wait
+    // for it (startDaemon resolves when ready) and must not stop it afterwards.
+    const wasBefore = daemonOwned(serial);
+    const hasDaemon = await startDaemon(serial).catch(() => false);
     try {
       return await fn(hasDaemon, pkg);
     } finally {
-      if (!wasBefore && hasDaemon) stopDaemon(serial);
+      if (!wasBefore && hasDaemon && !daemonKept(serial)) stopDaemon(serial);
     }
   }
 

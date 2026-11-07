@@ -10,7 +10,7 @@ import { isLoopbackOnly, networkCandidates, externalAddress } from './addresses.
 import { scheduleRecovery, cancelRecovery } from './android/reconnect.js';
 import { setTreeSource } from './recording/registry.js';
 import { uiautomatorSource } from './recording/dump-uiautomator.js';
-import { daemonDumpTree } from './recording/dump-daemon.js';
+import { daemonDumpTree, isDaemonRunning } from './recording/dump-daemon.js';
 
 const logger = pino({
   level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
@@ -114,7 +114,9 @@ async function main() {
   // didn't come up or isn't answering, we fall back to lazy `uiautomator dump`.
   // With neither, the log keeps just the action trace.
   const treeLazily = uiautomatorSource(tracker);
-  setTreeSource(async (serial) => (await daemonDumpTree(serial)) ?? treeLazily(serial));
+  // While the daemon lives, a lazy dump can't connect (one UiAutomation per phone):
+  // a busy daemon means "no name this time", not a doomed second connection.
+  setTreeSource(async (serial) => (await daemonDumpTree(serial)) ?? (isDaemonRunning(serial) ? null : treeLazily(serial)));
 
   /**
    * Connection-problem symptoms — recorded before we start to treat them.

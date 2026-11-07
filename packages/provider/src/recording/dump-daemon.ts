@@ -44,6 +44,10 @@ interface Daemon {
 }
 
 const daemons = new Map<string, Daemon>();
+/** Starts in progress (push + boot take seconds) — a second caller waits for the same one. */
+const starting = new Map<string, Promise<boolean>>();
+/** Daemons the action log holds: a one-off reader (dump, audit) must not stop them. */
+const kept = new Set<string>();
 
 function processLines(d: Daemon, line: string): void {
   if (line === READY) {
@@ -89,10 +93,32 @@ async function uploadJar(serial: string): Promise<void> {
 }
 
 /**
- * Pushes and starts the daemon for a device (lazily, at recording start).
- * `false` = it failed; the provider copes without names or via the lazy dump.
+ * Pushes and starts the daemon for a device (lazily, at recording start), and
+ * resolves once it is READY — also for a caller arriving mid-start, who used to
+ * get `true` for a daemon that couldn't answer yet. `keep` = the action log holds
+ * it until `stopDaemon`. `false` = it failed; the provider copes via the lazy dump.
  */
-export async function startDaemon(serial: string): Promise<boolean> {
+export function startDaemon(serial: string, opts: { keep?: boolean } = {}): Promise<boolean> {
+  if (opts.keep) kept.add(serial);
+  const inFlight = starting.get(serial);
+  if (inFlight) return inFlight;
+  if (isDaemonRunning(serial)) return Promise.resolve(true);
+  const started = boot(serial).finally(() => starting.delete(serial));
+  starting.set(serial, started);
+  return started;
+}
+
+/** Whether a daemon exists or is starting — i.e. someone else already owns it. */
+export function daemonOwned(serial: string): boolean {
+  return daemons.has(serial) || starting.has(serial);
+}
+
+/** Whether the action log holds the daemon (see `startDaemon` `keep`). */
+export function daemonKept(serial: string): boolean {
+  return kept.has(serial);
+}
+
+async function boot(serial: string): Promise<boolean> {
   if (daemons.has(serial)) return true;
   if (!existsSync(JAR_LOCAL)) {
     logger.warn({ JAR_LOCAL }, 'Missing vendor/mdf-uidump.jar — naming daemon disabled');
@@ -216,6 +242,7 @@ export async function daemonDumpTree(
 }
 
 export function stopDaemon(serial: string): void {
+  kept.delete(serial);
   const d = daemons.get(serial);
   if (!d) return;
   daemons.delete(serial);
