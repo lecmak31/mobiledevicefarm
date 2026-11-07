@@ -24,6 +24,16 @@ const HEADER = 13;
 /** A GOP longer than this is not kept for late joiners (they wait for the next keyframe). */
 const MAX_GOP_FRAMES = 240;
 const RESPAWN_MS = 3000;
+const RESPAWN_MAX_MS = 300_000;
+
+/**
+ * Delay before restarting the helper. Every start switches the phone's USB
+ * configuration and drops WDA, so a helper that keeps dying without a frame
+ * (screen off, phone gone) backs off instead of flapping the USB every few seconds.
+ */
+export function respawnDelay(failuresWithoutFrame: number): number {
+  return Math.min(RESPAWN_MAX_MS, RESPAWN_MS * 2 ** failuresWithoutFrame);
+}
 
 export interface VideoConfig {
   codec: string;
@@ -71,6 +81,7 @@ interface Capture {
   sinks: Set<VideoSink>;
   stopped: boolean;
   firstFrame: boolean;
+  failures: number;
 }
 
 const captures = new Map<string, Capture>();
@@ -86,7 +97,7 @@ export function videoAvailable(): boolean {
  */
 export function startVideo(udid: string, uniqueId: string | null, onStarted: () => void): void {
   if (captures.has(udid) || !videoAvailable()) return;
-  const cap: Capture = { proc: null, config: null, gop: [], sinks: new Set(), stopped: false, firstFrame: false };
+  const cap: Capture = { proc: null, config: null, gop: [], sinks: new Set(), stopped: false, firstFrame: false, failures: 0 };
   captures.set(udid, cap);
 
   const run = () => {
@@ -112,6 +123,7 @@ export function startVideo(udid: string, uniqueId: string | null, onStarted: () 
       else cap.gop = [];
       if (!cap.firstFrame) {
         cap.firstFrame = true;
+        cap.failures = 0;
         log.info({ udid, config: cap.config && { codec: cap.config.codec, w: cap.config.width, h: cap.config.height } }, 'ios-video: capturing');
         safe(onStarted);
       }
@@ -126,8 +138,10 @@ export function startVideo(udid: string, uniqueId: string | null, onStarted: () 
       cap.config = null;
       cap.gop = [];
       if (cap.stopped) return;
-      log.warn({ udid, code, signal, stderr: errTail.trim().split('\n').slice(-3) }, 'ios-video: helper exited — restarting');
-      setTimeout(run, RESPAWN_MS).unref();
+      if (!cap.firstFrame) cap.failures++;
+      const delay = respawnDelay(cap.failures);
+      log.warn({ udid, code, signal, delayMs: delay, stderr: errTail.trim().split('\n').slice(-3) }, 'ios-video: helper exited — restarting');
+      setTimeout(run, delay).unref();
     });
   };
   run();

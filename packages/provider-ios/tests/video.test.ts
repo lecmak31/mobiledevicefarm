@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { FrameParser, FRAME_CONFIG, FRAME_KEY, FRAME_DELTA } from '../src/video.js';
+import { FrameParser, FRAME_CONFIG, FRAME_KEY, FRAME_DELTA, respawnDelay } from '../src/video.js';
 import { staleTunnelPorts } from '../src/tunnel-health.js';
 
 function frame(type: number, pts: number, payload: Buffer): Buffer {
@@ -21,6 +21,13 @@ describe('Strumień H.264 z pomocnika', () => {
     ]);
     for (let i = 0; i < all.length; i += 5) p.push(all.subarray(i, i + 5));
     expect(got).toEqual([[1, 0, '{"codec":"avc1.640033"}'], [2, 1000, 'KEY'], [3, 17000, 'D']]);
+  });
+});
+
+describe('Restart pomocnika', () => {
+  it('bez klatek przerwa rośnie do 5 min, żeby nie przepinać USB co chwilę', () => {
+    expect([0, 1, 2, 3].map(respawnDelay)).toEqual([3000, 6000, 12000, 24000]);
+    expect(respawnDelay(20)).toBe(300_000);
   });
 });
 

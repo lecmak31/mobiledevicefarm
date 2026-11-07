@@ -8,6 +8,7 @@ describe('Ustawienia WDA', () => {
       mjpegServerScreenshotQuality: 35,
       mjpegScalingFactor: 100,
       animationCoolOffTimeout: 0,
+      waitForIdleTimeout: 0,
     });
   });
 });

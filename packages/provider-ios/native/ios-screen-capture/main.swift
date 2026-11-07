@@ -47,7 +47,7 @@ final class Streamer: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
   private let out = FileHandle.standardOutput
   private var lastFormat: CMFormatDescription?
   private var started = false
-  private var frames = 0
+  private(set) var frames = 0
 
   private func write(_ type: UInt8, _ pts: UInt64, _ payload: Data) {
     var header = Data([type])
@@ -122,4 +122,12 @@ NotificationCenter.default.addObserver(forName: .AVCaptureDeviceWasDisconnected,
 signal(SIGPIPE, SIG_IGN)
 session.startRunning()
 logLine("capturing")
+// After a replug macOS can hand out a stale device that opens fine but never
+// delivers a frame. Exit, and the provider starts a fresh capture.
+var lastCount = -1
+let watchdog = Timer(timeInterval: 10, repeats: true) { _ in
+  if streamer.frames == lastCount { logLine("no frames for 10 s — stale device, exiting"); exit(6) }
+  lastCount = streamer.frames
+}
+RunLoop.main.add(watchdog, forMode: .common)
 withExtendedLifetime(streamer) { CFRunLoopRun() }
