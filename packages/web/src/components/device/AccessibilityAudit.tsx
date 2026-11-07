@@ -1,10 +1,25 @@
 import { useRef, useState } from 'react';
 import { deviceApi } from '../../lib/api.js';
-import { useT } from '../../lib/i18n/index.js';
+import { useI18n, type TranslationKey } from '../../lib/i18n/index.js';
 
 type Result = Awaited<ReturnType<typeof deviceApi.a11yAudit>>;
 type ScaleResult = Awaited<ReturnType<typeof deviceApi.a11yAuditScale>>;
 type Finding = Result['violations'][number];
+
+// The engine's rule ids (wire values) → the sentence in the UI language.
+const RULE_TEXT: Record<string, TranslationKey> = {
+  'brak-etykiety': 'a11y.rule.noLabel',
+  'pole-bez-etykiety': 'a11y.rule.fieldNoLabel',
+  'pole-z-opisem': 'a11y.rule.fieldWithDescription',
+  'maly-cel': 'a11y.rule.smallTarget',
+  'duplikat-etykiety': 'a11y.rule.duplicateLabel',
+  'klikalny-w-klikalnym': 'a11y.rule.nestedClickable',
+  'etykieta-smieciowa': 'a11y.rule.redundantLabel',
+  'uciety-tekst': 'a11y.rule.truncatedText',
+  'klikalny-bez-fokusa': 'a11y.rule.noFocus',
+  'slaby-kontrast': 'a11y.rule.lowContrast',
+  'slaby-kontrast-ikony': 'a11y.rule.lowIconContrast',
+};
 
 /**
  * The view folds both runs into one shape.
@@ -39,7 +54,7 @@ interface View {
  */
 
 const COLORS: Record<Finding['severity'], string> = {
-  error: '#DC0032',
+  error: '#C24A3C',
   warning: '#E8833A',
   suspected: '#8A8A8A',
 };
@@ -61,7 +76,7 @@ export default function AccessibilityAudit({
   auditScale?: (serial: string) => Promise<ScaleResult>;
   showScale?: boolean;
 }) {
-  const t = useT();
+  const { t, language } = useI18n();
   const [result, setResult] = useState<View | null>(null);
   const [inProgress, setInProgress] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
@@ -106,6 +121,19 @@ export default function AccessibilityAudit({
       block: 'nearest',
     });
   }
+
+  // A provider older than `params` only sends the Polish sentence — show that then.
+  const describe = (n: Finding) => {
+    const key = RULE_TEXT[n.rule];
+    if (!key || !n.params) return n.description;
+    const vars: Record<string, string> = Object.fromEntries(
+      Object.entries(n.params).map(([k, v]) => [
+        k,
+        typeof v === 'number' ? v.toLocaleString(language, { maximumFractionDigits: 1 }) : v,
+      ])
+    );
+    return t(key, vars);
+  };
 
   const severityLabel = (w: Finding['severity']) =>
     t(w === 'error' ? 'a11y.severityError' : w === 'warning' ? 'a11y.severityWarning' : 'a11y.severitySuspected');
@@ -276,7 +304,7 @@ export default function AccessibilityAudit({
                         <span className="text-xs font-medium text-content">{n.element}</span>
                         <span className="text-[10px] text-content-faint">{n.criterion}</span>
                       </span>
-                      <span className="block text-xs text-content-muted mt-1 leading-snug">{n.description}</span>
+                      <span className="block text-xs text-content-muted mt-1 leading-snug">{describe(n)}</span>
                     </button>
                   </li>
                 ))}

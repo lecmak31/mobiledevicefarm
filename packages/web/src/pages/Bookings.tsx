@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import ConfirmDialog from '../components/ui/ConfirmDialog.js';
 import { bookingApi, deviceApi, type Booking } from '../lib/api.js';
+import { roleHasPermission } from '@mdf/shared';
 import { useAuth } from '../lib/auth-context.js';
 import { useT } from '../lib/i18n/index.js';
 import RowAction from '../components/ui/RowAction.js';
@@ -70,6 +71,9 @@ function toLocalInput(d: Date): string {
 export default function Bookings() {
   const { user } = useAuth();
   const t = useT();
+  // Booking needs the same permission as taking a phone over (server: device:control);
+  // a viewer got the whole form and only learned that on submit.
+  const canBook = roleHasPermission((user?.role ?? 'viewer') as never, 'device:control');
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [devices, setDevices] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -256,6 +260,11 @@ export default function Bookings() {
         <p className="text-sm text-content-muted mt-1">{t('bookings.subtitle')}</p>
       </div>
 
+      {!canBook ? (
+        <p className="rounded-lg border border-border-subtle bg-surface p-4 text-sm text-content-muted">
+          {t('bookings.viewOnly', { role: user?.role ?? '' })}
+        </p>
+      ) : (
       <form onSubmit={handleCreate} className="bg-surface rounded-lg shadow p-4">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div>
@@ -371,6 +380,7 @@ export default function Bookings() {
           {saving ? t('common.saving') : t('bookings.create')}
         </button>
       </form>
+      )}
 
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-1">

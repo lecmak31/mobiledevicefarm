@@ -74,7 +74,7 @@ export default function IosAccessibility({ serial, canControl }: { serial: strin
         </div>
         {state && <button type="button" role="switch" aria-checked={state.voiceOver}
           aria-label={t('ios.voiceOver')} onClick={() => void change()} disabled={busy || !canControl}
-          className={`relative shrink-0 w-10 h-5 rounded-full transition-colors ${state.voiceOver ? 'bg-green-500' : 'bg-border-strong'} disabled:opacity-50`}>
+          className={`relative shrink-0 w-10 h-5 rounded-full transition-colors ${state.voiceOver ? 'bg-brand-navy' : 'bg-border-strong'} disabled:opacity-50`}>
           <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${state.voiceOver ? 'left-5' : 'left-0.5'}`} />
         </button>}
       </div>
@@ -88,7 +88,7 @@ export default function IosAccessibility({ serial, canControl }: { serial: strin
         </div>
         <button type="button" role="switch" aria-checked={audioOn}
           aria-label={t('ios.audio')} onClick={() => setAudioOn((v) => !v)} disabled={!canControl}
-          className={`relative shrink-0 w-10 h-5 rounded-full transition-colors ${audioOn ? 'bg-green-500' : 'bg-border-strong'} disabled:opacity-50`}>
+          className={`relative shrink-0 w-10 h-5 rounded-full transition-colors ${audioOn ? 'bg-brand-navy' : 'bg-border-strong'} disabled:opacity-50`}>
           <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${audioOn ? 'left-5' : 'left-0.5'}`} />
         </button>
       </div>

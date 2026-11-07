@@ -832,7 +832,7 @@ export default function ScreenViewer({
           width: dims?.width,
           height: dims?.height,
           flexShrink: 0,
-          borderColor: dragOver ? '#DC0032' : undefined,
+          borderColor: dragOver ? '#0E6E66' : undefined,
           // The frame takes over the phone screen's rounding so the corner mask
           // hides under its edge instead of painting black wedges inside the rectangle.
           borderRadius: frameRadius(

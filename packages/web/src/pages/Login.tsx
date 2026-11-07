@@ -132,8 +132,8 @@ export default function Login() {
     <div className="min-h-screen bg-brand-surface flex items-center justify-center font-sans">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-brand-content tracking-tight">
-            <span className="text-brand-red">Mobile</span>DeviceFarm
+          <h1 className="font-display text-4xl font-extrabold text-brand-content tracking-tight">
+            Mobile<span className="text-accent-content">Device</span>Farm
           </h1>
           <p className="text-brand-content/60 mt-2">
             {t('login.subtitle')}
@@ -254,7 +254,7 @@ export default function Login() {
           <button
             type="submit"
             disabled={loading || (isRegister && (mismatched || nameWithSpace || repeated.length === 0))}
-            className="w-full bg-brand-red hover:bg-brand-red-dark text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50"
+            className="w-full bg-brand-navy hover:bg-brand-navy-light text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50"
           >
             {loading
               ? t('login.submitting')
@@ -400,7 +400,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading || resetMismatch || newPasswordRepeat.length === 0}
-              className="w-full bg-brand-red hover:bg-brand-red-dark text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50"
+              className="w-full bg-brand-navy hover:bg-brand-navy-light text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50"
             >
               {loading ? t('login.submitting') : t('login.resetSubmit')}
             </button>

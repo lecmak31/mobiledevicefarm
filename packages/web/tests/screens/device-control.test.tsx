@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { screen, waitFor, within, fireEvent } from '@testing-library/react';
+import { screen, waitFor, within, fireEvent, act, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { render } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
@@ -65,8 +65,14 @@ vi.mock('../../src/lib/auth-context.js', () => ({
 
 // The screen preview has its own unit tests (audio scheduling, layout);
 // here we care about the tabs around it.
+// Captures the preview's callbacks so a test can simulate the stream dropping.
+const screenViewerCallbacks: { onDisconnected?: () => void; onConnected?: () => void } = {};
 vi.mock('../../src/components/device/ScreenViewer.js', () => ({
-  default: () => <div data-testid="podglad" />,
+  default: (props: { onDisconnected?: () => void; onConnected?: () => void }) => {
+    screenViewerCallbacks.onDisconnected = props.onDisconnected;
+    screenViewerCallbacks.onConnected = props.onConnected;
+    return <div data-testid="podglad" />;
+  },
 }));
 
 // Farm settings: controllable from the test (pinned apps). Same pattern as
@@ -844,6 +850,113 @@ describe('Zwolnienie przy zamknięciu karty', () => {
 
     expect(await screen.findByTestId('podglad')).toBeInTheDocument();
     expect(screen.queryByText(/taken over elsewhere/i)).not.toBeInTheDocument();
+  });
+
+  it('po odpięciu pokazuje nakładkę od razu, a po 15 s wraca na listę i zwalnia sesję', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Not left to an earlier test: release() must resolve, or endOnDisconnect throws.
+    api.release.mockResolvedValue({});
+    api.get.mockResolvedValue({
+      device: {
+        id: 'd1', serial: 'SERIAL1', model: 'Pixel 7', manufacturer: 'Google',
+        status: 'online', streamUrl: 'ws://127.0.0.1:28004', metadata: null, tags: [],
+      },
+      activeSession: { id: 'moja-sesja', userId: 'u1', userName: 'Anna' },
+    });
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    // The preview's WebSocket dropped — the overlay appears at once, before the
+    // server has confirmed the cause.
+    act(() => { screenViewerCallbacks.onDisconnected?.(); });
+    expect(screen.getByText(/connection lost|utracono połączenie/i)).toBeInTheDocument();
+
+    // The server confirms the phone was unplugged ('removed').
+    api.get.mockResolvedValue({
+      device: {
+        id: 'd1', serial: 'SERIAL1', model: 'Pixel 7', manufacturer: 'Google',
+        status: 'offline', connectionState: 'removed',
+        streamUrl: 'ws://127.0.0.1:28004', metadata: null, tags: [],
+      },
+      activeSession: { id: 'moja-sesja', userId: 'u1', userName: 'Anna' },
+    });
+
+    // The faster poll picks up the cause within a few seconds.
+    await vi.advanceTimersByTimeAsync(3_500);
+    await screen.findByText(/device disconnected|urządzenie odłączone/i);
+
+    // After the 15 s buffer: back to the list, and the session is released.
+    await vi.advanceTimersByTimeAsync(15_000);
+    await screen.findByTestId('lista');
+    expect(api.release).toHaveBeenCalledWith('SERIAL1');
+    vi.useRealTimers();
+  });
+
+  describe('restart zlecony przez operatora', () => {
+    const deviceWith = (extra: Record<string, unknown>) => ({
+      device: {
+        id: 'd1', serial: 'SERIAL1', model: 'Pixel 7', manufacturer: 'Google',
+        streamUrl: 'ws://127.0.0.1:28004', metadata: null, tags: [], ...extra,
+      },
+      activeSession: { id: 'moja-sesja', userId: 'u1', userName: 'Anna' },
+    });
+
+    // A reboot drops the stream and takes the phone off adb, reported as 'removed'.
+    async function rebootAndLoseDevice() {
+      api.get.mockResolvedValue(deviceWith({ status: 'online' }));
+      renderControl();
+      await screen.findByTestId('podglad');
+      await userEvent.click(screen.getByRole('button', { name: /^(reboot|restart)$/i }));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: /^(reboot|restart)$/i }));
+      await screen.findByText(/rebooting the device|restartuję urządzenie/i);
+
+      api.get.mockResolvedValue(deviceWith({ status: 'offline', connectionState: 'removed' }));
+      act(() => { screenViewerCallbacks.onDisconnected?.(); });
+      await vi.advanceTimersByTimeAsync(3_500);
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      api.release.mockReset().mockResolvedValue({});
+    });
+    // Unmount releases after 200 ms; flush it here or it lands in the next test.
+    afterEach(async () => {
+      cleanup();
+      await vi.advanceTimersByTimeAsync(300);
+      vi.useRealTimers();
+    });
+
+    it('nie kończy sesji w trakcie restartu i nie mówi o odpiętym telefonie', async () => {
+      await rebootAndLoseDevice();
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(api.release).not.toHaveBeenCalled();
+      expect(screen.getByText(/rebooting the device|restartuję urządzenie/i)).toBeInTheDocument();
+      expect(screen.queryByText(/device disconnected|urządzenie odłączone/i)).not.toBeInTheDocument();
+    });
+
+    it('powrót strumienia po restarcie czyści nakładkę i zostawia sesję', async () => {
+      await rebootAndLoseDevice();
+      api.get.mockResolvedValue(deviceWith({ status: 'online' }));
+      act(() => { screenViewerCallbacks.onConnected?.(); });
+      await vi.advanceTimersByTimeAsync(20_000);
+
+      expect(api.release).not.toHaveBeenCalled();
+      expect(screen.queryByText(/rebooting the device|restartuję urządzenie/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/device disconnected|urządzenie odłączone/i)).not.toBeInTheDocument();
+    });
+
+    it('gdy telefon nie wróci, po limicie restartu rusza odliczanie i sesja zostaje zwolniona', async () => {
+      await rebootAndLoseDevice();
+      await vi.advanceTimersByTimeAsync(120_000);
+      await screen.findByText(/device disconnected|urządzenie odłączone/i);
+      expect(api.release).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      await screen.findByTestId('lista');
+      expect(api.release).toHaveBeenCalledWith('SERIAL1');
+    });
   });
 
 });

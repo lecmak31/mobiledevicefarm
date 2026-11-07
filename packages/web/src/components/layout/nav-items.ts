@@ -45,6 +45,16 @@ export function visibleNavItems(
   });
 }
 
+/**
+ * Whether a path belongs to an admin-only tab. Same source as the nav bar, so a
+ * tab hidden from someone can't still be reached by typing its URL.
+ */
+export function isAdminOnlyPath(pathname: string, items: NavItem[] = NAV_ITEMS): boolean {
+  return items.some(
+    (item) => item.permission === 'admin' && (pathname === item.path || pathname.startsWith(`${item.path}/`))
+  );
+}
+
 /** Whether a path is hidden — navigating to it directly should return to the home page. */
 export function isHiddenPath(pathname: string, hidden: readonly string[]): boolean {
   return hidden.some(

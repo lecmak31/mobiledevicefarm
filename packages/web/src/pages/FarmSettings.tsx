@@ -169,7 +169,7 @@ export default function FarmSettings() {
                 onClick={() => setSection(id)}
                 className={`px-3 py-1.5 text-sm font-medium border-b-2 transition-colors ${
                   section === id
-                    ? 'border-brand-red text-content'
+                    ? 'border-accent-content text-content'
                     : 'border-transparent text-content-muted hover:text-content'
                 }`}
               >
@@ -177,7 +177,7 @@ export default function FarmSettings() {
                 {changedIn(keys) && (
                   <span
                     title={t('settings.unsavedHere')}
-                    className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-brand-red align-middle"
+                    className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-warn-content align-middle"
                   />
                 )}
               </button>

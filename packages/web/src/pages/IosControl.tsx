@@ -283,7 +283,7 @@ function LogsTab({ serial }: { serial: string }) {
         )}
         <span className="ml-auto text-xs text-content-faint">{t('ios.logsHint')}</span>
       </div>
-      <div ref={boxRef} className="min-h-0 flex-1 overflow-y-auto rounded-lg bg-gray-900 p-3 font-mono text-[10px] leading-4 text-content-faint">
+      <div ref={boxRef} className="min-h-0 flex-1 overflow-y-auto rounded-lg bg-term-bg p-3 font-mono text-[10px] leading-4 text-term-muted">
         {lines.length > 0 ? (
           lines.map((l, i) => <div key={i} className="whitespace-pre-wrap break-all">{l}</div>)
         ) : (
@@ -718,9 +718,10 @@ export default function IosControl() {
     setSelected(null);
     try {
       setTree((await iosApi.source(serial!)) as WdaNode);
-    } catch {
+    } catch (e) {
       setTree(null);
-      setNote(t('ios.actionFailed'));
+      // 504 = WDA was too slow on a busy screen, worth a retry; anything else is a real failure.
+      setNote(t(e instanceof ApiError && e.status === 504 ? 'ios.treeTimeout' : 'ios.actionFailed'));
     } finally {
       setLoadingTree(false);
     }
@@ -779,7 +780,7 @@ export default function IosControl() {
   const key = 'px-2.5 py-1 bg-surface hover:bg-surface-raised text-content rounded border border-border-subtle text-xs font-medium transition-colors disabled:opacity-50 shadow-sm';
   const tabClass = (z: Tab) =>
     `px-3 py-1.5 text-sm font-medium border-b-2 transition-colors ${
-      tab === z ? 'border-brand-red text-content' : 'border-transparent text-content-muted hover:text-content'
+      tab === z ? 'border-accent-content text-content' : 'border-transparent text-content-muted hover:text-content'
     }`;
 
   return (
@@ -822,7 +823,7 @@ export default function IosControl() {
           {/* Keyboard state: when the preview has focus, keys go to the phone. */}
           <div
             aria-live="polite"
-            className={`mb-1 flex h-4 items-center gap-1 text-[11px] ${previewFocus ? 'text-brand-red font-medium' : 'text-content-faint'}`}
+            className={`mb-1 flex h-4 items-center gap-1 text-[11px] ${previewFocus ? 'text-accent-content font-medium' : 'text-content-faint'}`}
           >
             <span aria-hidden="true">⌨</span>
             {previewFocus ? t('control.keyboardActive') : t('control.keyboardHint')}
@@ -846,7 +847,7 @@ export default function IosControl() {
                 draggable={false}
               />
             ) : (
-              <div className="w-52 h-full bg-gray-900 rounded-2xl flex items-center justify-center text-content-muted text-sm">
+              <div className="w-52 h-full bg-term-bg rounded-2xl flex items-center justify-center text-content-muted text-sm">
                 {t('control.noStream')}
               </div>
             )}

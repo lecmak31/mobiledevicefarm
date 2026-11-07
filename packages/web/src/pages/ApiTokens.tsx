@@ -142,7 +142,7 @@ export default function ApiTokens() {
               {t('tokens.usageHeading')}
             </p>
             <p className="text-[11px] text-warn-content mb-1">{t('tokens.usageHint')}</p>
-            <pre className="bg-gray-900 text-green-400 text-[10px] leading-relaxed p-2 rounded overflow-x-auto">
+            <pre className="bg-term-bg text-term-ok text-[10px] leading-relaxed p-2 rounded overflow-x-auto">
 {`curl -H "Authorization: Bearer ${freshToken}" \\
   ${window.location.origin}/api/v1/devices`}
             </pre>

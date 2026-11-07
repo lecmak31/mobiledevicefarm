@@ -68,8 +68,21 @@ export default function DeviceControl() {
   const [device, setDevice] = useState<any>(null);
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<Tab>('tools');
+  // A viewer only gets the "Device" tab — starting on 'tools' rendered the control
+  // panel under it, every button of which ends in a 403.
+  const [tab, setTab] = useState<Tab>(canControl ? 'tools' : 'info');
+  useEffect(() => {
+    if (!canControl) setTab('info');
+  }, [canControl]);
   const [error, setError] = useState('');
+  // Device vanished mid-session. `streamDown` comes from the preview (its
+  // WebSocket dropped — shown at once). `offlineReason` is the server-confirmed
+  // cause from the poll: 'removed' (unplugged — won't return) or 'offline' (hung
+  // / rebooting — may return). We only run the auto-return countdown once the
+  // server confirms offline, so a browser-side network blip can't end a session.
+  const [streamDown, setStreamDown] = useState(false);
+  const [offlineReason, setOfflineReason] = useState<'removed' | 'offline' | null>(null);
+  const [discRemaining, setDiscRemaining] = useState<number | null>(null);
   // Audio belongs to the preview but is toggled from the tools panel, so its
   // state has to live above both.
   const [audioEnabled, setAudioEnabled] = useState(false);
@@ -274,6 +287,14 @@ export default function DeviceControl() {
               : d
           );
         }
+        // Disconnect cause for the overlay / auto-return. Only the server saying
+        // 'offline' counts as confirmed; connectionState separates an unplugged
+        // phone ('removed') from a hung/rebooting one ('offline').
+        if (data.device?.status === 'offline') {
+          setOfflineReason(data.device.connectionState === 'removed' ? 'removed' : 'offline');
+        } else {
+          setOfflineReason(null);
+        }
         // Idle expiry deadline: lastActivityAt + the farm limit. The server bumps
         // activity on every action, so the next poll will move the deadline on
         // its own whenever the operator does anything.
@@ -287,9 +308,11 @@ export default function DeviceControl() {
       }
     };
 
-    const handle = setInterval(check, 15_000);
+    // Poll faster while the preview is down, so the cause (and whether to end)
+    // is known within a few seconds, not up to 15.
+    const handle = setInterval(check, streamDown ? 3_000 : 15_000);
     return () => clearInterval(handle);
-  }, [serial, session, sessionTakenOver]);
+  }, [serial, session, sessionTakenOver, streamDown]);
 
   // Countdown to expiry — ticks once a second between server polls.
   useEffect(() => {
@@ -299,6 +322,24 @@ export default function DeviceControl() {
     const h = setInterval(tick, 1000);
     return () => clearInterval(h);
   }, [expiryDeadline]);
+
+  // Grace countdown: the preview is down AND the server confirms offline. Removed
+  // = won't return → short buffer (15 s); offline = may reboot → longer (60 s).
+  // At zero we end the session and return to the list. An operator's reboot takes
+  // the phone off adb too, so it waits out the reboot's own 120 s limit first.
+  useEffect(() => {
+    if (restarting || !streamDown || !offlineReason) { setDiscRemaining(null); return; }
+    const total = offlineReason === 'removed' ? 15 : 60; // seconds
+    const deadline = Date.now() + total * 1000;
+    const tick = () => {
+      const left = Math.ceil((deadline - Date.now()) / 1000);
+      setDiscRemaining(left);
+      if (left <= 0) endOnDisconnect();
+    };
+    tick();
+    const h = setInterval(tick, 1000);
+    return () => clearInterval(h);
+  }, [restarting, streamDown, offlineReason]);
 
   /** "Stay" — bumps activity on the server and pushes back the deadline immediately. */
   async function extendSession() {
@@ -463,6 +504,20 @@ export default function DeviceControl() {
     if (releasedRef.current) return;
     releasedRef.current = true;
     markSessionExpired(serial!);
+    navigate('/');
+  }
+
+  /**
+   * The device is gone (unplugged, or offline past its grace window): free the
+   * session and return to the list. Unlike a plain back-navigation we release
+   * here, because the phone won't do its own cleanup — and a held, offline phone
+   * would just sit "busy" for others until the idle timeout.
+   */
+  function endOnDisconnect() {
+    if (releasedRef.current) return;
+    releasedRef.current = true;
+    markSessionExpired(serial!);
+    void deviceApi.release(serial!).catch(() => {});
     navigate('/');
   }
 
@@ -652,7 +707,7 @@ export default function DeviceControl() {
               <div
                 aria-live="polite"
                 className={`h-5 mb-1 flex items-center gap-1 text-[11px] ${
-                  previewHasFocus ? 'text-brand-red font-medium' : 'text-content-faint'
+                  previewHasFocus ? 'text-accent-content font-medium' : 'text-content-faint'
                 }`}
               >
                 <span aria-hidden="true">⌨</span>
@@ -684,11 +739,45 @@ export default function DeviceControl() {
                     </button>
                   </div>
                 )}
+                {/* Device vanished mid-session. Shown at once (streamDown); the
+                    countdown + unplugged/hung wording follow once the server
+                    confirms offline. "Back now" lets the operator leave early. */}
+                {streamDown && !restarting && (
+                  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2.5 rounded-2xl bg-black/75 px-5 text-center text-white">
+                    {offlineReason === 'removed' ? (
+                      <>
+                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ED9183" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0V7Z" /><path d="M12 16v3" /><path d="M4 20 20 4" />
+                        </svg>
+                        <div className="text-sm font-semibold">{t('control.discRemovedTitle')}</div>
+                        <div className="max-w-[180px] text-xs text-white/70">{t('control.discRemovedBody')}</div>
+                      </>
+                    ) : (
+                      <>
+                        <span className="h-6 w-6 rounded-full border-2 border-white/25 border-t-white/80 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                        <div className="text-sm font-semibold">{t('control.discLostTitle')}</div>
+                        <div className="max-w-[180px] text-xs text-white/70">
+                          {t(offlineReason === 'offline' ? 'control.discLostBody' : 'control.discReconnecting')}
+                        </div>
+                      </>
+                    )}
+                    {discRemaining != null && discRemaining > 0 && (
+                      <div className="font-mono text-xs text-white/90">{t('control.discReturnIn', { sec: String(discRemaining) })}</div>
+                    )}
+                    <button
+                      onClick={() => navigate('/')}
+                      className="mt-1 text-xs font-medium text-white/90 underline underline-offset-2 hover:text-white"
+                    >
+                      {t('control.discReturnNow')}
+                    </button>
+                  </div>
+                )}
                 <ScreenViewer
                   streamUrl={device.streamUrl}
                   serial={serial}
                   onSessionEnded={handleSessionExpired}
-                  onConnected={() => setRestarting(false)}
+                  onConnected={() => { setRestarting(false); setStreamDown(false); }}
+                  onDisconnected={() => setStreamDown(true)}
                   audioEnabled={audioEnabled}
                   onAudioToggle={setAudioEnabled}
                   onOrientation={setOrientation}
@@ -699,7 +788,7 @@ export default function DeviceControl() {
               </div>
             </>
           ) : (
-            <div className="w-52 h-full bg-gray-900 rounded-2xl flex items-center justify-center text-content-muted text-sm">
+            <div className="w-52 h-full bg-term-bg rounded-2xl flex items-center justify-center text-content-muted text-sm">
               {t('control.noStream')}
             </div>
           )}
@@ -794,7 +883,7 @@ export default function DeviceControl() {
                 onClick={() => setTab(tabId)}
                 className={`px-3 py-1.5 text-sm font-medium border-b-2 transition-colors ${
                   tab === tabId
-                    ? 'border-brand-red text-content'
+                    ? 'border-accent-content text-content'
                     : 'border-transparent text-content-muted hover:text-content'
                 }`}
               >
@@ -1307,6 +1396,7 @@ function AccessibilityTab({ serial, audioEnabled, onAudioToggle, soundFromTalkba
   const t = useT();
   const [settings, setSettings] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [applying, setApplying] = useState('');
   const [uiTree, setUiTree] = useState<string | null>(null);
   // TalkBack audio prompt: 'on' (enable audio) or 'off' (disable). We also track
@@ -1321,7 +1411,11 @@ function AccessibilityTab({ serial, audioEnabled, onAudioToggle, soundFromTalkba
     try {
       const data = await deviceApi.getAccessibility(serial);
       setSettings(data);
-    } catch {}
+      setLoadFailed(false);
+    } catch {
+      // Without this the tab sat on "Loading…" for ever when the provider failed.
+      setLoadFailed(true);
+    }
     finally { if (showLoading) setLoading(false); }
   }
 
@@ -1383,7 +1477,17 @@ function AccessibilityTab({ serial, audioEnabled, onAudioToggle, soundFromTalkba
     finally { setApplying(''); }
   }
 
-  if (loading || !settings) return <p className="text-content-muted text-sm">{t('common.loading')}</p>;
+  if (loading) return <p className="text-content-muted text-sm">{t('common.loading')}</p>;
+  if (loadFailed || !settings) {
+    return (
+      <div className="rounded-lg border border-danger-border bg-danger-surface px-3 py-2 text-sm text-danger-content">
+        <p>{t('a11y.loadFailed')}</p>
+        <button onClick={() => load()} className="mt-1 text-xs font-medium underline underline-offset-2">
+          {t('a11y.retry')}
+        </button>
+      </div>
+    );
+  }
 
   const FONT_SCALES = [0.85, 1.0, 1.15, 1.3, 1.5, 2.0];
   // Multipliers of the factory density — the same as Android's "Display size" screen.
@@ -1651,7 +1755,7 @@ function AccessibilityTab({ serial, audioEnabled, onAudioToggle, soundFromTalkba
           </button>
         </div>
         {uiTree && (
-          <pre className="bg-gray-900 text-green-400 text-[10px] leading-4 p-3 rounded-lg max-h-96 overflow-auto font-mono whitespace-pre-wrap">
+          <pre className="bg-term-bg text-term-ok text-[10px] leading-4 p-3 rounded-lg max-h-96 overflow-auto font-mono whitespace-pre-wrap">
             {formatXml(uiTree)}
           </pre>
         )}
@@ -1694,7 +1798,7 @@ function ToggleRow({ label, description, checked, onChange, disabled }: {
         onClick={() => onChange(!checked)}
         disabled={disabled}
         className={`relative shrink-0 w-10 h-5 rounded-full transition-colors ${
-          checked ? 'bg-green-500' : 'bg-border-strong'
+          checked ? 'bg-brand-navy' : 'bg-border-strong'
         } disabled:opacity-50`}
       >
         {/* The knob sits on the colored track, not the theme surface — white
@@ -1906,6 +2010,7 @@ function AppsTab({ serial }: { serial: string }) {
 }
 
 function ShellTab({ serial, canControl }: { serial: string; canControl: boolean }) {
+  const t = useT();
   const [command, setCommand] = useState('');
   const [history, setHistory] = useState<{ cmd: string; output: string }[]>([]);
   const [running, setRunning] = useState(false);
@@ -1928,17 +2033,17 @@ function ShellTab({ serial, canControl }: { serial: string; canControl: boolean 
   }
 
   if (!canControl) {
-    return <p className="text-content-muted">Acquire the device to use the shell.</p>;
+    return <p className="text-content-muted">{t('shell.acquireFirst')}</p>;
   }
 
   return (
     <div className="flex flex-col h-full">
-      <div ref={outputRef} className="flex-1 bg-gray-900 text-green-400 font-mono text-xs p-3 rounded-lg overflow-y-auto mb-3 min-h-0">
-        {history.length === 0 && <p className="text-content-muted">Type a command...</p>}
+      <div ref={outputRef} className="flex-1 bg-term-bg text-term-ok font-mono text-xs p-3 rounded-lg overflow-y-auto mb-3 min-h-0">
+        {history.length === 0 && <p className="text-term-muted">{t('shell.empty')}</p>}
         {history.map((entry, i) => (
           <div key={i} className="mb-2">
-            <div className="text-blue-400">$ {entry.cmd}</div>
-            <pre className="whitespace-pre-wrap text-content-faint">{entry.output}</pre>
+            <div className="text-term-info">$ {entry.cmd}</div>
+            <pre className="whitespace-pre-wrap text-term-text">{entry.output}</pre>
           </div>
         ))}
       </div>
@@ -1950,7 +2055,7 @@ function ShellTab({ serial, canControl }: { serial: string; canControl: boolean 
         />
         <button type="submit" disabled={running || !command.trim()}
           className="bg-brand-navy text-white px-3 py-1.5 rounded-lg text-sm font-medium disabled:opacity-50">
-          {running ? '...' : 'Run'}
+          {running ? '...' : t('shell.run')}
         </button>
       </form>
     </div>
@@ -1958,6 +2063,7 @@ function ShellTab({ serial, canControl }: { serial: string; canControl: boolean 
 }
 
 function LogcatTab({ serial }: { serial: string }) {
+  const t = useT();
   const [lines, setLines] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [count, setCount] = useState(50);
@@ -1967,7 +2073,7 @@ function LogcatTab({ serial }: { serial: string }) {
     try {
       const data = await deviceApi.logcat(serial, count);
       setLines(data.lines);
-    } catch { setLines(['Error loading logcat']); }
+    } catch { setLines([t('logcat.loadFailed')]); }
     finally { setLoading(false); }
   }
 
@@ -1978,21 +2084,21 @@ function LogcatTab({ serial }: { serial: string }) {
       <div className="flex items-center gap-2 mb-2 flex-shrink-0">
         <select value={count} onChange={(e) => setCount(Number(e.target.value))}
           className="px-2 py-1 border border-border-strong rounded text-xs">
-          <option value={50}>50 lines</option>
-          <option value={100}>100 lines</option>
-          <option value={500}>500 lines</option>
+          {[50, 100, 500].map((n) => (
+            <option key={n} value={n}>{t('logcat.lines', { n })}</option>
+          ))}
         </select>
         <button onClick={loadLogcat} disabled={loading}
           className="bg-brand-navy text-white px-3 py-1 rounded text-xs font-medium disabled:opacity-50">
-          {loading ? '...' : 'Refresh'}
+          {loading ? '...' : t('files.refresh')}
         </button>
       </div>
-      <div className="flex-1 bg-gray-900 text-content-faint font-mono text-[10px] leading-4 p-3 rounded-lg overflow-y-auto min-h-0">
+      <div className="flex-1 bg-term-bg text-term-muted font-mono text-[10px] leading-4 p-3 rounded-lg overflow-y-auto min-h-0">
         {lines.map((line, i) => (
           <div key={i} className={
-            line.includes(' E/') ? 'text-red-400' :
-            line.includes(' W/') ? 'text-yellow-400' :
-            line.includes(' I/') ? 'text-green-400' : ''
+            line.includes(' E/') ? 'text-term-err' :
+            line.includes(' W/') ? 'text-term-warn' :
+            line.includes(' I/') ? 'text-term-ok' : ''
           }>{line}</div>
         ))}
       </div>
@@ -2141,15 +2247,15 @@ function ScreenshotTab({ serial }: { serial: string }) {
         <div className="flex items-center gap-2 flex-wrap">
           {!recording ? (
             <button onClick={startRecording} disabled={recordingLoading}
-              className="bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 rounded text-xs font-medium disabled:opacity-50 flex items-center gap-1">
+              className="bg-brand-red hover:bg-brand-red-dark text-white px-2.5 py-1 rounded text-xs font-medium disabled:opacity-50 flex items-center gap-1">
               {/* Dot on the red button — deliberately white in both themes. */}
               <span className="w-2 h-2 bg-white rounded-full" />
               {recordingLoading ? t('recording.starting') : t('recording.start')}
             </button>
           ) : (
             <button onClick={stopRecording} disabled={recordingLoading}
-              className="bg-gray-700 hover:bg-gray-800 text-white px-2.5 py-1 rounded text-xs font-medium disabled:opacity-50 flex items-center gap-1">
-              <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+              className="bg-term-bg hover:bg-term-raised text-term-text px-2.5 py-1 rounded text-xs font-medium disabled:opacity-50 flex items-center gap-1">
+              <span className="w-2 h-2 bg-term-err rounded-full animate-pulse" />
               {recordingLoading ? t('recording.saving') : t('recording.stop')}
             </button>
           )}
@@ -2283,7 +2389,7 @@ function DeviceInfoTab({ serial, isAdmin }: { serial: string; isAdmin?: boolean 
           {deviceData?.tags?.map((tag: string) => (
             <span key={tag} className="inline-flex items-center gap-1 text-xs bg-info-surface text-info-content px-2 py-0.5 rounded">
               {tag}
-              <button onClick={() => removeTag(tag)} className="text-blue-400 hover:text-danger-content ml-0.5">&times;</button>
+              <button onClick={() => removeTag(tag)} className="text-accent-content hover:text-danger-content ml-0.5">&times;</button>
             </span>
           ))}
           <form onSubmit={(e) => { e.preventDefault(); addTag(); }} className="inline-flex gap-1">
@@ -2318,7 +2424,7 @@ function DeviceInfoTab({ serial, isAdmin }: { serial: string; isAdmin?: boolean 
           </div>
         </div>
         <div className="mt-2 h-2 bg-surface-raised rounded-full overflow-hidden">
-          <div className={`h-full rounded-full ${bat.level > 20 ? 'bg-green-500' : 'bg-red-500'}`} style={{ width: `${bat.level}%` }} />
+          <div className={`h-full rounded-full ${bat.level > 20 ? 'bg-ok-content' : 'bg-danger-content'}`} style={{ width: `${bat.level}%` }} />
         </div>
         {batteryHot && <p className="text-[11px] text-warn-content mt-1">{t('health.hot')}</p>}
       </div>
@@ -2338,7 +2444,7 @@ function DeviceInfoTab({ serial, isAdmin }: { serial: string; isAdmin?: boolean 
             {/* The track was invisible in the card token (same color) — `bg-surface`
                 gives contrast on `bg-surface-raised`. */}
             <div className="h-2 bg-surface rounded-full overflow-hidden">
-              <div className="h-full bg-blue-500 rounded-full" style={{ width: `${mem.usedPercent}%` }} />
+              <div className="h-full bg-brand-navy rounded-full" style={{ width: `${mem.usedPercent}%` }} />
             </div>
             <div className="text-[10px] text-content-faint mt-1">
               {Math.round(mem.usedKb / 1024)}MB / {Math.round(mem.totalKb / 1024)}MB
@@ -2352,7 +2458,7 @@ function DeviceInfoTab({ serial, isAdmin }: { serial: string; isAdmin?: boolean 
               <span className={`font-medium ${diskFull ? 'text-danger-content' : ''}`}>{disk.usedPercent}%</span>
             </div>
             <div className="h-2 bg-surface rounded-full overflow-hidden">
-              <div className={`h-full rounded-full ${diskFull ? 'bg-red-500' : 'bg-purple-500'}`} style={{ width: `${disk.usedPercent}%` }} />
+              <div className={`h-full rounded-full ${diskFull ? 'bg-danger-content' : 'bg-info-content'}`} style={{ width: `${disk.usedPercent}%` }} />
             </div>
             <div className="text-[10px] text-content-faint mt-1">
               {Math.round(disk.usedKb / 1024)}MB / {Math.round(disk.totalKb / 1024)}MB
@@ -2447,6 +2553,7 @@ function DeviceInfoTab({ serial, isAdmin }: { serial: string; isAdmin?: boolean 
 }
 
 function FilesTab({ serial }: { serial: string }) {
+  const t = useT();
   const [currentPath, setCurrentPath] = useState('/sdcard');
   const [files, setFiles] = useState<any[]>([]);
   /** File awaiting delete confirmation (null = dialog closed). */
@@ -2499,7 +2606,7 @@ function FilesTab({ serial }: { serial: string }) {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      alert('Download failed');
+      alert(t('files.downloadFailed'));
     }
   }
 
@@ -2513,7 +2620,7 @@ function FilesTab({ serial }: { serial: string }) {
     try {
       await deviceApi.deleteFile(serial, `${currentPath}/${name}`);
       await loadFiles(currentPath);
-    } catch { alert('Failed to delete'); }
+    } catch { alert(t('files.deleteFailed')); }
   }
 
   async function uploadFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -2531,7 +2638,7 @@ function FilesTab({ serial }: { serial: string }) {
         body: formData,
       });
       await loadFiles(currentPath);
-    } catch { alert('Upload failed'); }
+    } catch { alert(t('files.uploadFailed')); }
     finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -2570,14 +2677,14 @@ function FilesTab({ serial }: { serial: string }) {
     <div className="space-y-3">
       <ConfirmDialog
         open={fileToRemove != null}
-        title="Delete file"
-        confirmLabel="Delete"
-        cancelLabel="Cancel"
+        title={t('files.deleteTitle')}
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
         destructive
         onConfirm={doDeleteFile}
         onCancel={() => setFileToRemove(null)}
       >
-        <p className="break-all">Delete <span className="font-mono text-content">{fileToRemove}</span>?</p>
+        <p className="break-all">{t('files.deletePrefix')} <span className="font-mono text-content">{fileToRemove}</span>?</p>
       </ConfirmDialog>
       {/* Path bar */}
       <div className="flex items-center gap-2">
@@ -2606,27 +2713,27 @@ function FilesTab({ serial }: { serial: string }) {
         </div>
         <button onClick={() => fileInputRef.current?.click()} disabled={uploading}
           className="px-3 py-1 bg-brand-navy text-white rounded text-xs font-medium disabled:opacity-50">
-          {uploading ? 'Uploading...' : 'Upload'}
+          {uploading ? t('files.uploading') : t('files.upload')}
         </button>
         <input ref={fileInputRef} type="file" className="hidden" onChange={uploadFile} />
         <button onClick={() => loadFiles(currentPath)} className="px-2 py-1 bg-surface-raised hover:bg-surface-raised rounded text-xs">
-          Refresh
+          {t('files.refresh')}
         </button>
       </div>
 
       {/* File list */}
       {loading ? (
-        <p className="text-sm text-content-muted">Loading...</p>
+        <p className="text-sm text-content-muted">{t('common.loading')}</p>
       ) : files.length === 0 ? (
-        <p className="text-sm text-content-muted">Empty directory</p>
+        <p className="text-sm text-content-muted">{t('files.empty')}</p>
       ) : (
         <div className="border border-border-subtle rounded-lg overflow-hidden">
           <table className="w-full text-xs">
             <thead className="bg-surface-raised text-content-muted uppercase text-[10px]">
               <tr>
-                <th className="text-left px-3 py-1.5">Name</th>
-                <th className="text-right px-3 py-1.5 w-20 whitespace-nowrap">Size</th>
-                <th className="text-right px-3 py-1.5 whitespace-nowrap">Actions</th>
+                <th className="text-left px-3 py-1.5">{t('files.colName')}</th>
+                <th className="text-right px-3 py-1.5 w-20 whitespace-nowrap">{t('files.colSize')}</th>
+                <th className="text-right px-3 py-1.5 whitespace-nowrap">{t('files.colActions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
@@ -2649,9 +2756,9 @@ function FilesTab({ serial }: { serial: string }) {
                   </td>
                   <td className="text-right px-3 py-1.5 space-x-3 whitespace-nowrap">
                     {!f.isDirectory && (
-                      <button onClick={() => downloadFile(f.name)} className="text-blue-500 hover:text-info-content">Download</button>
+                      <button onClick={() => downloadFile(f.name)} className="text-accent-content hover:underline">{t('files.download')}</button>
                     )}
-                    <button onClick={() => deleteFile(f.name)} className="text-danger-content hover:text-danger-content">Delete</button>
+                    <button onClick={() => deleteFile(f.name)} className="text-danger-content hover:text-danger-content">{t('common.delete')}</button>
                   </td>
                 </tr>
               ))}
@@ -2760,7 +2867,7 @@ function DebugTab({ serial }: { serial: string }) {
       setFwdLocal('tcp:');
       setFwdRemote('tcp:');
       await loadForwards();
-    } catch { alert('Failed to create forward'); }
+    } catch { alert(t('debug.forwardAddFailed')); }
     finally { setFwdBusy(false); }
   }
 
@@ -2768,7 +2875,7 @@ function DebugTab({ serial }: { serial: string }) {
     try {
       await deviceApi.removeForward(serial, local);
       await loadForwards();
-    } catch { alert('Failed to remove forward'); }
+    } catch { alert(t('debug.forwardRemoveFailed')); }
   }
 
   async function addReverse(e: React.FormEvent) {
@@ -2780,7 +2887,7 @@ function DebugTab({ serial }: { serial: string }) {
       setRevRemote('tcp:');
       setRevLocal('tcp:');
       await loadForwards();
-    } catch { alert('Failed to create reverse'); }
+    } catch { alert(t('debug.reverseAddFailed')); }
     finally { setFwdBusy(false); }
   }
 
@@ -2788,20 +2895,20 @@ function DebugTab({ serial }: { serial: string }) {
     try {
       await deviceApi.removeReverse(serial, remote);
       await loadForwards();
-    } catch { alert('Failed to remove reverse'); }
+    } catch { alert(t('debug.reverseRemoveFailed')); }
   }
 
   if (loading) {
-    return <p className="text-sm text-content-muted">Loading...</p>;
+    return <p className="text-sm text-content-muted">{t('common.loading')}</p>;
   }
 
   return (
     <div className="space-y-6">
       {/* Remote ADB */}
       <div>
-        <h3 className="text-sm font-semibold text-content mb-2">Remote ADB Connection</h3>
+        <h3 className="text-sm font-semibold text-content mb-2">{t('debug.title')}</h3>
         <p className="text-xs text-content-muted mb-3">
-          Enable remote ADB to connect from your workstation. Once enabled, run the command below in your terminal.
+          {t('debug.hint')}
         </p>
 
         <button
@@ -2809,24 +2916,24 @@ function DebugTab({ serial }: { serial: string }) {
           disabled={toggling}
           className={`px-4 py-1.5 rounded text-sm font-medium transition-colors disabled:opacity-50 ${
             status?.enabled
-              ? 'bg-gray-700 hover:bg-gray-800 text-white'
-              : 'bg-brand-red hover:bg-red-700 text-white'
+              ? 'bg-term-bg hover:bg-term-raised text-term-text'
+              : 'bg-brand-navy hover:bg-brand-navy-light text-white'
           }`}
         >
-          {toggling ? 'Working...' : status?.enabled ? 'Disable Remote ADB' : 'Enable Remote ADB'}
+          {toggling ? t('debug.working') : status?.enabled ? t('debug.disable') : t('debug.enable')}
         </button>
 
         {status?.enabled && status.connectCommand && (
-          <div className="bg-gray-900 rounded-lg p-3 mt-3">
+          <div className="bg-term-bg rounded-lg p-3 mt-3">
             <div className="flex items-center justify-between gap-2">
-              <code className="text-green-400 text-sm font-mono flex-1 select-all">
+              <code className="text-term-ok text-sm font-mono flex-1 select-all">
                 {status.connectCommand}
               </code>
               <button
                 onClick={copyCommand}
-                className="text-xs bg-gray-700 hover:bg-gray-600 text-gray-200 px-2 py-1 rounded transition-colors flex-shrink-0"
+                className="text-xs bg-term-raised hover:bg-term-muted/40 text-term-text px-2 py-1 rounded transition-colors flex-shrink-0"
               >
-                {copied ? 'Copied!' : 'Copy'}
+                {copied ? t('debug.copied') : t('debug.copy')}
               </button>
               {copyBlocked && (
                 <span className="text-xs text-warn-content">
@@ -2835,7 +2942,7 @@ function DebugTab({ serial }: { serial: string }) {
               )}
             </div>
             <p className="text-xs text-content-muted mt-2">
-              After connecting, use <code className="text-content-faint">chrome://inspect</code> in your browser to debug WebViews.
+              {t('debug.inspectBefore')} <code className="text-content-faint">chrome://inspect</code> {t('debug.inspectAfter')}
             </p>
           </div>
         )}
@@ -2845,8 +2952,8 @@ function DebugTab({ serial }: { serial: string }) {
 
       {/* Port Forward: PC → Device */}
       <div>
-        <h3 className="text-sm font-semibold text-content mb-1">Port Forward <span className="font-normal text-content-faint">(PC → Device)</span></h3>
-        <p className="text-xs text-content-muted mb-3">Access a port on the device from your PC.</p>
+        <h3 className="text-sm font-semibold text-content mb-1">{t('debug.forwardTitle')} <span className="font-normal text-content-faint">{t('debug.forwardDir')}</span></h3>
+        <p className="text-xs text-content-muted mb-3">{t('debug.forwardHint')}</p>
 
         <form onSubmit={addForward} className="flex gap-2 items-center mb-2">
           <input
@@ -2860,7 +2967,7 @@ function DebugTab({ serial }: { serial: string }) {
           />
           <button type="submit" disabled={fwdBusy}
             className="bg-brand-navy text-white px-3 py-1 rounded text-xs font-medium disabled:opacity-50">
-            Add
+            {t('common.add')}
           </button>
         </form>
 
@@ -2872,7 +2979,7 @@ function DebugTab({ serial }: { serial: string }) {
                 <span className="text-content-faint">→</span>
                 <code className="font-mono text-content">{f.remote}</code>
                 <button onClick={() => removeForward(f.local)}
-                  className="ml-auto text-danger-content hover:text-danger-content text-xs">Remove</button>
+                  className="ml-auto text-danger-content hover:text-danger-content text-xs">{t('common.remove')}</button>
               </div>
             ))}
           </div>
@@ -2881,8 +2988,8 @@ function DebugTab({ serial }: { serial: string }) {
 
       {/* Reverse Forward: Device → PC */}
       <div>
-        <h3 className="text-sm font-semibold text-content mb-1">Reverse Forward <span className="font-normal text-content-faint">(Device → PC)</span></h3>
-        <p className="text-xs text-content-muted mb-3">Device connects to a port and reaches your PC.</p>
+        <h3 className="text-sm font-semibold text-content mb-1">{t('debug.reverseTitle')} <span className="font-normal text-content-faint">{t('debug.reverseDir')}</span></h3>
+        <p className="text-xs text-content-muted mb-3">{t('debug.reverseHint')}</p>
 
         <form onSubmit={addReverse} className="flex gap-2 items-center mb-2">
           <input
@@ -2896,7 +3003,7 @@ function DebugTab({ serial }: { serial: string }) {
           />
           <button type="submit" disabled={fwdBusy}
             className="bg-brand-navy text-white px-3 py-1 rounded text-xs font-medium disabled:opacity-50">
-            Add
+            {t('common.add')}
           </button>
         </form>
 
@@ -2908,7 +3015,7 @@ function DebugTab({ serial }: { serial: string }) {
                 <span className="text-content-faint">→</span>
                 <code className="font-mono text-content">{r.local}</code>
                 <button onClick={() => removeReverse(r.remote)}
-                  className="ml-auto text-danger-content hover:text-danger-content text-xs">Remove</button>
+                  className="ml-auto text-danger-content hover:text-danger-content text-xs">{t('common.remove')}</button>
               </div>
             ))}
           </div>

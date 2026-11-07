@@ -68,10 +68,10 @@ function addDays(d: Date, n: number): Date {
 }
 
 const STATUS_TONE: Record<string, string> = {
-  scheduled: 'bg-blue-500/85 text-white',
-  active: 'bg-green-600/90 text-white',
+  scheduled: 'bg-brand-navy/85 text-white',
+  active: 'bg-ok-surface text-ok-content ring-1 ring-inset ring-ok-border',
   completed: 'bg-content-faint/40 text-content',
-  expired: 'bg-amber-500/80 text-white',
+  expired: 'bg-warn-surface text-warn-content ring-1 ring-inset ring-warn-border',
 };
 
 export default function BookingCalendar({
@@ -419,7 +419,7 @@ export default function BookingCalendar({
                 if (!selection) return null;
                 return (
                   <div
-                    className="absolute top-0.5 bottom-0.5 rounded border-2 border-brand-red bg-brand-red/20 pointer-events-none"
+                    className="absolute top-0.5 bottom-0.5 rounded border-2 border-brand-navy bg-brand-navy/15 pointer-events-none"
                     style={{ left: `${selection.left}%`, width: `${selection.width}%` }}
                   >
                     {/*
