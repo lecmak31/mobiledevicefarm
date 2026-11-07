@@ -816,6 +816,7 @@ export const pl: Record<keyof typeof en, string> = {
   'settings.identifierLabel': 'Nazwa pola logowania',
   'settings.identifierLabelHint': 'Zastępuje „Nazwa" na ekranie logowania i rejestracji własnym napisem (np. „Login", „Identyfikator"). Puste = domyślne. To tylko etykieta — reguły pozostają (nazwa unikalna, bez spacji).',
   'login.repeatPassword': 'Powtórz hasło',
+  'login.passwordPolicy': 'Co najmniej 12 znaków; popularne hasła są odrzucane.',
   'login.newPassword': 'Nowe hasło',
   'login.forgotPassword': 'Nie pamiętasz hasła?',
   'login.resetTitle': 'Reset hasła',

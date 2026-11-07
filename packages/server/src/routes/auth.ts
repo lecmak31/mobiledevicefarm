@@ -7,6 +7,7 @@ import {
   redeemResetCode,
   requestEmailResetCode,
   AuthError,
+  passwordPolicyError,
 } from '../services/auth.service.js';
 import { writeAuditLog } from '../services/audit.service.js';
 import { getSetting } from '../services/settings.service.js';
@@ -22,6 +23,7 @@ import {
   resetPasswordSchema,
   forgotPasswordSchema,
   ROLE_PERMISSIONS,
+  checkAdminPassword,
 } from '@mdf/shared';
 import type { UserRole } from '@mdf/shared';
 import { db } from '../db/client.js';
@@ -181,6 +183,14 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
           error: 'Zakładanie kont jest wyłączone — poproś administratora farmy',
           code: 'signup_disabled',
         });
+      }
+
+      // A weak password gets its own code (too short / too common), so the screen can
+      // say what to fix instead of a generic "validation failed".
+      const candidate = (request.body as { password?: unknown } | undefined)?.password;
+      if (typeof candidate === 'string') {
+        const weak = checkAdminPassword(candidate);
+        if (weak) return reply.status(400).send(passwordPolicyError(candidate, weak).toBody());
       }
 
       const parsed = signupSchema.safeParse(request.body);

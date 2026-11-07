@@ -221,10 +221,14 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              minLength={8}
+              // Login accepts older, shorter passwords; a new one needs the full policy.
+              minLength={isRegister ? 12 : 8}
               className="w-full px-3 py-2 border border-border-strong rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-red focus:border-transparent"
               placeholder="••••••••"
             />
+            {isRegister && (
+              <p className="mt-1 text-xs text-content-faint">{t('login.passwordPolicy')}</p>
+            )}
           </div>
 
           {isRegister && (
@@ -240,7 +244,7 @@ export default function Login() {
                 value={repeated}
                 onChange={(e) => setRepeated(e.target.value)}
                 required
-                minLength={8}
+                minLength={12}
                 autoComplete="new-password"
                 className="w-full px-3 py-2 border border-border-strong rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-red focus:border-transparent"
                 placeholder="••••••••"

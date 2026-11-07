@@ -375,7 +375,7 @@ export class AuthError extends Error {
 }
 
 /** Maps a `checkAdminPassword` rejection to a code; the order mirrors its checks. */
-function passwordPolicyError(password: string, reason: string): AuthError {
+export function passwordPolicyError(password: string, reason: string): AuthError {
   if (!password) return new AuthError(reason, 400, 'password_empty');
   if (password.length < MIN_ADMIN_PASSWORD_LENGTH) {
     return new AuthError(reason, 400, 'password_too_short', { minLength: MIN_ADMIN_PASSWORD_LENGTH });

@@ -39,7 +39,7 @@ describe('Rejestracja własnego konta', () => {
   const login = (data: Record<string, unknown>) =>
     app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: data });
 
-  const ACCOUNT = { email: 'anna@example.com', name: 'anna', password: 'mojeHaslo8' };
+  const ACCOUNT = { email: 'anna@example.com', name: 'anna', password: 'MojeHaslo2026Dobre' };
 
   it('zakłada konto bez tokenu i bez administratora', async () => {
     const res = await register(ACCOUNT);
@@ -89,9 +89,14 @@ describe('Rejestracja własnego konta', () => {
     expect(JSON.parse(sameName.body).error).toMatch(/nazwa/i);
   });
 
-  it('wymaga hasła co najmniej ośmioznakowego', async () => {
-    expect((await register({ ...ACCOUNT, password: 'krotkie' })).statusCode).toBe(400);
-    expect((await register({ ...ACCOUNT, password: 'osiemzn8' })).statusCode).toBe(201);
+  // Same policy as admin-set passwords: signup is open by default and an account
+  // means control over real phones.
+  it('wymaga hasła jak wszędzie: co najmniej 12 znaków i spoza listy popularnych', async () => {
+    const short = await register({ ...ACCOUNT, password: 'osiemzn8' });
+    expect(short.statusCode).toBe(400);
+    expect(JSON.parse(short.body)).toMatchObject({ code: 'password_too_short', params: { minLength: 12 } });
+    expect((await register({ ...ACCOUNT, password: '123456789012' })).statusCode).toBe(400);
+    expect((await register({ ...ACCOUNT, password: 'MojeHaslo2026Dobre' })).statusCode).toBe(201);
   });
 
   it('odmawia, gdy administrator zamknął rejestrację', async () => {

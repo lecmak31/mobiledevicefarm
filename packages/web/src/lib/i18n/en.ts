@@ -818,6 +818,7 @@ export const en = {
   'settings.identifierLabel': 'Login field label',
   'settings.identifierLabelHint': 'Replaces “Name” on the login and registration screen with your own wording (e.g. “Login”, “User ID”). Empty = default. Label only — the rules stay (name unique, no spaces).',
   'login.repeatPassword': 'Repeat the password',
+  'login.passwordPolicy': 'At least 12 characters; common passwords are rejected.',
   'login.newPassword': 'New password',
   'login.forgotPassword': 'Forgot your password?',
   'login.resetTitle': 'Reset password',
