@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -13,19 +14,30 @@ import path from 'node:path';
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '../..');
 
-function readEnv(): Record<string, string> {
-  const text = readFileSync(path.join(ROOT, '.env'), 'utf8');
-  const out: Record<string, string> = {};
+/**
+ * Only the ports are read from `.env` — never credentials. The harness creates its
+ * own `e2e-` accounts (see fixtures.ts), so a stale ADMIN_PASSWORD can't break it.
+ */
+function readPorts(): { PORT?: string; WEB_PORT?: string } {
+  let text = '';
+  try {
+    text = readFileSync(path.join(ROOT, '.env'), 'utf8');
+  } catch {
+    // No .env — fall back to the default ports.
+  }
+  const out: { PORT?: string; WEB_PORT?: string } = {};
   for (const line of text.split('\n')) {
-    const m = line.match(/^([A-Z_]+)=(.*)$/);
-    if (m) out[m[1]] = m[2].replace(/^["']|["']$/g, '');
+    const m = line.match(/^(PORT|WEB_PORT)=(.*)$/);
+    if (m) out[m[1] as 'PORT' | 'WEB_PORT'] = m[2].trim().replace(/^["']|["']$/g, '');
   }
   return out;
 }
 
-export const env = readEnv();
-export const API = `http://localhost:${env.PORT ?? '28001'}/api/v1`;
-export const WEB = `http://localhost:${env.WEB_PORT ?? '28000'}`;
+const ports = readPorts();
+const API_PORT = ports.PORT ?? '28001';
+const WEB_PORT = ports.WEB_PORT ?? '28000';
+export const API = `http://localhost:${API_PORT}/api/v1`;
+export const WEB = `http://localhost:${WEB_PORT}`;
 
 export interface Response<T = any> {
   status: number;
@@ -70,14 +82,10 @@ export async function login(email: string, password: string): Promise<string> {
   return res.body.accessToken;
 }
 
-export async function adminToken(): Promise<string> {
-  return login(env.ADMIN_EMAIL, env.ADMIN_PASSWORD);
-}
-
 /** Whether the farm responds at all — without this every test lies about the cause. */
 export async function farmUp(): Promise<boolean> {
   try {
-    const res = await fetch(`http://localhost:${env.PORT ?? '28001'}/healthz`, {
+    const res = await fetch(`http://localhost:${API_PORT}/healthz`, {
       signal: AbortSignal.timeout(3000),
     });
     return res.ok;
@@ -87,9 +95,11 @@ export async function farmUp(): Promise<boolean> {
 }
 
 /**
- * Password for test accounts.
+ * A fresh password for a test account.
  *
- * Must pass the farm's policy (min. 12 chars, not on the obvious list), since we
- * create accounts via the same route the admin uses in the UI.
+ * Random per account, so nothing reusable sits in the repo; long enough for the
+ * farm's policy (min. 12 chars, not on the obvious list).
  */
-export const TEST_PASSWORD = 'E2eScenariusz2026!';
+export function testPassword(): string {
+  return `E2e-${randomBytes(12).toString('base64url')}-9a`;
+}

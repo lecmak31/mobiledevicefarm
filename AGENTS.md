@@ -54,8 +54,10 @@ instalacja i aktualizacja `./ops/install.sh`, wydanie `./ops/release.sh minor`,
 certyfikat na adres IP `./ops/cert.sh <ip>`. Demon `uidump` buduje się osobno:
 `./packages/uidump/build.sh` (potrzebuje Android SDK).
 
-`pnpm e2e` wymaga podniesionej farmy (`./ops/farm.sh start`) i konta
-administratora z `.env`; scenariusze chodzą prawdziwym HTTP i prawdziwym Chrome.
+`pnpm e2e` wymaga podniesionej farmy (`./ops/farm.sh start`); konta zakłada sobie
+sam (`e2e-*`, nie z `.env`), scenariusze chodzą prawdziwym HTTP i prawdziwym Chrome.
+GUI: `pnpm test:gui` (Playwright, `packages/gui-tests`). Scenariusze całości:
+`docs/e2e-scenariusze.md`. Wdrożenie i powrót do wersji: `docs/wersjonowanie.md`.
 
 ## Architektura
 

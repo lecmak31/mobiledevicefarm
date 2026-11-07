@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { api, farmUp } from '../harness.js';
-import { setup, cleanup, type Environment } from '../fixtures.js';
+import { setup, teardown, type Environment } from '../fixtures.js';
 
 /**
  * Who sees which phones.
@@ -21,7 +21,7 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  await cleanup();
+  await teardown();
 });
 
 async function visibleSerials(token: string): Promise<string[]> {

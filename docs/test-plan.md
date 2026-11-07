@@ -112,7 +112,7 @@ Wszystkie kroki na gałęzi wydania, z czystym drzewem roboczym.
 | 1 | brama jakości | `pnpm check` | zero błędów (lint, typecheck, build, `db:drift`, testy jednostkowe) |
 | 2 | wdrożenie na farmie testowej | `./ops/install.sh` (albo build + `./ops/farm.sh restart`) | `curl :28001/healthz` → `status: ok`, `commit` = commit wydania (§6/9) |
 | 3 | provider iOS z aktualnego kodu | restart `provider-ios` z tego repo | na pulpicie jeden provider `ios-…` z wersją wydania, żadnych „sierot” |
-| 4 | E2E API | `pnpm e2e` | wszystko zielone (wymaga poprawnego `ADMIN_PASSWORD` — §6/8) |
+| 4 | E2E API | `pnpm e2e` | wszystko zielone (138 testów; własne konta, scenariusze: `docs/e2e-scenariusze.md`) |
 | 5 | GUI na zbudowanym interfejsie | `GUI_BASE_URL=http://localhost:28001 pnpm test:gui` | 0 failed; liczba known-fail nie rośnie |
 | 6 | GUI na dev (opcjonalnie) | `pnpm test:gui` (Vite na 28000) | jw. |
 | 7 | testy ręczne na sprzęcie | §5 | każdy punkt odhaczony na ≥1 Androidzie i ≥1 iPhonie |
@@ -175,7 +175,7 @@ telefonie. Każdy punkt: Android (min. jeden telefon) i iPhone, gdzie dotyczy.
 | 5 | Wyścig stanu połączenia w `device-subscriber` | **naprawione** — przejścia szeregowane per numer seryjny |
 | 6 | Restart z UI potrafił zakończyć sesję | **naprawione** — odliczanie w DeviceControl czeka na restart |
 | 7 | Provider iOS nigdy nie publikuje przejścia `removed` | **otwarte** — odłączony iPhone wygląda jak „offline”, nie „gone from USB” |
-| 8 | Nieaktualne `ADMIN_PASSWORD` w `.env` psuje `pnpm e2e` | **otwarte** — login zwraca 401; zaktualizować `.env` albo dać `e2e` własne konto jak w GUI |
+| 8 | Nieaktualne `ADMIN_PASSWORD` w `.env` psuje `pnpm e2e` | **naprawione** — `e2e` zakłada własne konta jak zestaw GUI (hasło w `.env` nadal nieaktualne, ale nic już od niego nie zależy) |
 | 9 | Działająca farma podaje stary build | **wdrożone (2026-11-07)** — `MDF_SERVICES="server provider provider-ios" ./ops/install.sh`; bez tej zmiennej `farm.sh` pomija provider-ios |
 
 ### Znalezione przez zestaw GUI

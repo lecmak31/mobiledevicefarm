@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { api, farmUp } from '../harness.js';
-import { setup, cleanup, refreshPresence, type Environment } from '../fixtures.js';
+import { setup, teardown, refreshPresence, type Environment } from '../fixtures.js';
 
 /**
  * Moving people and phones.
@@ -24,7 +24,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
-  await cleanup();
+  await teardown();
 });
 
 /**

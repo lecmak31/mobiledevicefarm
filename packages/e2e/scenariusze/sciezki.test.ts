@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { api, login, farmUp, TEST_PASSWORD } from '../harness.js';
-import { setup, cleanup, refreshPresence, type Environment } from '../fixtures.js';
+import { api, login, farmUp } from '../harness.js';
+import { setup, teardown, refreshPresence, testEmail, RUN_ID, type Environment } from '../fixtures.js';
 
 /**
  * Everyday use of the farm, end to end.
@@ -26,7 +26,7 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(async () => {
-  await cleanup();
+  await teardown();
 });
 
 const serials = async (token: string) =>
@@ -35,7 +35,8 @@ const serials = async (token: string) =>
     .filter((x: string) => x.startsWith('E2E-'));
 
 describe('Ścieżka nowej osoby w zespole', () => {
-  const email = 'e2e-nowy-tester@example.com';
+  const email = testEmail('nowy-tester');
+  const name = `e2e-${RUN_ID}-nowy-tester`;
   const firstPassword = 'E2ePierwszeHaslo2026!';
   const ownPassword = 'E2eWlasneHaslo2026!';
   let accountId: string;
@@ -44,13 +45,13 @@ describe('Ścieżka nowej osoby w zespole', () => {
     // Self-registration is disabled: the farm grants access to other people's
     // phones, so an account must be created by an admin's decision.
     const withoutToken = await api('POST', '/auth/register', {
-      body: { email, name: 'Nowy Tester', password: firstPassword },
+      body: { email, name, password: firstPassword },
     });
     expect(withoutToken.status).toBe(401);
 
     const res = await api('POST', '/auth/register', {
       token: s.admin,
-      body: { email, name: 'Nowy Tester', password: firstPassword, role: 'tester' },
+      body: { email, name, password: firstPassword, role: 'tester' },
     });
     expect(res.status).toBe(201);
     accountId = res.body.user.id;
@@ -162,7 +163,7 @@ describe('Ścieżka administratora: nowy zespół dostaje telefon', () => {
       body: { teamId: team },
     });
 
-    const token = await login(s.accounts.testerWithoutTeam.email, TEST_PASSWORD);
+    const token = await login(s.accounts.testerWithoutTeam.email, s.accounts.testerWithoutTeam.password);
     expect(await serials(token)).toEqual(['E2E-WSPOLNE']);
   });
 
@@ -266,7 +267,7 @@ describe('Zmiana roli działa od razu', () => {
     expect(before.status).toBe(403);
 
     await api('PATCH', `/users/${s.accounts.viewerA.id}`, { token: s.admin, body: { role: 'tester' } });
-    const token = await login(s.accounts.viewerA.email, TEST_PASSWORD);
+    const token = await login(s.accounts.viewerA.email, s.accounts.viewerA.password);
 
     const po = await api('POST', `/devices/${s.devices.shared}/control`, { token, body: {} });
     expect(po.status, 'awans nie zadziałał').toBe(201);

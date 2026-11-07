@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { chromium, type Browser, type Page } from 'playwright';
 import { WEB, api, farmUp } from '../harness.js';
-import { setup, cleanup, refreshPresence, type Environment } from '../fixtures.js';
+import { setup, teardown, refreshPresence, type Environment } from '../fixtures.js';
 
 /**
  * Whether the UI shows exactly what the API allows.
@@ -28,15 +28,16 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close();
-  await cleanup();
+  await teardown();
 });
 
 async function jako(email: string, password: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(`${WEB}/login`);
-  await page.fill('input[type="email"]', email);
-  await page.fill('input[type="password"]', password);
+  // The login field accepts a name too, so it is `type="text"` — address it by id.
+  await page.fill('#login-email', email);
+  await page.fill('#login-password', password);
   await page.click('button[type="submit"]');
   await page.waitForURL((u) => !u.pathname.includes('login'), { timeout: 20_000 });
   return page;
