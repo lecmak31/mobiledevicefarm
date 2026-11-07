@@ -7,6 +7,61 @@ w opisach commitów; tutaj liczy się to, co widać w działaniu.
 Format: najnowsze na górze. Wersja jest jedna dla całej farmy, bo wszystkie
 części wdrażają się razem.
 
+## v0.5.0 — 2026-11-07
+
+Nowy wygląd, poprawki bezpieczeństwa i — po raz pierwszy — wdrożenie, z którego
+da się wrócić. **Po aktualizacji:** od tej wersji farmę aktualizuje się przez
+`ops/deploy.sh <tag>`, nie przez `git pull && ./ops/install.sh`
+(docs/wersjonowanie.md). Na Macu z iPhone'ami pierwsze wdrożenie raz z
+`MDF_SERVICES="server provider provider-ios"`.
+
+**Bezpieczeństwo**
+
+- Admin nie może już przejąć konta super-admina (ustawić mu hasła ani kodu
+  resetu), zdezaktywować go, usunąć ani nadać roli super-admin sobie lub
+  nowemu kontu — to zmienia wyłącznie super-admin.
+- Pulpit pokazuje ostrzeżenia tylko o telefonach, które dana osoba widzi;
+  wcześniej tester widział numery i modele telefonów z kwarantanny i cudzych pul.
+- Samodzielna rejestracja wymaga takiego hasła jak reszta: co najmniej 12 znaków,
+  spoza listy oczywistych. Istniejące krótsze hasła dalej działają przy logowaniu.
+- Ekrany administracyjne wpisane z palca przenoszą nie-admina na stronę główną.
+
+**Wygląd i obsługa**
+
+- Nowa szata „Device Gallery”: stonowane kolory z akcentem petrol, nowe kroje
+  pisma, spójne kolory na wszystkich ekranach.
+- Lista urządzeń: filtr platformy (Android/iOS) i wersji systemu.
+- Nagłówek: zakładki, które się nie mieszczą, trafiają pod „Więcej”.
+- Odłączony telefon pokazuje nakładkę z przyczyną (odpięty / restart) i po chwili
+  wraca na listę; restart zlecony z panelu nie kończy już sesji.
+- Interfejs po angielsku nie pokazuje już polskich komunikatów (błędy serwera,
+  wyniki audytu dostępności, zakładki Pliki/Powłoka/Logcat/Zdalne debugowanie)
+  i odwrotnie.
+- Viewer nie dostaje paneli i formularzy, z których i tak nie może skorzystać
+  (narzędzia telefonu, rezerwacja).
+- Pulpit podpisuje wersje iOS jako iOS, a nie „Android”.
+- Zakładka Dostępność przy błędzie odczytu pokazuje komunikat z ponowieniem
+  zamiast wiecznego „Wczytywanie…”.
+
+**Telefony**
+
+- iOS Inspector nie kończy się „Action failed” na zatłoczonym ekranie (limit
+  pobierania drzewa UI 30 s zamiast 8 s).
+- Stan połączenia po restarcie telefonu zapisuje się poprawnie (odłączony vs.
+  zawieszony) — wcześniej o wyniku decydował przypadek.
+- Klucz ADB w złym formacie daje czytelny błąd zamiast „Internal Server Error”.
+
+**Wdrażanie i testy**
+
+- `ops/deploy.sh` buduje wydanie obok działającej farmy, robi kopię bazy,
+  migruje i przełącza; gdy nowa wersja nie wstanie, sam wraca do poprzedniej.
+  `ops/rollback.sh` cofa do poprzedniej wersji w kilka sekund.
+- `pnpm check` pilnuje, żeby migracja nie zepsuła poprzedniej wersji (`db:safe`).
+- `farm.sh` pamięta listę usług — restart nie pomija już providera iOS.
+- Testy GUI w Playwright (`pnpm test:gui`), `pnpm e2e` znów działa (własne konta),
+  plan testów i katalog scenariuszy w `docs/`.
+- README ze zrzutami ekranu i nagraniem działania.
+
 ## v0.4.3 — 2026-09-10
 
 Wydanie o wychodzeniu z ekranu telefonu, klawiszu Tab i czytelniejszym oknie
