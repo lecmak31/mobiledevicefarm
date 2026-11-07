@@ -18,7 +18,7 @@ import { buildInfo } from './build-info.js';
 import { cachedIosInfo, iosHealthSummary, type IosHealthSummary } from './health.js';
 import { readIosDeviceInfo, readIosHardware } from './device-info.js';
 import { IosAccessibility } from './accessibility.js';
-import { isRotationRefused, postWdaCommand } from './wda-command.js';
+import { isRotationRefused, isUrlNotHandled, postWdaCommand } from './wda-command.js';
 import { isProtectedIosApp } from './protected-apps.js';
 import { waitForWda } from './wda-readiness.js';
 import {
@@ -950,6 +950,10 @@ const api = http.createServer(async (req, res) => {
     if (cmd === 'orientation' && isRotationRefused(e)) {
       res.writeHead(409, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ error: 'iOS odmówił zmiany orientacji ekranu', code: 'rotation_unavailable' }));
+    }
+    if (cmd === 'openurl' && isUrlNotHandled(e)) {
+      res.writeHead(422, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: 'No app on the phone can open this address', code: 'url_not_handled' }));
     }
     res.writeHead(502, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: (e as Error).message }));

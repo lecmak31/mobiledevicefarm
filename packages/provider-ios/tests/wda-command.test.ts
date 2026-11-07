@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isRotationRefused, postWdaCommand, WdaCommandError } from '../src/wda-command.js';
+import { isRotationRefused, isUrlNotHandled, postWdaCommand, WdaCommandError } from '../src/wda-command.js';
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
@@ -41,4 +41,14 @@ describe('Komendy sesyjne WDA', () => {
     expect(globalThis.fetch).toHaveBeenCalledTimes(2);
   });
 
+});
+
+describe('Otwieranie adresu na iPhonie', () => {
+  it('rozpoznaje, że żadna aplikacja nie otworzy adresu (błąd zwrócony przez iPhone 17)', () => {
+    const real = 'Error Domain=LSApplicationWorkspaceErrorDomain Code=115 "(null)" UserInfo={_LSFile=LSDOpenService.mm, _LSLine=282}';
+    expect(isUrlNotHandled(new WdaCommandError(500, 'unknown error', real))).toBe(true);
+    expect(isUrlNotHandled(new Error(real))).toBe(true);
+    expect(isUrlNotHandled(new Error('WDA not ready'))).toBe(false);
+    expect(isUrlNotHandled('LSApplicationWorkspaceErrorDomain')).toBe(false);
+  });
 });

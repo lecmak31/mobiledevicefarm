@@ -41,3 +41,11 @@ export async function postWdaCommand(options: {
 export function isRotationRefused(error: unknown): boolean {
   return error instanceof WdaCommandError && error.message.includes('Unable To Rotate Device');
 }
+
+/**
+ * iOS refused to open a URL because nothing handles it (e.g. an app link without
+ * the app) — LaunchServices' error, which used to reach the user verbatim.
+ */
+export function isUrlNotHandled(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('LSApplicationWorkspaceErrorDomain');
+}
