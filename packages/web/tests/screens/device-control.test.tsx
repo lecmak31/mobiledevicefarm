@@ -1095,3 +1095,20 @@ describe('Urządzenie oglądane rolą bez sterowania', () => {
     expect(screen.queryByTestId('podglad')).not.toBeInTheDocument();
   });
 });
+
+/** Loading the device: only a 404 means "not found" — anything else shows its own cause. */
+describe('Błąd wczytania urządzenia', () => {
+  it('404 to „nie znaleziono”', async () => {
+    api.get.mockRejectedValue({ status: 404, message: 'Device not found' });
+    renderControl();
+    expect(await screen.findByText(/device not found|nie znaleziono urządzenia/i)).toBeInTheDocument();
+  });
+
+  it('inny błąd pokazuje swoją przyczynę zamiast „nie znaleziono”', async () => {
+    api.get.mockRejectedValue({ status: 502, message: 'The phone provider is unavailable' });
+    renderControl();
+    expect(await screen.findByText('The phone provider is unavailable')).toBeInTheDocument();
+    expect(screen.queryByText(/device not found|nie znaleziono urządzenia/i)).not.toBeInTheDocument();
+  });
+});
+

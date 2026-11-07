@@ -47,8 +47,10 @@ const SECTIONS: { id: Section; labelKey: TranslationKey; keys: string[] }[] = [
     labelKey: 'settings.tabArtifacts',
     keys: [
       'artifacts.logcat.enabled',
+      'artifacts.crash.enabled',
       'artifacts.actions.enabled',
       'artifacts.actions.redactPasswords',
+      'sms.reader.enabled',
       'artifacts.retentionDays',
       'recording.maxMinutes',
     ],
@@ -71,6 +73,31 @@ const SECTIONS: { id: Section; labelKey: TranslationKey; keys: string[] }[] = [
     keys: ['nav.hidden', 'apps.pinned', 'apps.openUrlDefault'],
   },
 ];
+
+const FIELD_LABEL: Record<string, TranslationKey> = {
+  'announcement.enabled': 'settings.announcementEnabled',
+  'announcement.text': 'settings.announcementText',
+  'announcement.level': 'settings.announcementLevel',
+  'auth.signup.enabled': 'settings.signupEnabled',
+  'auth.identifierLabel': 'settings.identifierLabel',
+  'artifacts.logcat.enabled': 'settings.logcatEnabled',
+  'artifacts.crash.enabled': 'settings.crashEnabled',
+  'artifacts.actions.enabled': 'settings.actionsEnabled',
+  'artifacts.actions.redactPasswords': 'settings.redactPasswords',
+  'sms.reader.enabled': 'settings.smsEnabled',
+  'artifacts.retentionDays': 'settings.retentionDays',
+  'recording.maxMinutes': 'settings.recordingMax',
+  'alerts.enabled': 'settings.alertsEnabled',
+  'alerts.offlineMinutes': 'settings.alertsOffline',
+  'alerts.batteryPercent': 'settings.alertsBattery',
+  'alerts.temperatureC': 'settings.alertsTemp',
+  'alerts.sessionHours': 'settings.alertsSession',
+  'cleanup.keepRunning': 'settings.keepRunning',
+  'cleanup.keepInstalled': 'settings.keepInstalled',
+  'nav.hidden': 'settings.tabsTitle',
+  'apps.pinned': 'settings.pinnedApps',
+  'apps.openUrlDefault': 'settings.openUrlDefault',
+};
 
 export default function FarmSettings() {
   const t = useT();
@@ -119,12 +146,24 @@ export default function FarmSettings() {
           Array.isArray(v) ? [k, (v as string[]).map((s) => s.trim()).filter(Boolean)] : [k, v]
         )
       ) as Record<string, SettingValue>;
-      await save(toSave);
+      // Only what changed: sending every key overwrote another admin's concurrent
+      // change, pinned defaults as stored rows and filled the audit log with noise.
+      const changes = Object.fromEntries(
+        Object.entries(toSave).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(settings[k]))
+      ) as Record<string, SettingValue>;
+      if (Object.keys(changes).length > 0) await save(changes);
       setValues(toSave); // fields show the cleaned list after saving
       setDirty(false);
       setNotice(t('settings.saved'));
     } catch (err: any) {
-      setError(err?.message ?? t('settings.saveFailed'));
+      // The server lists problems as "<key>: reason" — name the fields, open the first one's tab.
+      const keys: string[] = (Array.isArray(err?.body?.problems) ? err.body.problems : [])
+        .map((p: unknown) => String(p).split(':')[0].trim())
+        .filter((k: string) => k in FIELD_LABEL);
+      const base = err?.message ?? t('settings.saveFailed');
+      setError(keys.length ? `${base}: ${keys.map((k) => t(FIELD_LABEL[k])).join(', ')}` : base);
+      const first = SECTIONS.find((sec) => keys.some((k) => sec.keys.includes(k)));
+      if (first) setSection(first.id);
     } finally {
       setSaving(false);
     }
@@ -210,6 +249,7 @@ export default function FarmSettings() {
               disabled={!canEdit}
               rows={3}
               maxLength={definitions['announcement.text']?.maxLength ?? 500}
+              aria-label={t('settings.announcementText')}
               value={String(values['announcement.text'] ?? '')}
               onChange={(e) => change('announcement.text', e.target.value)}
               placeholder={t('settings.announcementPlaceholder')}
@@ -310,6 +350,26 @@ export default function FarmSettings() {
               <input
                 type="checkbox"
                 disabled={!canEdit}
+                checked={Boolean(values['artifacts.crash.enabled'])}
+                onChange={(e) => change('artifacts.crash.enabled', e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="block text-sm font-medium text-content">
+                  {t('settings.crashEnabled')}
+                </span>
+                <span className="block text-xs text-content-muted mt-0.5">
+                  {t('settings.crashHint')}
+                </span>
+              </span>
+            </label>
+          </div>
+
+          <div>
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                disabled={!canEdit}
                 checked={Boolean(values['artifacts.actions.enabled'])}
                 onChange={(e) => change('artifacts.actions.enabled', e.target.checked)}
                 className="mt-0.5"
@@ -348,6 +408,26 @@ export default function FarmSettings() {
           </div>
 
           <div>
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                disabled={!canEdit}
+                checked={Boolean(values['sms.reader.enabled'])}
+                onChange={(e) => change('sms.reader.enabled', e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="block text-sm font-medium text-content">
+                  {t('settings.smsEnabled')}
+                </span>
+                <span className="block text-xs text-content-muted mt-0.5">
+                  {t('settings.smsHint')}
+                </span>
+              </span>
+            </label>
+          </div>
+
+          <div>
             <label className="block text-sm font-medium text-content mb-1">
               {t('settings.retentionDays')}
             </label>
@@ -357,6 +437,7 @@ export default function FarmSettings() {
                 disabled={!canEdit}
                 min={retention?.min}
                 max={retention?.max}
+                aria-label={t('settings.retentionDays')}
                 value={Number(values['artifacts.retentionDays'] ?? 14)}
                 onChange={(e) =>
                   change('artifacts.retentionDays', Number(e.target.value))
@@ -382,6 +463,7 @@ export default function FarmSettings() {
                 disabled={!canEdit}
                 min={definitions['recording.maxMinutes']?.min}
                 max={definitions['recording.maxMinutes']?.max}
+                aria-label={t('settings.recordingMax')}
                 value={Number(values['recording.maxMinutes'] ?? 3)}
                 onChange={(e) =>
                   change('recording.maxMinutes', Number(e.target.value))
@@ -464,6 +546,7 @@ export default function FarmSettings() {
               rows={3}
               // One name per line: the list is often pasted from team docs, and
               // package names never contain commas anyway.
+              aria-label={t('settings.keepRunning')}
               value={(Array.isArray(values['cleanup.keepRunning'])
                 ? values['cleanup.keepRunning']
                 : []
@@ -484,6 +567,7 @@ export default function FarmSettings() {
             <textarea
               disabled={!canEdit}
               rows={3}
+              aria-label={t('settings.keepInstalled')}
               value={(Array.isArray(values['cleanup.keepInstalled'])
                 ? values['cleanup.keepInstalled']
                 : []
@@ -560,6 +644,7 @@ export default function FarmSettings() {
               rows={3}
               // One name per line — like the cleanup lists. Empty/whitespace rows
               // are cleaned on save (handleSave).
+              aria-label={t('settings.pinnedApps')}
               value={(Array.isArray(values['apps.pinned']) ? values['apps.pinned'] : []).join('\n')}
               onChange={(e) => change('apps.pinned', e.target.value.split('\n'))}
               placeholder={'com.example.bankingapp\ncom.example.corp'}

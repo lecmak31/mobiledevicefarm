@@ -410,6 +410,11 @@ export const en = {
   'settings.logcatEnabled': 'Collect logcat during sessions',
   'settings.logcatHint':
     'Compressed, roughly 2 GB per month for ten devices. Logcat cannot be captured retroactively — turning this off means no logs when something breaks.',
+  'settings.crashEnabled': 'Collect crash records (crash/ANR)',
+  'settings.crashHint': 'Crashes and freezes found in the session log are saved as a separate artifact.',
+  'settings.smsEnabled': 'SMS reader',
+  'settings.smsHint': 'Shows text messages (e.g. one-time codes) in a tab on the phone screen. Reads message content — turn on deliberately.',
+  'settings.announcementText': 'Announcement text',
   'settings.actionsEnabled': 'Record session actions',
   'settings.actionsHint':
     'A log of what the tester did: taps, typed text, scrolls. It contains typed text, so it is off by default — turn it on knowingly, and let testers know sessions are recorded.',

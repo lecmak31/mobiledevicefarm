@@ -56,9 +56,9 @@ export async function evaluateDeviceAlerts(
   now: Date = new Date()
 ): Promise<AlertsReport> {
   const settingsCtx = await getAllSettings();
-  if (!settingsCtx['alerts.enabled']) {
-    return { opened: 0, closed: 0, open: 0 };
-  }
+  // Off means nothing is detected — reconcile still runs, so alerts that were open
+  // close instead of staying on the dashboard for ever.
+  if (!settingsCtx['alerts.enabled']) return reconcile([], now);
 
   const progOffline = Number(settingsCtx['alerts.offlineMinutes']);
   const batteryThreshold = Number(settingsCtx['alerts.batteryPercent']);

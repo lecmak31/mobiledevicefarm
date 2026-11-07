@@ -408,6 +408,11 @@ export const pl: Record<keyof typeof en, string> = {
   'settings.logcatEnabled': 'Zbieraj logcat w trakcie sesji',
   'settings.logcatHint':
     'Skompresowany kosztuje około 2 GB miesięcznie przy dziesięciu urządzeniach. Logcatu nie da się zebrać wstecz — wyłączenie oznacza brak logów, gdy coś pójdzie nie tak.',
+  'settings.crashEnabled': 'Zbieraj wywrotki (crash/ANR)',
+  'settings.crashHint': 'Wywrotki i zawieszenia znalezione w logu sesji zapisują się jako osobny artefakt.',
+  'settings.smsEnabled': 'Czytnik SMS',
+  'settings.smsHint': 'Pokazuje SMS-y (np. kody jednorazowe) w zakładce na ekranie telefonu. Czyta treść wiadomości — włączaj świadomie.',
+  'settings.announcementText': 'Treść komunikatu',
   'settings.actionsEnabled': 'Zapisuj akcje sesji',
   'settings.actionsHint':
     'Dziennik tego, co robił tester: dotknięcia, wpisywany tekst, przewinięcia. Niesie wpisywany tekst, więc domyślnie wyłączony — włącz go świadomie, a testerowi daj znać, że sesja jest zapisywana.',

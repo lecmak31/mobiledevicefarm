@@ -312,6 +312,16 @@ export default function IosControl() {
   const imgRef = useRef<HTMLImageElement>(null);
   // Default "Open URL" address from farm settings (apps.openUrlDefault); empty = empty field.
   const [urlAddress, setUrlAddress] = useState(String(settingsCtx?.settings['apps.openUrlDefault'] ?? ''));
+  // On a direct page load the settings arrive after the first render — follow the
+  // default when it arrives or changes, unless the operator already typed something.
+  const defaultUrl = String(settingsCtx?.settings['apps.openUrlDefault'] ?? '');
+  const lastDefaultUrl = useRef(defaultUrl);
+  useEffect(() => {
+    // Read the previous default now: the updater runs later, after the ref moved on.
+    const previous = lastDefaultUrl.current;
+    lastDefaultUrl.current = defaultUrl;
+    setUrlAddress((current) => (current === previous ? defaultUrl : current));
+  }, [defaultUrl]);
   const [text, setText] = useState('');
   const [previewFocus, setPreviewFocus] = useState(false); // whether the keyboard goes to the phone
   const [streamNonce, setStreamNonce] = useState(0); // forces a fresh MJPEG connection

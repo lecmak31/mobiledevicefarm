@@ -356,6 +356,13 @@ export async function setSetting(
   const reason = validateSetting(key, value);
   if (reason) throw new InvalidSettingError(reason);
 
+  // Back to the default = no row, so a default changed in code still reaches
+  // this farm (a stored copy of the old default would pin it).
+  if (JSON.stringify(value) === JSON.stringify(SETTINGS[key].default)) {
+    await db.delete(appSettings).where(eq(appSettings.key, key));
+    return;
+  }
+
   await db
     .insert(appSettings)
     .values({ key, value, updatedBy, updatedAt: new Date() })

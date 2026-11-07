@@ -1,5 +1,5 @@
 import type { Browser, Page } from '@playwright/test';
-import { test, expect, open, endSessions, knownBug, restoreFarmSettings, searchDevices, deviceRow, type Api } from '../support/fixtures.js';
+import { test, expect, open, endSessions, restoreFarmSettings, searchDevices, deviceRow, type Api } from '../support/fixtures.js';
 import { dbExec } from '../support/db-cli.js';
 
 /**
@@ -220,9 +220,6 @@ test.describe('Farm settings → visible effects', () => {
   });
 
   test('apps.openUrlDefault on a direct load of the iOS screen (refresh / link)', async ({ pageAs, env }) => {
-    // Known bug: IosControl reads the setting once, in useState's initial value,
-    // while GET /settings is still in flight on a fresh page load.
-    knownBug('iOS "Open URL" misses apps.openUrlDefault when the screen is the first page loaded');
     const url = `https://e2e-gui.invalid/direct/${env.runId}`;
     try {
       const admin = await pageAs('admin');
@@ -262,7 +259,6 @@ test.describe('Farm settings → visible effects', () => {
   });
 
   test('the Settings screen offers switches for the SMS reader and crash capture', async ({ pageAs }) => {
-    knownBug('sms.reader.enabled and artifacts.crash.enabled are in the registry but have no control on the Settings screen');
     const page = await pageAs('admin');
     await open(page, '/settings/farm');
     const found = { sms: 0, crash: 0 };
@@ -341,9 +337,6 @@ test.describe('Farm settings → alert thresholds on the dashboard', () => {
   });
 
   test('switching alerts off clears "Needs attention"', async ({ pageAs, apiAs, env }) => {
-    // Known bug: evaluateDeviceAlerts() returns early when alerts.enabled is false,
-    // without closing the open alerts — the dashboard keeps showing a frozen list.
-    knownBug('alerts.enabled=false leaves the already-open alerts on the dashboard');
     const admin = await apiAs('admin');
     test.skip((await currentSettings(admin))['alerts.enabled'] !== true, 'alerts are switched off on this farm');
     await admin.json('POST', '/alerts/refresh');

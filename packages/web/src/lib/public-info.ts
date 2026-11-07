@@ -9,21 +9,30 @@ import { publicApi, type PublicInfo } from './api.js';
  * shows nothing: the login screen must work even if this one route fails (you can
  * log in without the version, not without the form).
  */
+/** Fired after farm settings are saved — the announcement or labels may have changed. */
+export const PUBLIC_INFO_STALE = 'mdf:public-info-stale';
+
 export function usePublicInfo(): PublicInfo | null {
   const [info, setInfo] = useState<PublicInfo | null>(null);
 
   useEffect(() => {
     let current = true;
-    publicApi
-      .info()
-      .then((data) => {
-        if (current) setInfo(data);
-      })
-      .catch(() => {
-        // Silent: version and announcement are an extra, not a requirement.
-      });
+    const load = () =>
+      publicApi
+        .info()
+        .then((data) => {
+          if (current) setInfo(data);
+        })
+        .catch(() => {
+          // Silent: version and announcement are an extra, not a requirement.
+        });
+    void load();
+    // Without this the admin who just switched the announcement on didn't see it
+    // until a page reload.
+    window.addEventListener(PUBLIC_INFO_STALE, load);
     return () => {
       current = false;
+      window.removeEventListener(PUBLIC_INFO_STALE, load);
     };
   }, []);
 

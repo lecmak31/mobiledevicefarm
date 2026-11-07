@@ -222,6 +222,14 @@ const EDITS: {
     edit: async () => userEvent.click(screen.getByRole('checkbox', { name: /logcat/i })),
   },
   {
+    key: 'artifacts.crash.enabled', tab: 'artifacts', expected: false,
+    edit: async () => userEvent.click(screen.getByRole('checkbox', { name: /crash records|wywrotki/i })),
+  },
+  {
+    key: 'sms.reader.enabled', tab: 'artifacts', expected: true,
+    edit: async () => userEvent.click(screen.getByRole('checkbox', { name: /sms reader|czytnik sms/i })),
+  },
+  {
     key: 'artifacts.actions.enabled', tab: 'artifacts', expected: true,
     edit: async () => userEvent.click(screen.getByRole('checkbox', { name: /record session actions|nagrywaj/i })),
   },
@@ -306,19 +314,15 @@ describe('Ustawienia farmy — zmiana każdego ustawienia', () => {
     expect(screen.getByRole('button', { name: SAVE })).toBeDisabled();
   });
 
-  it('formularz obejmuje 20 z 22 ustawień — SMS i crashe nie mają pola', () => {
-    // Pins the registry/form gap (reported as a bug): sms.reader.enabled and
-    // artifacts.crash.enabled can only be changed through the API.
+  it('formularz obejmuje wszystkie 22 ustawienia', () => {
+    // SMS and crash collection used to have no switch — only the API could change them.
     const covered = new Set(EDITS.map((e) => e.key));
-    expect(Object.keys(DEFAULTS).filter((k) => !covered.has(k))).toEqual([
-      'artifacts.crash.enabled',
-      'sms.reader.enabled',
-    ]);
+    expect(Object.keys(DEFAULTS).filter((k) => !covered.has(k))).toEqual([]);
   });
 
-  it('zapis wysyła komplet ustawień, a te bez pola — bez zmian', async () => {
-    // The form PATCHes everything it loaded, not only the changed key. Values the
-    // screen has no field for must therefore travel back untouched.
+  it('zapis wysyła tylko zmienione ustawienia', async () => {
+    // Sending every loaded key overwrote another admin's concurrent change, pinned
+    // defaults as stored rows and filled the audit log with untouched keys.
     serve({ 'sms.reader.enabled': true, 'artifacts.crash.enabled': false });
     await renderForm();
     await openTab('artifacts');
@@ -326,11 +330,7 @@ describe('Ustawienia farmy — zmiana każdego ustawienia', () => {
     await userEvent.click(screen.getByRole('button', { name: SAVE }));
 
     await waitFor(() => expect(api.update).toHaveBeenCalled());
-    const sent = api.update.mock.calls[0][0];
-    expect(Object.keys(sent).sort()).toEqual(Object.keys(DEFAULTS).sort());
-    expect(sent['sms.reader.enabled']).toBe(true);
-    expect(sent['artifacts.crash.enabled']).toBe(false);
-    expect(sent['artifacts.logcat.enabled']).toBe(false);
+    expect(api.update.mock.calls[0][0]).toEqual({ 'artifacts.logcat.enabled': false });
   });
 
   it('zmiany w kilku sekcjach idą jednym zapisem i każda sekcja ma swoją kropkę', async () => {
@@ -519,7 +519,8 @@ describe('Ustawienia farmy — odmowa serwera', () => {
     await replaceNumber(screen.getByDisplayValue('14'), '0');
     await userEvent.click(screen.getByRole('button', { name: SAVE }));
 
-    expect(await screen.findByText('Invalid settings')).toBeInTheDocument();
+    // Names the field the server rejected, not just "invalid".
+    expect(await screen.findByText('Invalid settings: Keep artifacts for')).toBeInTheDocument();
     expect(screen.queryByText(/settings saved|zapisano/i)).not.toBeInTheDocument();
     // The change is still there and still marked — nothing was saved.
     expect(screen.getByDisplayValue('0')).toBeInTheDocument();

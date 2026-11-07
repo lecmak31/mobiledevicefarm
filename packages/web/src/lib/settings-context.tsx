@@ -1,3 +1,4 @@
+import { PUBLIC_INFO_STALE } from './public-info.js';
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import { settingsApi, type SettingDefinition, type SettingValue } from './api.js';
@@ -40,6 +41,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const save = useCallback(async (changes: Record<string, SettingValue>) => {
     const { settings: saved } = await settingsApi.update(changes);
     setSettings(saved);
+    window.dispatchEvent(new Event(PUBLIC_INFO_STALE));
   }, []);
 
   return (

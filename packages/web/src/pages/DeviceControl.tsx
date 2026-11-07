@@ -441,8 +441,10 @@ export default function DeviceControl() {
       } else if (data.activeSession) {
         setError(t('control.inUse'));
       }
-    } catch {
-      setError(t('control.notFound'));
+    } catch (err: any) {
+      // Only a 404 is "not found"; a network error or a 500 used to look the same and
+      // hid the real cause. The ApiError message is already translated from its code.
+      setError(err?.status === 404 ? t('control.notFound') : err?.message || t('control.unavailable'));
     } finally {
       setLoading(false);
     }
@@ -928,6 +930,14 @@ function ToolsTab({ serial, audioEnabled, onAudioToggle, orientation, onRebootin
   // resets to this value. Empty setting = field starts empty.
   const DEFAULT_URL = String(settingsCtx?.settings['apps.openUrlDefault'] ?? '');
   const [url, setUrl] = useState(DEFAULT_URL);
+  // Settings can arrive after this tab mounts (direct page load) — follow the default
+  // unless the operator already typed something. Same fix as the iOS screen.
+  const lastDefaultUrl = useRef(DEFAULT_URL);
+  useEffect(() => {
+    const previous = lastDefaultUrl.current;
+    lastDefaultUrl.current = DEFAULT_URL;
+    setUrl((current) => (current === previous ? DEFAULT_URL : current));
+  }, [DEFAULT_URL]);
   const [clipboardText, setClipboardText] = useState('');
   const [clipboardFrom, setClipboardFrom] = useState('');
   const [rotateHint, setRotateHint] = useState<string | null>(null);

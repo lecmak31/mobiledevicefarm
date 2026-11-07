@@ -203,6 +203,21 @@ describe('Ostrzeżenia o stanie farmy', () => {
     expect(await open()).toHaveLength(0);
   });
 
+  // Turning alerts off used to freeze the list: open alerts stayed on the
+  // dashboard for ever, because the evaluator returned before closing anything.
+  it('wyłączenie ostrzeżeń zamyka te już otwarte', async () => {
+    await makeDevice({ lastHeartbeat: new Date(Date.now() - 30 * 60_000) });
+    await evaluateDeviceAlerts();
+    expect(await open()).toHaveLength(1);
+
+    await setSetting('alerts.enabled', false, userId);
+    const report = await evaluateDeviceAlerts();
+
+    expect(report.closed).toBe(1);
+    expect(await open()).toHaveLength(0);
+    expect(await listOpenAlerts()).toHaveLength(0);
+  });
+
   /**
    * Each threshold in the settings must actually move the line — otherwise the
    * settings screen offers a knob connected to nothing.

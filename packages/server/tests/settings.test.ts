@@ -86,6 +86,21 @@ describe('Ustawienia globalne', () => {
     expect(await getSetting('artifacts.logcat.enabled')).toBe(false);
   });
 
+  // A stored copy of a default value pinned it: a later default in code never
+  // reached the farm. Setting a value back to its default removes the row.
+  it('powrót do wartości domyślnej nie zostawia zapisanego wiersza', async () => {
+    await patch(adminToken, { 'artifacts.logcat.enabled': false, 'alerts.offlineMinutes': 30 });
+    expect(await db.select().from(appSettings)).toHaveLength(2);
+
+    const res = await patch(adminToken, {
+      'artifacts.logcat.enabled': SETTINGS['artifacts.logcat.enabled'].default,
+      'alerts.offlineMinutes': SETTINGS['alerts.offlineMinutes'].default,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(await db.select().from(appSettings)).toHaveLength(0);
+    expect(await getSetting('alerts.offlineMinutes')).toBe(SETTINGS['alerts.offlineMinutes'].default);
+  });
+
   it('odrzuca nieznany klucz', async () => {
     // The registry is closed — otherwise settings would turn into a dumping
     // ground of keys nobody reads and nobody can remove.

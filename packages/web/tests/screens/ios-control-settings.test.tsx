@@ -84,18 +84,15 @@ describe('Sterowanie iOS: domyślny adres „Otwórz URL”', () => {
     await waitFor(() => expect(api.openUrl).toHaveBeenCalledWith('IOS1', 'https://example.org/'));
   });
 
-  /**
-   * Known bug: the field reads apps.openUrlDefault once, in useState's initial
-   * value. On a direct page load (refresh, link, new tab) the screen mounts while
-   * GET /settings is still in flight, so the default never arrives. Flip this to
-   * a plain `it` once the field follows the setting.
-   */
-  it.fails('BŁĄD: ustawienia wczytane po wejściu na ekran też wypełniają pole', async () => {
+  // On a direct page load (refresh, link) the screen mounts while GET /settings is
+  // still in flight; the default must still reach the field when it arrives.
+  it('ustawienia wczytane po wejściu na ekran też wypełniają pole', async () => {
     let answer!: (v: unknown) => void;
     api.settings.mockReturnValue(new Promise((r) => (answer = r)));
     open({ direct: true });
-    const field = await urlField();
+    expect(await urlField()).toHaveValue('');
     answer({ settings: { 'apps.openUrlDefault': 'https://portal.example.com/ios' }, definitions: {} });
-    await waitFor(() => expect(field).toHaveValue('https://portal.example.com/ios'), { timeout: 1000 });
+    // Re-query: the tools panel re-renders once settings arrive.
+    await waitFor(() => expect(screen.getByPlaceholderText('https://…')).toHaveValue('https://portal.example.com/ios'), { timeout: 1000 });
   });
 });
