@@ -77,13 +77,16 @@ service_dir() {
   esac
 }
 
+# Sets PROGRAM to the service's command as an ARRAY: a release lives under
+# "Application Support", and an unquoted string split that path at the space.
 service_program() {
+  local node; node="$(command -v node)"
   if [ "$MODE" = "prod" ]; then
     # Built artifact: no `tsx`, no on-the-fly compilation, no repo needed to run.
     case "$1" in
-      server)       echo "$(command -v node) $REPO/packages/server/dist/index.js" ;;
-      provider)     echo "$(command -v node) $REPO/packages/provider/dist/index.js" ;;
-      provider-ios) echo "$(command -v node) $REPO/packages/provider-ios/dist/index.js" ;;
+      server)       PROGRAM=("$node" "$REPO/packages/server/dist/index.js") ;;
+      provider)     PROGRAM=("$node" "$REPO/packages/provider/dist/index.js") ;;
+      provider-ios) PROGRAM=("$node" "$REPO/packages/provider-ios/dist/index.js") ;;
     esac
     return
   fi
@@ -91,13 +94,14 @@ service_program() {
   case "$1" in
     # No `watch`: reload-on-change is for working on the code; here the point is
     # that a crash ends the process so it can be brought back up.
-    server)       echo "$REPO/packages/server/node_modules/.bin/tsx src/index.ts" ;;
-    provider)     echo "$REPO/packages/provider/node_modules/.bin/tsx src/index.ts" ;;
-    provider-ios) echo "$REPO/packages/provider-ios/node_modules/.bin/tsx src/index.ts" ;;
-    web)          echo "$REPO/packages/web/node_modules/.bin/vite" ;;
+    server)       PROGRAM=("$REPO/packages/server/node_modules/.bin/tsx" src/index.ts) ;;
+    provider)     PROGRAM=("$REPO/packages/provider/node_modules/.bin/tsx" src/index.ts) ;;
+    provider-ios) PROGRAM=("$REPO/packages/provider-ios/node_modules/.bin/tsx" src/index.ts) ;;
+    web)          PROGRAM=("$REPO/packages/web/node_modules/.bin/vite") ;;
   esac
 }
 
+# `farm.sh __program <service>` — one argument per line, for checking the quoting.
 service_port() {
   case "$1" in
     server)       echo 28001 ;;
@@ -191,8 +195,8 @@ start_service() {
   stop_service "$u"
 
   cd "$(service_dir "$u")"
-  # shellcheck disable=SC2086
-  nohup $(service_program "$u") >> "$LOGS/$u.log" 2>&1 &
+  service_program "$u"
+  nohup "${PROGRAM[@]}" >> "$LOGS/$u.log" 2>&1 &
   echo $! > "$pidfile"
   date +%s > "$STATE/$u.start"
   log_line "started $u (pid $(cat "$pidfile"))"
@@ -328,6 +332,7 @@ case "${1:-}" in
   health)   cmd_health ;;
   logs)     tail -n 60 -f "$LOGS/${2:-nadzorca}.log" ;;
   __loop)  supervisor_loop ;;
+  __program) service_program "$2"; printf '%s\n' "${PROGRAM[@]}" ;;
   *)
     echo "Usage: $0 {start|stop|restart [service]|status|logs [service]}"
     echo
