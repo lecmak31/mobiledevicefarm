@@ -51,7 +51,9 @@ if [ ! -f "$REL/.built" ]; then
   mkdir -p "$DATA/provider-var"
   rm -rf "$REL/packages/provider/var"
   ln -s "$DATA/provider-var" "$REL/packages/provider/var"
-  (cd "$REL" && pnpm install --frozen-lockfile && pnpm build)
+  # --force: a turbo cache hit would replay build-info.json from an earlier build,
+  # so /healthz would report the wrong commit for this release.
+  (cd "$REL" && pnpm install --frozen-lockfile && pnpm build --force)
   touch "$REL/.built"
 fi
 echo "  $TAG → commit $(release_commit "$REL")"
