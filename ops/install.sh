@@ -88,6 +88,8 @@ pnpm install --frozen-lockfile
 pnpm build
 
 step "Database migrations"
+# Migrations only go forward; the dump is the way back (ops/restore-db.sh).
+echo "  backup: $(./ops/backup-db.sh before-install)"
 pnpm --filter @mdf/server db:migrate
 
 step "Startup"

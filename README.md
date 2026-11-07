@@ -188,6 +188,15 @@ Skrypt podbija numer, wstawia do [CHANGELOG.md](CHANGELOG.md) szkic wpisu
 trzeba przepisać: listę commitów da się wygenerować, ale odpowiedź na pytanie
 „czego się spodziewać po aktualizacji" pisze człowiek.
 
+Wdrożenie i powrót do poprzedniej wersji:
+
+```bash
+./ops/deploy.sh v0.5.0      # buduje obok, kopia bazy, migracje, przełączenie; sam wraca, gdy coś nie działa
+./ops/rollback.sh           # powrót do poprzedniej wersji w kilka sekund
+```
+
+Szczegóły, zasady migracji i przywracanie danych: [docs/wersjonowanie.md](docs/wersjonowanie.md).
+
 Farma ma **jeden numer wersji** — paczki wdrażają się razem, więc osobne
 numery zawsze byłyby równe. Numer jest znacznikiem wdrożenia, nie kontraktem;
 kontrakt niesie `/api/v1` i ten zostaje niezależnie od wersji.

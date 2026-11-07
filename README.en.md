@@ -186,6 +186,15 @@ The script bumps the number, inserts a draft entry into
 and tags. The draft has to be rewritten: a commit list can be generated, but
 the answer to "what to expect from the update" is written by a human.
 
+Deploying and rolling back:
+
+```bash
+./ops/deploy.sh v0.5.0      # builds aside, backs up the DB, migrates, switches; reverts on its own if unhealthy
+./ops/rollback.sh           # back to the previous version in seconds
+```
+
+Details, migration rules and restoring data (Polish): [docs/wersjonowanie.md](docs/wersjonowanie.md).
+
 The farm has **one version number** — packages deploy together, so separate
 numbers would always be equal. The number marks a deployment, not a contract;
 the contract is carried by `/api/v1` and stays independent of the version.

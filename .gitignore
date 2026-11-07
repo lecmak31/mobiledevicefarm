@@ -17,6 +17,11 @@ coverage/
 # Collected session logs - kept outside the system temp dir so they survive
 # a machine restart and last until the end of the retention period.
 var/
+# In a release dir (ops/deploy.sh) this is a symlink to shared data, and git treats a
+# symlink as a file, not a directory.
+packages/provider/var
+# Marker of a finished release build (ops/deploy.sh).
+/.built
 
 # uidump daemon build intermediates - runtime uses vendor/mdf-uidump.jar
 packages/uidump/build/

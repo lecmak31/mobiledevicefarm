@@ -23,28 +23,41 @@
 #
 set -euo pipefail
 
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-STATE="$HOME/Library/Application Support/mdf"
-LOGS="$HOME/Library/Logs/mdf"
+# Physical path (-P): when started through the `current` release link, a running
+# supervisor stays pinned to its own release; ops/deploy.sh restarts it from the new one.
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+# Overridable only so the release scripts can be exercised in a sandbox.
+STATE="${MDF_STATE_DIR:-$HOME/Library/Application Support/mdf}"
+LOGS="${MDF_LOGS_DIR:-$HOME/Library/Logs/mdf}"
 # Run mode remembered across invocations — `status` and `restart` need to know
 # what's actually running.
-MODE_FILE="$HOME/Library/Application Support/mdf/tryb"
+MODE_FILE="$STATE/tryb"
 MODE="$(cat "$MODE_FILE" 2>/dev/null || echo dev)"
+# Service list remembered the same way. It used to live only in MDF_SERVICES, so a
+# restart run without it silently dropped provider-ios (it kept running old code).
+SERVICES_FILE="$STATE/uslugi"
 
 # In production the server serves the interface, so there is no `web` service —
 # one less thing to start and watch over.
-# This machine's service list. Default: server + Android provider; on a Mac with
-# iPhones override via MDF_SERVICES, e.g. MDF_SERVICES="server provider-ios".
-if [ -n "${MDF_SERVICES:-}" ]; then
-  # shellcheck disable=SC2206
-  SERVICES=(${MDF_SERVICES})
-elif [ "$MODE" = "prod" ]; then
-  SERVICES=(server provider)
-else
-  SERVICES=(server provider web)
-fi
-
+# This machine's service list: MDF_SERVICES (also saved for later runs), else the
+# saved list, else the mode default. On a Mac with iPhones, once:
+#   MDF_SERVICES="server provider provider-ios" ./ops/farm.sh start prod
 mkdir -p "$STATE" "$LOGS"
+resolve_services() {
+  if [ -n "${MDF_SERVICES:-}" ]; then
+    # shellcheck disable=SC2206
+    SERVICES=(${MDF_SERVICES})
+    echo "${MDF_SERVICES}" > "$SERVICES_FILE"
+  elif [ -s "$SERVICES_FILE" ]; then
+    # shellcheck disable=SC2207
+    SERVICES=($(cat "$SERVICES_FILE"))
+  elif [ "$MODE" = "prod" ]; then
+    SERVICES=(server provider)
+  else
+    SERVICES=(server provider web)
+  fi
+}
+resolve_services
 
 # How long to wait before treating a freshly started service as unhealthy. The
 # server takes a few seconds to come up (migrations, DB connection) — without a
@@ -211,7 +224,8 @@ cmd_start() {
   if [ "${1:-}" = "prod" ] || [ "${1:-}" = "dev" ]; then
     MODE="$1"
     echo "$MODE" > "$MODE_FILE"
-    if [ "$MODE" = "prod" ]; then SERVICES=(server provider); else SERVICES=(server provider web); fi
+    # The saved/explicit list wins; the mode only picks the default.
+    resolve_services
   fi
 
   if [ "$MODE" = "prod" ] && [ ! -f "$REPO/packages/server/dist/index.js" ]; then
@@ -279,6 +293,8 @@ cmd_status() {
     supervisor="running (pid $(cat "$STATE/nadzorca.pid"))"
   fi
   echo "mode: $MODE"
+  echo "release: $(node -p "require('$REPO/package.json').version" 2>/dev/null || echo ?) ($REPO)"
+  echo "services: ${SERVICES[*]}"
   echo "supervisor: $supervisor"
   echo
   printf '%-10s %-8s %-9s %s\n' SERVICE PID HEALTH UPTIME
@@ -295,11 +311,21 @@ cmd_status() {
   echo "restarts: tail $LOGS/nadzorca.log"
 }
 
+# Exit 0 only if every service of this machine answers /healthz — for ops/deploy.sh.
+cmd_health() {
+  local bad=0
+  for u in "${SERVICES[@]}"; do
+    is_healthy "$u" || { echo "$u: DOWN"; bad=1; }
+  done
+  return "$bad"
+}
+
 case "${1:-}" in
   start)    shift; cmd_start "$@" ;;
   stop)     cmd_stop ;;
   restart)  shift; cmd_restart "$@" ;;
   status)   cmd_status ;;
+  health)   cmd_health ;;
   logs)     tail -n 60 -f "$LOGS/${2:-nadzorca}.log" ;;
   __loop)  supervisor_loop ;;
   *)
