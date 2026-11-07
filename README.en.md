@@ -176,8 +176,8 @@ can't tell whether the machine runs what you just deployed.
 ## Releasing a new version
 
 ```bash
-node ops/changelog.mjs draft   # a "## Nieopublikowane" draft in CHANGELOG.md from the commit list
-# rewrite it into a description of the effects, then: git commit -am "docs: changelog"
+node ops/changelog.mjs draft   # an "## Unreleased" draft in CHANGELOG.md from the commit list
+# rewrite it (in English) into a description of the effects, then: git commit -am "docs: changelog"
 ./ops/release.sh minor         # or patch / major
 git push && git push origin v0.6.0
 ```

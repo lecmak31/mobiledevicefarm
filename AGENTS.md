@@ -148,7 +148,7 @@ przed logowaniem dokłada się właśnie tam.
   Androida, nie polski. Nowy tekst interfejsu dopisuje się w obu plikach albo nie
   kompiluje się wcale.
 - **Jeden numer wersji na całą farmę**; kontraktem jest `/api/v1`. Wpis
-  „Nieopublikowane” w `CHANGELOG.md` pisze się PRZED `ops/release.sh` (szkic:
+  „Unreleased” w `CHANGELOG.md` pisze się po angielsku i PRZED `ops/release.sh` (szkic:
   `node ops/changelog.mjs draft`) — bez niego wydanie odmawia; tag i GitHub Release
   niosą ten wpis.
 - Testy serwera: `tests/helpers/db.ts` (`resetDatabase`) i `tests/helpers/users.ts`;

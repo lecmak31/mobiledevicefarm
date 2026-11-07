@@ -22,7 +22,7 @@ case "$KIND" in
   *)
     echo "Usage: $0 {major|minor|patch}"
     echo
-    echo "  First describe the changes under \"## Nieopublikowane\" in CHANGELOG.md"
+    echo "  First describe the changes under \"## Unreleased\" in CHANGELOG.md"
     echo "  (node ops/changelog.mjs draft makes a starting point) and commit it."
     echo
     echo "  patch  fixes with no visible behavior change"
@@ -48,8 +48,8 @@ if ! node ops/changelog.mjs check 2>/dev/null; then
 
 No release yet: describe the changes first.
 
-  1. Rewrite the "## Nieopublikowane" entry in CHANGELOG.md — what someone
-     updating the farm should expect, not the commit list.
+  1. Rewrite the "## Unreleased" entry in CHANGELOG.md, in English — what
+     someone updating the farm should expect, not the commit list.
   2. git commit -am "docs: changelog"
   3. $0 $KIND
 DRAFT

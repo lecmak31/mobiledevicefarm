@@ -1,554 +1,573 @@
-# Rejestr zmian
+# Changelog
 
-Co przybyło w każdej wersji — pisane pod kogoś, kto aktualizuje farmę i chce
-wiedzieć, czego się spodziewać. Szczegóły techniczne i powody decyzji są
-w opisach commitów; tutaj liczy się to, co widać w działaniu.
+What each version brings — written for someone updating the farm who wants to
+know what to expect. Technical details and the reasons behind decisions live in
+the commit messages; here what counts is what you see in operation.
 
-Format: najnowsze na górze. Wersja jest jedna dla całej farmy, bo wszystkie
-części wdrażają się razem.
+Format: newest first. The whole farm has one version, because all parts deploy
+together.
 
 ## v0.5.5 — 2026-11-07
 
-- iPhone: „Otwórz adres” z linkiem do aplikacji, której na telefonie nie ma,
-  mówi „żadna aplikacja na telefonie nie otworzy tego adresu”, tak jak na
-  Androidzie. Dotąd pokazywał surowy błąd systemowy iOS.
+- iPhone: "Open URL" with a link to an app that isn't installed now says "No app
+  on the phone can open this address", as on Android. It used to show the raw
+  iOS system error.
 
 ## v0.5.4 — 2026-11-07
 
-Poprawka do v0.5.3, znaleziona przy sprawdzaniu jej na telefonie.
+A fix to v0.5.3, found while checking it on a phone.
 
-- „Zrzut drzewa UI” i audyt dostępności zaraz po wzięciu telefonu (gdy dziennik
-  akcji dopiero się uruchamia) nie zwracają już błędu i nie wyłączają
-  dziennikowi czytnika nazw elementów. Dziennik zapisywał wtedy akcje bez nazw
-  tego, co kliknięto.
+- "Dump UI tree" and the accessibility audit right after taking a phone (while
+  the action log is still starting) no longer fail, and no longer switch off the
+  action log's element-name reader. The log then recorded actions without the
+  names of what was tapped.
 
 ## v0.5.3 — 2026-11-07
 
-**Bezpieczeństwo**
+**Security**
 
-- Wewnętrzne API providerów (28003 Android, 27905 iOS) odpowiadało każdemu
-  w sieci, bez logowania: dało się przez nie wykonać polecenie na telefonie,
-  zainstalować aplikację, odczytać SMS-y i schowek, z pominięciem kont i
-  uprawnień farmy. Teraz odpowiada tylko tej maszynie (serwerowi). Obraz
-  telefonów działa jak dotąd — ma osobne porty i jednorazowe bilety.
-- **Po aktualizacji:** serwer i providery muszą stać na tej samej maszynie
-  (tak działa każda dzisiejsza farma). Provider iOS na osobnym Macu nie jest
-  już obsługiwany.
+- The providers' internal API (28003 Android, 27905 iOS) answered anyone on the
+  network, with no login: through it you could run a command on a phone,
+  install an app, read SMS messages and the clipboard, bypassing the farm's
+  accounts and permissions. It now answers only this machine (the server). The
+  phone image works as before — it has separate ports and one-time tickets.
+- **After updating:** the server and the providers must run on the same machine
+  (as every farm does today). An iOS provider on a separate Mac is no longer
+  supported.
 
-**Powiadomienia**
+**Notifications**
 
-- Powiadomienie nie znika, gdy najedziesz na nie myszą albo przejdziesz do
-  niego klawiaturą — można spokojnie doczytać przyczynę błędu.
-- Ten sam błąd kliknięty kilka razy to jedno powiadomienie z licznikiem (×3).
-- Czytnik ekranu ogłasza także pierwsze powiadomienie po wczytaniu strony.
-- Na telefonie powiadomienia zajmują całą szerokość, nad paskiem systemowym.
+- A notification stays while you hover over it or move to it with the keyboard,
+  so you can finish reading the error's reason.
+- The same error clicked several times is one notification with a counter (×3).
+- Screen readers also announce the first notification after the page loads.
+- On a phone, notifications span the full width, above the system bar.
 
-**Dostępność**
+**Accessibility**
 
-- „Zrzut drzewa UI” działa przy włączonym dzienniku akcji. Wcześniej zwracał
-  pusty ekran albo ekran z poprzedniego zrzutu, bo Android pozwala na jedno
-  połączenie z drzewem naraz, a trzymał je dziennik. Audyt dostępności czyta
-  drzewo tą samą drogą, a gdy telefon go nie odda, mówi to wprost, zamiast
-  pokazywać „0 problemów”.
+- "Dump UI tree" works with the action log on. It used to return an empty
+  screen or the previous dump's screen, because Android allows one connection
+  to the tree at a time and the action log held it. The accessibility audit
+  reads the tree the same way, and when the phone won't hand it over it says
+  so, instead of showing "0 issues".
 
-**Wydania**
+**Releases**
 
-- Każda wersja ma opis zmian w tagu (`git show v0.5.3`) i na stronie Releases
-  na GitHubie. `ops/release.sh` nie wyda wersji, dopóki wpis w CHANGELOG.md
-  nie jest napisany (docs/wersjonowanie.md).
+- Every version carries its description of changes in the tag
+  (`git show v0.5.3`) and on GitHub's Releases page. `ops/release.sh` won't
+  release until the CHANGELOG.md entry is written (docs/wersjonowanie.md).
 
 ## v0.5.2 — 2026-11-07
 
-Poprawki ustawień farmy, otwierania adresu na telefonie i komunikatów błędów.
+Fixes to farm settings, opening a URL on the phone and error messages.
 
-**Bezpieczeństwo**
+**Security**
 
-- „Otwórz adres w przeglądarce” na Androidzie: adres trafiał do powłoki telefonu
-  bez cytowania — apostrof w adresie psuł polecenie, a spreparowany adres mógł
-  wykonać dowolne polecenie na telefonie. Teraz adres jest zawsze jednym argumentem.
-- Adresy `javascript:`, `file:` i `data:` są odrzucane (interfejs i serwer).
+- "Open URL in browser" on Android: the URL reached the phone's shell unquoted —
+  an apostrophe broke the command, and a crafted URL could run any command on
+  the phone. The URL is now always a single argument.
+- `javascript:`, `file:` and `data:` URLs are rejected (UI and server).
 
-**Otwieranie adresu**
+**Opening a URL**
 
-- `example.com` dostaje `https://` automatycznie (także na iOS, gdzie przeglądarka
-  odrzucała go własnym dymkiem), a linki do aplikacji (`myapp://…`, `market://…`)
-  zostają bez zmian. Zły adres — komunikat pod polem.
-- Gdy na telefonie żadna aplikacja nie otworzy adresu, widać to wprost.
+- `example.com` gets `https://` automatically (also on iOS, where the browser
+  rejected it with its own bubble), while app links (`myapp://…`, `market://…`)
+  stay unchanged. An invalid URL shows a message under the field.
+- When no app on the phone can open the URL, you see it plainly.
 
-**Komunikaty**
+**Messages**
 
-- Systemowe okienka `alert()` zastąpione powiadomieniami w wyglądzie aplikacji,
-  z przyczyną błędu od serwera, zamiast ogólnego „nie udało się”.
-- Błąd wczytania telefonu pokazuje przyczynę; „nie znaleziono” tylko dla 404.
-- Komunikat (ogłoszenie) pojawia się od razu po zapisie ustawień.
+- Browser `alert()` pop-ups replaced with notifications in the app's style,
+  carrying the server's reason instead of a generic "failed".
+- A failure to load a phone shows its reason; "not found" only for a 404.
+- The announcement appears right after settings are saved.
 
-**Ustawienia farmy**
+**Farm settings**
 
-- Nowe przełączniki: czytnik SMS i zbieranie wywrotek (dotąd tylko przez API).
-- Zapis wysyła tylko zmienione ustawienia — nie nadpisuje zmian innego admina;
-  powrót do wartości domyślnej nie zostawia zapisanej kopii.
-- Odrzucony zapis mówi, którego pola dotyczy.
-- Wyłączenie ostrzeżeń zamyka te już otwarte (lista nie zamarza na pulpicie).
-- Domyślny adres w „Otwórz adres” pojawia się także po odświeżeniu strony.
+- New switches: SMS reader and crash collection (until now API-only).
+- Saving sends only the settings you changed — it no longer overwrites another
+  admin's changes; returning to the default leaves no stored copy.
+- A rejected save names the field it is about.
+- Turning alerts off closes the ones already open (the list no longer freezes
+  on the dashboard).
+- The default URL in "Open URL" also appears after a page refresh.
 
-**Testy**
+**Tests**
 
-- Pełne pokrycie ustawień: każdy z 22 kluczy (wartości, granice, uprawnienia)
-  i skutek każdego z nich; nowe ustawienie bez testu skutku wywraca zestaw.
-- Testy GUI przywracają ustawienia farmy po każdym przebiegu.
+- Full coverage of settings: each of the 22 keys (values, bounds, permissions)
+  and the effect of each; a new setting without an effect test fails the suite.
+- GUI tests restore the farm settings after every run.
 
 ## v0.5.1 — 2026-11-07
 
-Poprawki mechanizmu wdrażania z v0.5.0 — wersja do wdrożenia zamiast v0.5.0.
+Fixes to the v0.5.0 deployment mechanism — deploy this version instead of
+v0.5.0.
 
-- `farm.sh` uruchamia usługi także ze ścieżki ze spacją. Wydania leżą
-  w „Application Support”, więc pierwsze wdrożenie v0.5.0 nie wstało
-  (`deploy.sh` sam wrócił do poprzedniej wersji — zabezpieczenie zadziałało).
-- Wydanie budowane bez pamięci podręcznej turbo, żeby `/healthz` zawsze podawał
-  commit tego wydania.
+- `farm.sh` also starts services from a path containing a space. Releases live
+  in "Application Support", so the first v0.5.0 deploy didn't come up
+  (`deploy.sh` reverted to the previous version by itself — the safeguard
+  worked).
+- The release is built without the turbo cache, so `/healthz` always reports
+  that release's commit.
 
 ## v0.5.0 — 2026-11-07
 
-Nowy wygląd, poprawki bezpieczeństwa i — po raz pierwszy — wdrożenie, z którego
-da się wrócić. **Po aktualizacji:** od tej wersji farmę aktualizuje się przez
-`ops/deploy.sh <tag>`, nie przez `git pull && ./ops/install.sh`
-(docs/wersjonowanie.md). Na Macu z iPhone'ami pierwsze wdrożenie raz z
+A new look, security fixes and — for the first time — a deployment you can roll
+back. **After updating:** from this version on, the farm is updated with
+`ops/deploy.sh <tag>`, not `git pull && ./ops/install.sh`
+(docs/wersjonowanie.md). On the Mac with iPhones, run the first deploy once with
 `MDF_SERVICES="server provider provider-ios"`.
 
-**Bezpieczeństwo**
+**Security**
 
-- Admin nie może już przejąć konta super-admina (ustawić mu hasła ani kodu
-  resetu), zdezaktywować go, usunąć ani nadać roli super-admin sobie lub
-  nowemu kontu — to zmienia wyłącznie super-admin.
-- Pulpit pokazuje ostrzeżenia tylko o telefonach, które dana osoba widzi;
-  wcześniej tester widział numery i modele telefonów z kwarantanny i cudzych pul.
-- Samodzielna rejestracja wymaga takiego hasła jak reszta: co najmniej 12 znaków,
-  spoza listy oczywistych. Istniejące krótsze hasła dalej działają przy logowaniu.
-- Ekrany administracyjne wpisane z palca przenoszą nie-admina na stronę główną.
+- An admin can no longer take over a super-admin account (set its password or
+  reset code), deactivate or delete it, or grant the super-admin role to
+  themselves or a new account — only a super-admin can do that.
+- The dashboard shows alerts only about phones the person can see; previously a
+  tester saw serials and models of phones in quarantine and in other teams'
+  pools.
+- Self-registration requires the same password as everyone else: at least 12
+  characters, not on the list of obvious ones. Existing shorter passwords still
+  work for signing in.
+- Admin screens typed into the address bar send a non-admin to the home page.
 
-**Wygląd i obsługa**
+**Look and feel**
 
-- Nowa szata „Device Gallery”: stonowane kolory z akcentem petrol, nowe kroje
-  pisma, spójne kolory na wszystkich ekranach.
-- Lista urządzeń: filtr platformy (Android/iOS) i wersji systemu.
-- Nagłówek: zakładki, które się nie mieszczą, trafiają pod „Więcej”.
-- Odłączony telefon pokazuje nakładkę z przyczyną (odpięty / restart) i po chwili
-  wraca na listę; restart zlecony z panelu nie kończy już sesji.
-- Interfejs po angielsku nie pokazuje już polskich komunikatów (błędy serwera,
-  wyniki audytu dostępności, zakładki Pliki/Powłoka/Logcat/Zdalne debugowanie)
-  i odwrotnie.
-- Viewer nie dostaje paneli i formularzy, z których i tak nie może skorzystać
-  (narzędzia telefonu, rezerwacja).
-- Pulpit podpisuje wersje iOS jako iOS, a nie „Android”.
-- Zakładka Dostępność przy błędzie odczytu pokazuje komunikat z ponowieniem
-  zamiast wiecznego „Wczytywanie…”.
+- New "Device Gallery" theme: muted colors with a petrol accent, new typefaces,
+  consistent colors on every screen.
+- Device list: platform (Android/iOS) and OS version filters.
+- Header: tabs that don't fit go under "More".
+- A disconnected phone shows an overlay with the reason (unplugged / restart)
+  and returns to the list shortly after; a restart started from the panel no
+  longer ends the session.
+- The English interface no longer shows Polish messages (server errors,
+  accessibility audit results, the Files/Shell/Logcat/Remote debugging tabs),
+  and vice versa.
+- A viewer no longer gets panels and forms they can't use anyway (phone tools,
+  booking).
+- The dashboard labels iOS versions as iOS, not "Android".
+- The Accessibility tab shows a message with a retry on a read error instead of
+  an endless "Loading…".
 
-**Telefony**
+**Phones**
 
-- iOS Inspector nie kończy się „Action failed” na zatłoczonym ekranie (limit
-  pobierania drzewa UI 30 s zamiast 8 s).
-- Stan połączenia po restarcie telefonu zapisuje się poprawnie (odłączony vs.
-  zawieszony) — wcześniej o wyniku decydował przypadek.
-- Klucz ADB w złym formacie daje czytelny błąd zamiast „Internal Server Error”.
+- The iOS Inspector no longer ends in "Action failed" on a crowded screen (the
+  UI tree fetch limit is 30 s instead of 8 s).
+- The connection state after a phone restart is recorded correctly
+  (disconnected vs. hung) — previously chance decided.
+- A malformed ADB key gives a readable error instead of "Internal Server Error".
 
-**Wdrażanie i testy**
+**Deployment and tests**
 
-- `ops/deploy.sh` buduje wydanie obok działającej farmy, robi kopię bazy,
-  migruje i przełącza; gdy nowa wersja nie wstanie, sam wraca do poprzedniej.
-  `ops/rollback.sh` cofa do poprzedniej wersji w kilka sekund.
-- `pnpm check` pilnuje, żeby migracja nie zepsuła poprzedniej wersji (`db:safe`).
-- `farm.sh` pamięta listę usług — restart nie pomija już providera iOS.
-- Testy GUI w Playwright (`pnpm test:gui`), `pnpm e2e` znów działa (własne konta),
-  plan testów i katalog scenariuszy w `docs/`.
-- README ze zrzutami ekranu i nagraniem działania.
+- `ops/deploy.sh` builds a release next to the running farm, backs up the
+  database, migrates and switches over; if the new version doesn't come up, it
+  reverts to the previous one by itself. `ops/rollback.sh` goes back to the
+  previous version in seconds.
+- `pnpm check` makes sure a migration doesn't break the previous version
+  (`db:safe`).
+- `farm.sh` remembers the list of services — a restart no longer skips the iOS
+  provider.
+- Playwright GUI tests (`pnpm test:gui`), `pnpm e2e` works again (its own
+  accounts), a test plan and a scenario catalogue in `docs/`.
+- README with screenshots and a recording of the app in action.
 
 ## v0.4.3 — 2026-09-10
 
-Wydanie o wychodzeniu z ekranu telefonu, klawiszu Tab i czytelniejszym oknie
-zwolnienia.
+A release about leaving the phone screen, the Tab key and a clearer release
+dialog.
 
-**Opuszczanie ekranu urządzenia**
+**Leaving the device screen**
 
-- Wyjście z ekranu sterowania przez pasek zakładek (a nie „Wstecz"/„Zwolnij")
-  pokazuje teraz to samo okno zwolnienia co tamte przyciski — z oceną
-  i komentarzem — zamiast po cichu oddać telefon. Po potwierdzeniu farma
-  przechodzi tam, gdzie kliknąłeś, a nie na sztywno na listę; rezygnacja
-  zostawia na miejscu.
-- Zamknięcie albo odświeżenie karty w trakcie trzymania telefonu ostrzega
-  natywnym monitem przeglądarki, zanim strona zniknie.
+- Leaving the control screen through the tab bar (rather than "Back"/"Release")
+  now shows the same release dialog as those buttons — with a rating and a
+  comment — instead of silently handing the phone back. After confirming, the
+  farm goes where you clicked, not always to the list; cancelling keeps you in
+  place.
+- Closing or refreshing the tab while holding a phone warns with the browser's
+  native prompt before the page goes away.
 
-**Klawiatura**
+**Keyboard**
 
-- Tab przy aktywnym podglądzie chodzi teraz po polach aplikacji NA telefonie,
-  zamiast przeskakiwać fokus do przeglądarki. Wyjście z ramki klawiaturą:
-  Shift+Tab; systemowe skróty (Alt+Tab / Cmd+Tab) działają jak zwykle.
+- With the preview active, Tab now moves between fields of the app ON the phone
+  instead of jumping focus to the browser. Leave the frame with the keyboard
+  using Shift+Tab; system shortcuts (Alt+Tab / Cmd+Tab) work as usual.
 
-**Okno zwolnienia**
+**Release dialog**
 
-- Czytelniejsze: gwiazdki oceny wyśrodkowane i większe, z podglądem oceny pod
-  kursorem; więcej miejsca na komentarz; a samo okno nieco szersze.
+- Clearer: rating stars centered and larger, with a preview of the rating under
+  the cursor; more room for the comment; and the dialog itself slightly wider.
 
 ## v0.4.2 — 2026-09-10
 
-Wydanie o restarcie urządzenia, wgrywaniu aplikacji i sprzątaniu po sesji.
+A release about restarting the device, uploading apps and cleaning up after a
+session.
 
-**Restart urządzenia**
+**Device restart**
 
-- W Narzędziach jest przycisk Restart z wyborem trybu: system (zwykły), recovery
-  i bootloader. Recovery i bootloader ostrzegają, że telefon wychodzi z Androida
-  i nie wróci sam — trzeba go odzyskać ręcznie.
-- Po restarcie podgląd nie zamiera już na ostatniej klatce: pokazuje
-  „Restartuję…", a gdy telefon się podniesie, sam wznawia strumień (na nowym
-  porcie, który dostaje po powrocie) i obraz wraca. Przy okazji naprawione jest
-  odzyskiwanie podglądu po każdym zerwaniu — nie tylko po restarcie, ale też po
-  chwilowym zniknięciu telefonu czy blipie sieci.
+- Tools has a Restart button with a mode choice: system (normal), recovery and
+  bootloader. Recovery and bootloader warn that the phone leaves Android and
+  won't come back on its own — it has to be recovered by hand.
+- After a restart the preview no longer freezes on the last frame: it shows
+  "Restarting…", and when the phone is back it resumes the stream by itself (on
+  the new port it gets on return) and the image comes back. Along the way,
+  recovering the preview after any drop is fixed — not only after a restart,
+  but also after the phone briefly disappears or a network blip.
 
-**Instalacja i pliki**
+**Installation and files**
 
-- Wgrywanie APK (i plików na telefon) działa — wcześniej odbijało się o błąd 415
-  po stronie serwera, zanim plik w ogóle doszedł do telefonu.
-- Nieudana instalacja pokazuje się teraz w oknie aplikacji, a nie w natywnym
-  okienku przeglądarki.
+- Uploading an APK (and files to the phone) works — previously it bounced off a
+  415 error on the server before the file ever reached the phone.
+- A failed installation now shows in the app's dialog, not in the browser's
+  native pop-up.
 
-**Sprzątanie po sesji**
+**Cleanup after a session**
 
-- Nowa lista „Aplikacje, których nie odinstalowywać": pakiet na niej zostaje po
-  zwolnieniu, mimo że wgrano go w trakcie sesji. Osobno od „nie zamykać".
-- Listy pakietów w ustawieniach przyjmują Enter — każdy pakiet w osobnym
-  wierszu, tak jak powinny (wcześniej Enter gubił nową linię).
+- New "Apps not to uninstall" list: a package on it stays after release, even
+  if it was installed during the session. Separate from "do not close".
+- Package lists in settings accept Enter — each package on its own line, as
+  they should (previously Enter lost the new line).
 
 ## v0.4.1 — 2026-09-10
 
-Wydanie naprawcze i drobne usprawnienia: sterowanie telefonem wymaga jego
-trzymania, lista urządzeń przestaje gubić model/wersję/rozdzielczość, a przy
-TalkBacku farma proponuje podsłuch z głośników.
+A fix release with small improvements: controlling a phone requires holding it,
+the device list stops losing model/version/resolution, and with TalkBack the
+farm offers to listen through the speakers.
 
-**Bezpieczeństwo**
+**Security**
 
-- Komendy wysyłane na telefon przez API (wpisywanie tekstu, klawisze, powłoka,
-  operacje na plikach, zdalny ADB, restart i podobne) wymagają teraz trzymania
-  aktywnej sesji na tym urządzeniu — samo uprawnienie i widoczność już nie
-  wystarczą. Wcześniej ktoś uprawniony mógł słać wejście czy komendy na telefon
-  zajęty przez kogoś innego: podglądu (scrcpy) bronił bilet strumienia, ale
-  „ślepe" komendy HTTP go omijały. Administrator nadal działa bez przejmowania,
-  a przejęcie, zwolnienie, zarządzanie, instalacja APK i bilet strumienia
-  działają jak dotąd.
+- Commands sent to the phone through the API (typing text, keys, shell, file
+  operations, remote ADB, restart and similar) now require holding an active
+  session on that device — permission and visibility alone are no longer
+  enough. Previously someone with the permission could send input or commands
+  to a phone held by someone else: the preview (scrcpy) was guarded by the
+  stream ticket, but "blind" HTTP commands bypassed it. An administrator still
+  works without taking over, and taking over, releasing, management, APK
+  installation and the stream ticket work as before.
 
-**Lista urządzeń**
+**Device list**
 
-- Model, wersja Androida, SDK i rozdzielczość nie znikają już z listy, gdy
-  odczyt z telefonu chwilowo się nie powiedzie. Wcześniej jeden nieudany odczyt
-  (np. na zajętym telefonie przy podłączaniu) kasował raz zebrane dane na stałe —
-  telefon zostawał bez wersji i rozdzielczości aż do odpięcia. Teraz provider
-  dozbiera braki przez kilka heartbeatów, a serwer nie nadpisuje dobrych wartości
-  pustką; telefony odzyskują komplet same.
-- Kto trzyma urządzenie widać jako badge z loginem (chip z ikoną osoby),
-  wyraźnie odróżniony od sąsiedniego „Zwolnij" — wcześniej oba wyglądały jak
-  kolorowy napis i myliły się w widoku administratora.
+- Model, Android version, SDK and resolution no longer disappear from the list
+  when a read from the phone briefly fails. Previously a single failed read
+  (e.g. on a busy phone while connecting) wiped the collected data for good —
+  the phone stayed without version and resolution until unplugged. Now the
+  provider fills in the gaps over a few heartbeats, and the server doesn't
+  overwrite good values with blanks; phones recover the full set on their own.
+- Who holds a device shows as a badge with the login (a chip with a person
+  icon), clearly distinct from the neighbouring "Release" — previously both
+  looked like colored text and were easy to confuse in the admin view.
 
-**Dostępność**
+**Accessibility**
 
-- Włączenie TalkBacka przy wyłączonym dźwięku proponuje włączenie podsłuchu
-  z głośników („żeby usłyszeć, co czytnik czyta na głos") — czytnik włącza się
-  niezależnie od decyzji. Przy wyłączaniu TalkBacka, jeśli podsłuch włączyła ta
-  propozycja, farma proponuje jego zdjęcie; dźwięku włączonego w innym celu nie
-  rusza.
+- Turning TalkBack on with sound off offers to turn on listening through the
+  speakers ("to hear what the reader reads aloud") — the reader turns on
+  regardless of the choice. When turning TalkBack off, if that offer turned
+  listening on, the farm offers to turn it off; sound enabled for another
+  reason is left alone.
 
 ## v0.4.0 — 2026-09-09
 
-Wydanie o czytelniejszej analityce floty, rozróżnianiu telefonów i tabletów
-w całej farmie oraz bogatszym i bezpieczniejszym widoku sesji — do tego
-narzędzia do plików i schowka na telefonie.
+A release about clearer fleet analytics, telling phones from tablets across the
+whole farm, and a richer and safer session view — plus tools for files and the
+clipboard on the phone.
 
-**Analityka i dashboard**
+**Analytics and dashboard**
 
-- Dashboard mówi teraz, w jakim stanie jest flota, a nie tylko ile było sesji:
-  skład floty (ile telefonów, ile tabletów, ile online), kondycja floty,
-  mediana i p90 czasu sesji oraz procent wykorzystanej pojemności.
-- Zakres czasu wybiera się selektorem, więc te same liczby da się obejrzeć dla
-  ostatniego dnia, tygodnia czy dłużej. Doszedł procent sesji zakończonych
-  timeoutem, a urządzenia wycofane liczą się osobno. Zniknęły mało przydatne
-  „godziny szczytu".
-- Puste stany i typy danych na dashboardzie są uporządkowane — pusty wykres
-  mówi, że nic nie ma, zamiast wyglądać na błąd.
+- The dashboard now tells you what state the fleet is in, not just how many
+  sessions there were: fleet composition (how many phones, how many tablets,
+  how many online), fleet health, median and p90 session time, and the
+  percentage of capacity used.
+- The time range is chosen with a selector, so the same numbers can be viewed
+  for the last day, week or longer. Added the percentage of sessions ended by
+  timeout, and retired devices are counted separately. The not-very-useful
+  "peak hours" are gone.
+- Empty states and data types on the dashboard are tidied up — an empty chart
+  says there's nothing there instead of looking like an error.
 
-**Telefon czy tablet — w całej farmie**
+**Phone or tablet — across the farm**
 
-- Farma rozpoznaje, czy urządzenie to telefon czy tablet (z charakterystyk i
-  gęstości ekranu), i pokazuje to na liście urządzeń, w rankingu Top devices
-  i na dashboardzie.
-- Top devices dostały kolumnę systemu (OS) i znacznik telefon/tablet, a Top
-  users pokazuje czas w minutach zamiast surowych sekund.
+- The farm recognizes whether a device is a phone or a tablet (from its
+  characteristics and screen density) and shows it on the device list, in the
+  Top devices ranking and on the dashboard.
+- Top devices got an OS column and a phone/tablet marker, and Top users shows
+  time in minutes instead of raw seconds.
 
-**Widok sesji i kafel urządzenia**
+**Session view and device tile**
 
-- Kafel urządzenia jest bogatszy i spójniejszy: wersja i wariant
-  zainstalowanej aplikacji (versionCode), SSID sieci Wi-Fi oraz przycisk
-  „Install APK”. Lista aplikacji czytelniejsza.
-- Panel narzędzi uporządkowany — układ, zrzut ekranu, orientacja i spójne
-  przełączniki w jednym miejscu.
-- Ekran chroniony przez aplikację (FLAG_SECURE) dostaje wyraźną plakietkę,
-  a pusty zrzut drzewa — ostrzeżenie, zamiast wyglądać na awarię.
-- Bezpieczniejsza klawiatura ekranowa, dialog zwolnienia urządzenia i polskie
-  napisy w widoku sesji. Nagranie ekranu zapisuje się w proporcjach telefonu
-  i z lżejszym bitrate.
+- The device tile is richer and more consistent: the installed app's version and
+  variant (versionCode), the Wi-Fi SSID and an "Install APK" button. The app
+  list is clearer.
+- The tools panel is tidied up — layout, screenshot, orientation and consistent
+  switches in one place.
+- A screen protected by the app (FLAG_SECURE) gets a clear badge, and an empty
+  tree dump a warning, instead of looking like a failure.
+- A safer on-screen keyboard, device release dialog and Polish labels in the
+  session view. Screen recordings are saved in the phone's aspect ratio and
+  with a lighter bitrate.
 
-**Podgląd telefonu (osobne okno)**
+**Phone preview (separate window)**
 
-- Podgląd wypełnia okno na pełną wysokość — strzałka wstecz przeniesiona nad
-  zakładki, więc na ekran telefonu zostaje więcej miejsca.
-- Filtr barw podglądu (np. inwersja kolorów, skala szarości) liczony jest na
-  WebGL — bez migotania i wierniej niż wcześniej — a rogi ekranu są dociągnięte
-  do kształtu telefonu.
+- The preview fills the window's full height — the back arrow moved above the
+  tabs, leaving more room for the phone screen.
+- The preview color filter (e.g. color inversion, grayscale) is computed with
+  WebGL — no flicker and more faithful than before — and the screen corners
+  follow the phone's shape.
 
-**Automatyczne sprawdzenie ekranu (dostępność)**
+**Automatic screen check (accessibility)**
 
-- Audyt bada teraz apkę, którą widać na wierzchu, a nie okno, które akurat
-  trzymało fokus — wcześniej przy ekranie chronionym albo tuż po przełączeniu
-  potrafił opisać aplikację z tła. Nad wynikiem widać, którą apkę sprawdzono.
-- Bierze też bieżący stan ekranu, a nie sprzed ostatniej nawigacji — dawniej
-  bez kliknięcia w podgląd audyt pokazywał „poprzedni ekran".
-- Ekran chroniony (FLAG_SECURE), którego nie da się odczytać, mówi to wprost,
-  zamiast fałszywego „nic nie znaleziono".
-- Dwie nowe kontrole: kontrast ikon i grafik przenoszących treść (WCAG 1.4.11,
-  osobno od kontrastu tekstu) oraz etykieta wsadzona w opis pola do wpisywania
-  (TalkBack jej nie przeczyta — trzeba podpowiedzi albo etykiety obok, WCAG 4.1.2).
-- Pod opisem audytu można rozwinąć listę „co wchodzi w skład badania" —
-  wszystkie kontrole pogrupowane, z odniesieniami do WCAG.
+- The audit now examines the app visible on top, not the window that happened
+  to hold focus — previously, with a protected screen or just after switching,
+  it could describe a background app. The result shows which app was checked.
+- It also takes the current screen state, not the one before the last
+  navigation — previously, without clicking the preview, the audit showed "the
+  previous screen".
+- A protected screen (FLAG_SECURE) that can't be read says so plainly, instead
+  of a false "nothing found".
+- Two new checks: contrast of icons and graphics that carry content (WCAG
+  1.4.11, separate from text contrast), and a label stuffed into an input
+  field's description (TalkBack won't read it — it needs a hint or a label next
+  to it, WCAG 4.1.2).
+- Under the audit description you can expand "what the check covers" — all
+  checks grouped, with WCAG references.
 
-**Sesje — wygasanie**
+**Sessions — expiry**
 
-- Przed wygaśnięciem sesji z bezczynności pojawia się ostrzeżenie z odliczaniem,
-  a aktywna praca podtrzymuje sesję (keepalive). Serwer pilnuje limitu
-  bezczynności po stronie klienta.
+- Before a session expires from inactivity, a warning with a countdown appears,
+  and active work keeps the session alive (keepalive). The server enforces the
+  inactivity limit on the client side.
 
-**Spójne potwierdzenia**
+**Consistent confirmations**
 
-- Zniknęły natywne okienka przeglądarki („confirm”) — potwierdzenia (odinstalowanie,
-  usunięcie pliku, wymuszone zwolnienie, wycofanie urządzenia) wyglądają teraz
-  wszędzie tak samo, w dialogu aplikacji.
+- Native browser pop-ups ("confirm") are gone — confirmations (uninstalling,
+  deleting a file, forced release, retiring a device) now look the same
+  everywhere, in the app's dialog.
 
-**Pliki na telefonie**
+**Files on the phone**
 
-- Przeglądarka plików czytelniejsza: ikony wg typu, klikalny breadcrumb ścieżki,
-  foldery na górze, sort naturalny i akcje w jednej linii.
-- `/sdcard` i dowiązane katalogi pokazują swoją zawartość, a nie sam link.
-  Pobieranie plików działa (z tokenem), także tych z nazwami ze spacjami —
-  wcześniej kończyło się „plik niedostępny w witrynie”.
+- A clearer file browser: icons by type, a clickable path breadcrumb, folders
+  on top, natural sorting and actions on one line.
+- `/sdcard` and linked directories show their contents, not just the link.
+  Downloading files works (with a token), including names with spaces —
+  previously it ended in "file not available on site".
 
-**Schowek telefonu**
+**Phone clipboard**
 
-- Odczyt schowka idzie przez scrcpy z fallbackiem na ostatnią wartość złapaną
-  w trakcie sesji. Ograniczenie: łapie schowek zmieniony podczas aktywnego
-  podglądu — nie tekst skopiowany wcześniej ani w aplikacji na pierwszym planie
-  (to blokada Androida/One UI, nie farmy).
+- Reading the clipboard goes through scrcpy, falling back to the last value
+  caught during the session. Limitation: it catches a clipboard changed during
+  an active preview — not text copied earlier or in the foreground app (that's
+  an Android/One UI restriction, not the farm's).
 
-**Artefakty i dziennik akcji**
+**Artifacts and action log**
 
-- W liście artefaktów sesji widać nazwę urządzenia obok seriala. Dziennik akcji
-  ma znacznik czasu z milisekundami na początku wpisu i ujednolicone (angielskie)
-  klucze.
+- The session artifacts list shows the device name next to the serial. The
+  action log has a millisecond timestamp at the start of each entry and
+  unified (English) keys.
 
-**Dziennik użycia (Usage log)**
+**Usage log**
 
-- Zdarzenia mają teraz ludzkie nazwy zamiast surowych kluczy i tras HTTP, a
-  szczegóły to zdanie (czas trwania, usunięte pakiety, stan połączenia), nie
-  zrzut JSON. Data z rokiem, „System" zamiast myślnika dla zdarzeń farmy.
-- Domyślnie widać tylko zdarzenia znaczące; surowe żądania techniczne (jedno na
-  każdy wpisany znak) chowa przełącznik, a kolejne identyczne wpisy zwijają się
-  w jeden z licznikiem — koniec powodzi, która topiła to, co ważne.
-- Kolumna „Kto" pokazuje nazwę logowania (adres w tooltipie), a obok seriala
-  nazwę własną telefonu. Zdarzenia „dane opuściły urządzenie" (schowek, pliki,
-  nagrania, zrzuty) są wyróżnione — to sedno śladu przy testach aplikacji
-  utwardzonych. Filtrowanie zostaje szybkie mimo przyrostu dziennika.
+- Events now have human names instead of raw keys and HTTP routes, and the
+  details are a sentence (duration, removed packages, connection state), not a
+  JSON dump. Dates include the year, "System" instead of a dash for farm events.
+- By default only meaningful events are shown; raw technical requests (one per
+  typed character) are hidden behind a switch, and consecutive identical
+  entries collapse into one with a counter — the end of the flood that drowned
+  what mattered.
+- The "Who" column shows the login name (the address in a tooltip), and the
+  phone's own name next to the serial. "Data left the device" events
+  (clipboard, files, recordings, screenshots) are highlighted — the heart of
+  the trail when testing hardened apps. Filtering stays fast as the log grows.
 
-**Zarządzanie i konta**
+**Management and accounts**
 
-- Użytkowników w zarządzaniu da się filtrować po nazwie lub adresie e-mail.
-  Etykieta parametru i komunikat o spacjach używają nazwy pola-identyfikatora,
-  więc jest jasne, czego dotyczą.
+- Users in management can be filtered by name or e-mail address. The parameter
+  label and the message about spaces use the identifier field's name, so it's
+  clear what they refer to.
 
-**Zgodność**
+**Compatibility**
 
-- Adres IP i rozpoznanie launchera liczą się bez `grep -P` — toybox na telefonie
-  go nie ma i wcześniej te odczyty potrafiły milczeć.
+- IP address and launcher detection work without `grep -P` — the phone's
+  toybox doesn't have it, and previously those reads could stay silent.
 
 ## v0.3.0 — 2026-09-08
 
-Wydanie o nowej dużej funkcji — dzienniku akcji sesji — oraz o zarządzaniu
-urządzeniami i kontami: samodzielnej rejestracji, zwalnianiu i wycofywaniu
-telefonów, farmie po https bez domeny i bogatszym podglądzie ekranu.
+A release about a big new feature — the session action log — and about
+managing devices and accounts: self-registration, releasing and retiring
+phones, the farm over https without a domain, and a richer screen preview.
 
-**Dziennik akcji sesji** (nowość)
+**Session action log** (new)
 
-- Farma potrafi zapisać, co człowiek robił na telefonie: w co dotknął, co
-  wpisał, gdzie przewinął. Do każdego dotknięcia dokłada nazwę trafionego
-  elementu (np. „Zaloguj"), czytaną z drzewa ekranu. Domyślnie WYŁĄCZONE —
-  włącza administrator w Ustawieniach farmy, bo dziennik niesie wpisywany tekst,
-  a tester ma wiedzieć, że sesja jest zapisywana.
-- Tekst wpisywany w pola hasła da się ukrywać osobnym przełącznikiem (domyślnie
-  bez ukrywania — farma testowa ma widzieć wszystko). Uwaga: ekranowe
-  klawiatury PIN to zwykłe przyciski z cyfrą, więc tego nie zasłania.
-- Nazwy elementów liczy demon ze stałym połączeniem z ekranem telefonu —
-  wgrywany jak scrcpy, bez instalowania aplikacji. Gdy go nie ma, zostaje sam
-  ślad ze współrzędnymi.
+- The farm can record what a person did on the phone: where they tapped, what
+  they typed, where they scrolled. Each tap gets the name of the element hit
+  (e.g. "Sign in"), read from the screen tree. OFF by default — an
+  administrator turns it on in Farm settings, because the log carries typed
+  text and the tester should know the session is being recorded.
+- Text typed into password fields can be hidden with a separate switch (off by
+  default — a test farm should see everything). Note: on-screen PIN keypads
+  are ordinary digit buttons, so this doesn't hide them.
+- Element names are computed by a daemon with a persistent connection to the
+  phone screen — pushed like scrcpy, without installing an app. Without it,
+  only the coordinate trail remains.
 
-**Dostępność**
+**Accessibility**
 
-- Automatyczne sprawdzenie ekranu pod kątem barier dostępności, liczone ze
-  zrzutu drzewa i zrzutu ekranu — bez niczego instalowanego na telefonie. To
-  sito na rzeczy oczywiste, nie certyfikat.
+- An automatic check of the screen for accessibility barriers, computed from
+  the tree dump and a screenshot — with nothing installed on the phone. It's a
+  sieve for the obvious, not a certificate.
 
-**Zarządzanie urządzeniami**
+**Device management**
 
-- Administrator zwalnia cudzy telefon wprost z listy — bez wchodzenia na
-  urządzenie — gdy ktoś zostawił je zajęte.
-- Telefon odpięty na stałe da się wycofać z listy (offline → „Wycofaj”),
-  a wpięty z powrotem wraca sam. Wycofane są pod osobną zakładką „Wycofane”
-  z przyciskiem „Przywróć”. Historia sesji zostaje.
-- Zwolnienie i wygaśnięcie sesji zamyka też otwarte okno podglądu — wcześniej
-  w osobnym oknie dało się klikać po telefonie już oddanym. Po końcu sesji oba
-  okna wychodzą na listę z komunikatem „sesja wygasła”.
-- Nazwę telefonu nadaje się wprost na liście, bez przejmowania urządzenia
-  (a więc bez sprzątania po sesji przy czynności czysto opisowej).
+- An administrator releases someone else's phone straight from the list —
+  without opening the device — when someone left it taken.
+- A permanently unplugged phone can be retired from the list (offline →
+  "Retire"), and plugging it back in brings it back by itself. Retired devices
+  sit under a separate "Retired" tab with a "Restore" button. Session history
+  is kept.
+- Releasing and session expiry also close an open preview window — previously
+  you could keep clicking a phone already handed back in the separate window.
+  After a session ends, both windows go to the list with a "session expired"
+  message.
+- A phone is named straight on the list, without taking the device (and so
+  without post-session cleanup for a purely descriptive action).
 
-**Artefakty sesji**
+**Session artifacts**
 
-- Ekran artefaktów grupuje po sesji albo osobie i filtruje (rodzaj, osoba,
-  szukanie) — zamiast jednej rosnącej listy, w której nic nie było widać.
+- The artifacts screen groups by session or person and filters (type, person,
+  search) — instead of one growing list in which nothing could be found.
 
-**Konta i rejestracja**
+**Accounts and registration**
 
-- Można założyć sobie konto samemu i logować się nazwą albo adresem.
-  Administrator zamyka rejestrację jednym przełącznikiem, gdy sieć przestaje
-  być zaufana.
-- Administrator nadaje hasło komuś, kto swoje zapomniał, oraz usuwa konto —
-  wtedy jego nazwa i adres wracają do puli.
-- Etykietę pola logowania („Nazwa") administrator może zmienić na własną
-  (np. „Login", „Identyfikator") w ustawieniach farmy — dla całego formularza
-  logowania i rejestracji.
-- Nazwa konta nie może zawierać spacji: formularz mówi to wprost, zamiast
-  ogólnikowego komunikatu przeglądarki.
+- You can create an account yourself and sign in with a name or address. An
+  administrator closes registration with one switch when the network stops
+  being trusted.
+- An administrator sets a password for someone who forgot theirs, and deletes
+  accounts — their name and address then return to the pool.
+- The administrator can change the sign-in field label ("Name") to their own
+  (e.g. "Login", "Identifier") in farm settings — for the whole sign-in and
+  registration form.
+- An account name can't contain spaces: the form says so plainly, instead of
+  the browser's vague message.
 
-**Farma po https bez domeny**
+**The farm over https without a domain**
 
-- Certyfikat wystawiany na adres IP — bez domeny, wpisu w DNS i zgody
-  administratora sieci. Nowym osobom wysyła się jeden adres: stronę
-  z certyfikatem i instrukcją. Adres strumienia da się podać przez odwrotne
-  proxy z TLS-em.
-- Gdy przeglądarka nie udostępnia WebCodecs, farma mówi o adresie (wejście po
-  zwykłym http), a nie o „niewspieranej przeglądarce”.
+- A certificate issued for an IP address — no domain, DNS entry or network
+  administrator approval needed. New people get one address: a page with the
+  certificate and instructions. The stream address can be served through a
+  reverse proxy with TLS.
+- When the browser doesn't offer WebCodecs, the farm talks about the address
+  (entering over plain http), not about an "unsupported browser".
 
-**Podgląd ekranu**
+**Screen preview**
 
-- Podgląd symuluje to, czego zrzut nie oddaje: inwersję kolorów, korekcję barw
-  i skalę szarości — z oknem wyjaśniającym i zmianą widoczną od razu. Obraz jest
-  przycięty do kształtu ekranu (zaokrąglenia, wycięcie na aparat) i mówi wprost,
-  czego nie pokazuje. Przełączniki nie zmieniają już rozmiaru obrazu.
+- The preview simulates what a screenshot doesn't capture: color inversion,
+  color correction and grayscale — with an explanatory dialog and the change
+  visible immediately. The image is clipped to the screen's shape (rounded
+  corners, camera cutout) and says plainly what it doesn't show. Switches no
+  longer change the image size.
 
-**Rezerwacje**
+**Bookings**
 
-- Kalendarz rezerwacji z kratką i zaznaczaniem zakresu przeciągnięciem.
+- A booking calendar with a grid and range selection by dragging.
 
-**Telefony i połączenie**
+**Phones and connection**
 
-- Agent-strażnik na telefonie sam restartuje `adbd`, gdy adb zamilknie — host,
-  który stracił adb, nie ma już czym wysłać polecenia naprawy.
-- Farma mierzy objawy problemów z połączeniem i sama próbuje odzyskać telefon
-  z zawieszonym transportem. Osobne ostrzeżenie dla telefonu czekającego na
-  zgodę na debugowanie — to wizyta przy ekranie, nie przy szafie.
-- Adres providera widoczny w sieci wykrywany jest sam (z pominięciem mostków
-  Dockera i tuneli) i ogłaszany na bieżąco po zmianie sieci. Pusty eSIM Pixela
-  nie liczy się już jako karta SIM.
+- A watchdog agent on the phone restarts `adbd` by itself when adb goes silent
+  — a host that lost adb has no way left to send the repair command.
+- The farm measures symptoms of connection problems and tries to recover a
+  phone with a hung transport by itself. A separate alert for a phone waiting
+  for debugging approval — that's a visit to the screen, not to the cabinet.
+- The provider's network-visible address is detected automatically (skipping
+  Docker bridges and tunnels) and announced live after a network change. A
+  Pixel's empty eSIM no longer counts as a SIM card.
 
-**Lista i drobne**
+**List and small things**
 
-- Telefony offline da się ukryć przełącznikiem, zapamiętywanym przy koncie
-  (a nie w przeglądarce), domyślnie według roli. Przy roli i przy jej wyborze
-  widać opis, co wolno.
-- Wersja farmy i komunikat o pracach widoczne przed zalogowaniem i po nim.
-- Wyjście z ekranu telefonu nie czeka już na sprzątanie, a samo sprzątanie po
-  sesji leci równolegle. Nieudany start podglądu mówi o awarii, zamiast czekać
-  bez końca. Ustawienia farmy rozłożone na zakładki.
-- Przycisk „Aparat" w sterowaniu otwiera aparat na każdym telefonie — wcześniej
-  na Pixelu i czystym Androidzie nie robił nic (wysyłał klawisz, którego te
-  telefony nie obsługują).
-- Dziennik akcji pobiera się jako zwykły plik tekstowy, bez mylącego `.gz`,
-  którego przeglądarki nie umiały poprawnie rozpakować.
+- Offline phones can be hidden with a switch, remembered per account (not in
+  the browser), by default according to role. The role and its picker show a
+  description of what it allows.
+- The farm version and maintenance message are visible before and after
+  signing in.
+- Leaving the phone screen no longer waits for cleanup, and post-session
+  cleanup itself runs in parallel. A failed preview start reports the failure
+  instead of waiting forever. Farm settings are split into tabs.
+- The "Camera" button in controls opens the camera on every phone — previously
+  on Pixel and stock Android it did nothing (it sent a key those phones don't
+  handle).
+- The action log downloads as a plain text file, without a misleading `.gz`
+  that browsers couldn't unpack properly.
 
 ## v0.2.0 — 2026-09-06
 
-Pierwsze wydanie z numerem, który cokolwiek znaczy. Od 0.1.0 farma dostała
-kontrolę dostępu, samodzielne zgłaszanie problemów i drogę instalacji na obcej
-maszynie.
+The first release with a number that means anything. Since 0.1.0 the farm has
+gained access control, self-reporting of problems and a way to install on
+another machine.
 
-**Dostęp i role**
+**Access and roles**
 
-- Widoczność urządzeń oparta na pulach i zespołach: pula bez zespołu jest
-  wspólna, pula zespołu prywatna, telefon bez puli widzi tylko administrator.
-  Cudze urządzenie odpowiada `404`, żeby nie zdradzać składu cudzej szafy.
-- Konta zakłada administrator — rejestracja z sieci jest zamknięta.
-- Zespół istniejącej puli da się zmienić po jej założeniu, a telefon przenieść
-  między pulami wprost z ekranu Pule.
-- Rola bez prawa sterowania (`viewer`) nie trafia w ślepy zaułek: nie dostaje
-  odnośnika do ekranu urządzenia, tylko wyjaśnienie i wskazówkę, o co poprosić.
+- Device visibility based on pools and teams: a pool without a team is shared,
+  a team's pool is private, a phone without a pool is visible only to an
+  administrator. Someone else's device answers `404`, so as not to reveal what
+  is in someone else's cabinet.
+- Accounts are created by an administrator — registration from the network is
+  closed.
+- An existing pool's team can be changed after it is created, and a phone moved
+  between pools straight from the Pools screen.
+- A role without the right to control (`viewer`) doesn't hit a dead end: it
+  doesn't get a link to the device screen, but an explanation and a hint on
+  what to ask for.
 
-**Sesje i sprzątanie**
+**Sessions and cleanup**
 
-- Sesja wygasa od bezczynności, a nie od wieku. Praca w podglądzie i ruch na
-  moście ADB też ją przedłużają, choć nie zostawiają żadnego żądania na
-  serwerze.
-- Zwolnienie urządzenia ucisza telefon i zamyka aplikacje otwarte przez
-  testera — film puszczony w sesji nie gra już po oddaniu sprzętu. Białą listę
-  aplikacji, których nie zamykać, ustawia administrator.
-- To samo dzieje się przy wygaśnięciu sesji, przejęciu przez rezerwację
-  i wymuszonym zwolnieniu. Telefon nie wie, jak skończyła się sesja — dla
-  następnej osoby ma wyglądać tak samo.
-- Administrator może zwolnić cudzą sesję; wcześniej telefon przeniesiony
-  w trakcie czyjejś pracy zostawał zablokowany do limitu bezczynności.
+- A session expires from inactivity, not age. Working in the preview and
+  traffic on the ADB bridge also extend it, even though they leave no request
+  on the server.
+- Releasing a device mutes the phone and closes apps the tester opened — a
+  video played in a session no longer keeps playing after the device is handed
+  back. An administrator sets the list of apps not to close.
+- The same happens on session expiry, takeover by a booking and forced release.
+  The phone doesn't know how the session ended — for the next person it should
+  look the same.
+- An administrator can release someone else's session; previously a phone moved
+  during someone's work stayed locked until the inactivity limit.
 
-**Nadzór nad farmą**
+**Farm monitoring**
 
-- Farma sama zgłasza telefony wymagające uwagi: brak sygnału, rozładowana
-  bateria (tylko gdy telefon się nie ładuje), przegrzanie, sesja trzymana zbyt
-  długo. Progi są ustawieniem.
-- Awaria providera to jedno ostrzeżenie, nie jedno na każdy jego telefon.
-- Nadzorca `ops/farm.sh` podnosi usługę, która przestała odpowiadać — także
-  taką, która żyje jako proces, ale nie obsługuje już telefonów.
-- Dziennik użycia: kto, na którym telefonie i co robił.
+- The farm reports phones needing attention by itself: no signal, a flat
+  battery (only when the phone isn't charging), overheating, a session held too
+  long. The thresholds are settings.
+- A provider failure is one alert, not one per each of its phones.
+- The `ops/farm.sh` supervisor brings up a service that stopped responding —
+  including one that lives as a process but no longer serves phones.
+- Usage log: who, on which phone, and what they did.
 
-**Praca z telefonem**
+**Working with a phone**
 
-- Podgląd w osobnym oknie — sam ekran, bez reszty aplikacji.
-- Obrót ekranu mówi, kiedy się nie udał (bo aplikacja na wierzchu wymusza
-  pion), zamiast milczeć.
-- scrcpy startuje przy pierwszym widzu, nie przy podłączeniu telefonu: telefon,
-  na którego nikt nie patrzy, nie koduje obrazu.
-- Karta SIM widoczna na liście, razem z operatorem i rozróżnieniem
-  fizyczna/eSIM tam, gdzie Android je podaje.
+- Preview in a separate window — just the screen, without the rest of the app.
+- Screen rotation says when it failed (because the app on top forces
+  portrait), instead of staying silent.
+- scrcpy starts with the first viewer, not when the phone connects: a phone
+  nobody is watching doesn't encode video.
+- The SIM card is visible on the list, together with the carrier and the
+  physical/eSIM distinction where Android reports it.
 
-**Instalacja i wersjonowanie**
+**Installation and versioning**
 
-- `git clone` i `./ops/install.sh` — bez obrazów aplikacji i rejestru
-  artefaktów.
-- Interfejs podaje serwer: jeden port zamiast dwóch.
-- `/healthz` mówi, jaka wersja i który commit naprawdę działają.
-- Provider zgłasza swoją wersję; przy rozjeździe z serwerem farma otwiera
-  ostrzeżenie.
+- `git clone` and `./ops/install.sh` — no app images or artifact registry.
+- The server serves the interface: one port instead of two.
+- `/healthz` says which version and which commit are actually running.
+- The provider reports its version; on a mismatch with the server the farm
+  opens an alert.
 
-**Ważniejsze naprawy**
+**Notable fixes**
 
-- Spóźniona porcja logu przestała kłaść cały proces providera razem ze
-  wszystkimi telefonami.
-- Zamknięcie karty przeglądarki naprawdę zwalnia urządzenie.
-- Konto wyłączone nie zdradza się przy złym haśle, więc nie da się po kodzie
-  odpowiedzi rozpoznać, które adresy istnieją na farmie.
-- Ranking osób wymaga osobnego uprawnienia — wcześniej czytała go każda rola,
-  łącznie z `viewer`.
-- Ciemny motyw działa na wszystkich ekranach.
+- A late chunk of log no longer brings down the whole provider process along
+  with all phones.
+- Closing the browser tab really releases the device.
+- A disabled account doesn't give itself away on a wrong password, so the
+  response code can't reveal which addresses exist on the farm.
+- The people ranking requires a separate permission — previously every role
+  could read it, including `viewer`.
+- Dark theme works on all screens.
 
 ## v0.1.0
 
-Pierwsza działająca wersja: podgląd ekranu przez scrcpy, sterowanie
-z przeglądarki, przejmowanie i zwalnianie urządzeń, rezerwacje, artefakty
-z sesji, zdalne ADB.
+The first working version: screen preview through scrcpy, control from the
+browser, taking and releasing devices, bookings, session artifacts, remote ADB.

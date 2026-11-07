@@ -6,19 +6,19 @@ import path from 'node:path';
 /**
  * CHANGELOG.md for releases.
  *
- *   draft            add a `## Nieopublikowane` entry with the commit list since the last tag
+ *   draft            add a `## Unreleased` entry with the commit list since the last tag
  *   check            exit 1 unless that entry is written (exists, non-empty, no draft marker)
  *   stamp <version>  rename it to `## v<version> — <date>`
  *   notes <version>  print an entry's body (`unreleased` = the entry being written)
  *
  * The entry is written BEFORE the release, so the tag message and the GitHub
  * Release carry the description of changes — a tag made first and described
- * "in a follow-up commit" ended up saying only "MobileDeviceFarm v0.5.2".
+ * "in a follow-up commit" ended up saying only "MobileDeviceFarm v0.5.2". Entries are in English.
  */
-export const UNRELEASED = 'Nieopublikowane';
-export const DRAFT_MARKER = 'DO PRZEPISANIA';
+export const UNRELEASED = 'Unreleased';
+export const DRAFT_MARKER = 'REWRITE';
 
-const HEADER = '# Rejestr zmian\n\n';
+const HEADER = '# Changelog\n\n';
 
 function headingIndex(lines, wanted) {
   return lines.findIndex((l) => {
@@ -54,8 +54,8 @@ export function withDraft(changelog, subjects) {
   const entry = [
     `## ${UNRELEASED}`,
     '',
-    `<!-- ${DRAFT_MARKER}: poniżej surowe tytuły commitów. Zamień je na opis`,
-    '     skutków dla kogoś, kto aktualizuje farmę, i usuń ten komentarz. -->',
+    `<!-- ${DRAFT_MARKER}: raw commit subjects below. Turn them into a description of`,
+    '     the effects for someone updating the farm (in English), then delete this comment. -->',
     '',
     ...subjects.map((t) => `- ${t}`),
     '',

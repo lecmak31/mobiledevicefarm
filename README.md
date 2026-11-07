@@ -178,8 +178,8 @@ stwierdzić, czy na maszynie działa to, co się właśnie wgrało.
 ## Wydanie nowej wersji
 
 ```bash
-node ops/changelog.mjs draft   # szkic „## Nieopublikowane” w CHANGELOG.md z listy commitów
-# przepisz go na opis skutków, potem: git commit -am "docs: changelog"
+node ops/changelog.mjs draft   # szkic „## Unreleased” w CHANGELOG.md z listy commitów
+# przepisz go po angielsku na opis skutków, potem: git commit -am "docs: changelog"
 ./ops/release.sh minor         # albo patch / major
 git push && git push origin v0.6.0
 ```
