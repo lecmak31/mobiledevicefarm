@@ -104,6 +104,20 @@ function offsetFor(udid: string): number {
   return o;
 }
 
+// WDA /source on a busy screen is slow: an iPhone 17 home screen (~675 KB tree) took ~11 s,
+// so the old 8 s limit failed every Inspector refresh there.
+const WDA_SOURCE_TIMEOUT_MS = 30_000;
+
+/** 504 when WDA was too slow, 502 when it failed — with the reason, not a bare status. */
+function sourceError(res: http.ServerResponse, e: unknown) {
+  const timeout = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
+  res.writeHead(timeout ? 504 : 502, { 'Content-Type': 'application/json' });
+  return res.end(JSON.stringify({
+    error: timeout ? `WDA did not return the UI tree within ${WDA_SOURCE_TIMEOUT_MS / 1000} s` : (e as Error)?.message ?? 'WDA error',
+    code: timeout ? 'source_timeout' : 'source_failed',
+  }));
+}
+
 function portsFor(udid: string) {
   const o = offsetFor(udid);
   return {
@@ -829,10 +843,12 @@ const api = http.createServer(async (req, res) => {
   if (src && req.method === 'GET') {
     try {
       const p = portsFor(src[1]);
-      const j: any = await fetch(`http://127.0.0.1:${p.wda}/source?format=json`, { signal: AbortSignal.timeout(8000) }).then((r) => r.json());
+      const j: any = await fetch(`http://127.0.0.1:${p.wda}/source?format=json`, { signal: AbortSignal.timeout(WDA_SOURCE_TIMEOUT_MS) }).then((r) => r.json());
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify(j.value ?? j));
-    } catch { res.writeHead(502); return res.end(); }
+    } catch (e) {
+      return sourceError(res, e);
+    }
   }
   // Accessibility audit of the current screen — shared WCAG engine (WDA tree + screenshot).
   const aa = url.match(/^\/devices\/([^/]+)\/a11y-audit$/);
@@ -840,8 +856,8 @@ const api = http.createServer(async (req, res) => {
     try {
       const p = portsFor(aa[1]);
       const [srcJson, ssJson] = await Promise.all([
-        fetch(`http://127.0.0.1:${p.wda}/source?format=json`, { signal: AbortSignal.timeout(10000) }).then((r) => r.json()),
-        fetch(`http://127.0.0.1:${p.wda}/screenshot`, { signal: AbortSignal.timeout(10000) }).then((r) => r.json()).catch(() => null),
+        fetch(`http://127.0.0.1:${p.wda}/source?format=json`, { signal: AbortSignal.timeout(WDA_SOURCE_TIMEOUT_MS) }).then((r) => r.json()),
+        fetch(`http://127.0.0.1:${p.wda}/screenshot`, { signal: AbortSignal.timeout(WDA_SOURCE_TIMEOUT_MS) }).then((r) => r.json()).catch(() => null),
       ]);
       const nodes = buildNodes((srcJson as any).value ?? srcJson);
       const screenshot = ssJson ? String((ssJson as any).value ?? ssJson) : null;
@@ -853,8 +869,7 @@ const api = http.createServer(async (req, res) => {
         imageWidth: image?.width ?? null, imageHeight: image?.height ?? null,
       }));
     } catch (e) {
-      res.writeHead(502, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ error: (e as Error).message }));
+      return sourceError(res, e);
     }
   }
   const m = url.match(/^\/devices\/([^/]+)\/(tap|swipe|press|input|button|orientation|launch|uninstall|openurl|key)$/);
