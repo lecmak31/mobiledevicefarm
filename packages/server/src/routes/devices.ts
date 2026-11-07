@@ -28,7 +28,7 @@ import {
   isAdminRole,
 } from '../services/device-access.js';
 import { issueStreamTicket } from '../services/stream-ticket.service.js';
-import { audioStreamUrlFor } from '../messaging/device-subscriber.js';
+import { audioStreamUrlFor, videoStreamUrlFor } from '../messaging/device-subscriber.js';
 import { touchSessionActivity, touchSessionActivityBySerial } from '../services/session-timeout.service.js';
 import {
   startLogcatCapture,
@@ -1610,8 +1610,14 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const ticket = await issueStreamTicket(device.serial);
-      // audioStreamUrl: the same ticket also authorizes the iOS audio WS (null for Android / no audio).
-      return reply.send({ ticket, streamUrl: device.streamUrl, audioStreamUrl: audioStreamUrlFor(device.serial) });
+      // audioStreamUrl / videoStreamUrl: the same ticket also authorizes the iOS audio
+      // and fast-preview WS (null for Android / when the provider has none).
+      return reply.send({
+        ticket,
+        streamUrl: device.streamUrl,
+        audioStreamUrl: audioStreamUrlFor(device.serial),
+        videoStreamUrl: videoStreamUrlFor(device.serial),
+      });
     }
   );
 

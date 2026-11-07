@@ -9,6 +9,7 @@ import { useSettingsOptional } from '../lib/settings-context.js';
 import { useNavGuard } from '../lib/nav-guard.js';
 import ConfirmDialog from '../components/ui/ConfirmDialog.js';
 import IosAccessibility from '../components/device/IosAccessibility.js';
+import { IosVideoView, webCodecsAvailable } from '../components/device/IosVideoView.js';
 
 /**
  * iOS device control — a separate page, deliberately kept apart from the Android
@@ -329,6 +330,10 @@ export default function IosControl() {
   const [previewFocus, setPreviewFocus] = useState(false); // whether the keyboard goes to the phone
   const [streamNonce, setStreamNonce] = useState(0); // forces a fresh MJPEG connection
   const [streamSrc, setStreamSrc] = useState(''); // MJPEG URL with a ticket (empty = no preview)
+  // Fast preview: the phone's own H.264 over WS (provider-ios video.ts). Preferred
+  // when the provider captures; on any failure we fall back to MJPEG.
+  const [videoSrc, setVideoSrc] = useState('');
+  const [videoFailed, setVideoFailed] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordingLoading, setRecordingLoading] = useState(false);
   const [tree, setTree] = useState<WdaNode | null>(null);
@@ -449,21 +454,28 @@ export default function IosControl() {
   // front. 403 = we no longer hold the phone → don't retry.
   useEffect(() => {
     const base = device?.streamUrl as string | undefined;
-    if (!serial || !sessionActive || sessionTakenOver || !base) { setStreamSrc(''); return; }
+    if (!serial || !sessionActive || sessionTakenOver || !base) { setStreamSrc(''); setVideoSrc(''); return; }
     let cancelled = false;
     void (async () => {
       try {
-        const { ticket } = await deviceApi.streamTicket(serial);
+        const { ticket, videoStreamUrl } = await deviceApi.streamTicket(serial);
         if (cancelled) return;
+        if (videoStreamUrl && !videoFailed && webCodecsAvailable()) {
+          setStreamSrc('');
+          setVideoSrc(`${videoStreamUrl}?ticket=${encodeURIComponent(ticket)}&r=${streamNonce}`);
+          return;
+        }
+        setVideoSrc('');
         setStreamSrc(`${base}${base.includes('?') ? '&' : '?'}ticket=${encodeURIComponent(ticket)}&r=${streamNonce}`);
       } catch (e) {
         if (cancelled) return;
         if (e instanceof ApiError && e.status === 403) { holdingRef.current = false; setSessionTakenOver(true); }
         setStreamSrc('');
+        setVideoSrc('');
       }
     })();
     return () => { cancelled = true; };
-  }, [serial, sessionActive, sessionTakenOver, streamNonce, device?.streamUrl]);
+  }, [serial, sessionActive, sessionTakenOver, streamNonce, device?.streamUrl, videoFailed]);
 
   // Orientation from the real MJPEG frame. onLoad can fire only once for multipart,
   // so we add a periodic read of the natural dimensions — it catches rotation
@@ -559,13 +571,13 @@ export default function IosControl() {
   // Like Android (ScreenViewer): a landscape frame gets ≥half the width — a wide
   // tablet/phone in landscape is much more visible than at ~30%.
   const leftWidth = horizontal ? 'min(58vw, 900px)' : 'min(30vw, 440px)';
-  const resumePreview = () => setStreamNonce((n) => n + 1);
+  const resumePreview = () => { setVideoFailed(false); setStreamNonce((n) => n + 1); };
   const statusLabel =
     device.status === 'online' ? t('devices.statusOnline')
     : device.status === 'busy' ? t('devices.statusBusy')
     : t('devices.statusOffline');
 
-  function point(e: ReactPointerEvent<HTMLImageElement>) {
+  function point(e: ReactPointerEvent<HTMLElement>) {
     const r = e.currentTarget.getBoundingClientRect();
     // We send coordinates in the CURRENT orientation (W/H swapped for landscape).
     // The rotation to native portrait is done by the provider based on the real WDA
@@ -573,7 +585,7 @@ export default function IosControl() {
     // This makes both landscape orientations (z=90 and z=270) come out right. See provider-ios.
     return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
   }
-  function onDown(e: ReactPointerEvent<HTMLImageElement>) {
+  function onDown(e: ReactPointerEvent<HTMLElement>) {
     startRef.current = point(e);
     longPressRef.current = false;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -586,14 +598,14 @@ export default function IosControl() {
       void iosApi.press(serial!, s.x, s.y).catch(() => {});
     }, 500);
   }
-  function onMove(e: ReactPointerEvent<HTMLImageElement>) {
+  function onMove(e: ReactPointerEvent<HTMLElement>) {
     const s = startRef.current;
     if (!s || longPressRef.current || holdRef.current == null) return;
     const p = point(e);
     // Movement past the threshold → it's a swipe, not a hold: cancel the timer.
     if (Math.hypot(p.x - s.x, p.y - s.y) >= 8) { clearTimeout(holdRef.current); holdRef.current = null; }
   }
-  function onUp(e: ReactPointerEvent<HTMLImageElement>) {
+  function onUp(e: ReactPointerEvent<HTMLElement>) {
     if (holdRef.current) { clearTimeout(holdRef.current); holdRef.current = null; }
     const s = startRef.current;
     if (!s) return;
@@ -612,7 +624,7 @@ export default function IosControl() {
    * through the thin channel (FastInput TEXT, fast); special keys via WDA keys.
    * Cmd/Ctrl/Alt shortcuts are left to the browser.
    */
-  function onKey(e: ReactKeyboardEvent<HTMLImageElement>) {
+  function onKey(e: ReactKeyboardEvent<HTMLElement>) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const spec: Record<string, string> = {
       Backspace: 'backspace', Enter: 'enter', Tab: 'tab', Delete: 'delete', Escape: 'escape',
@@ -847,7 +859,23 @@ export default function IosControl() {
             {previewFocus ? t('control.keyboardActive') : t('control.keyboardHint')}
           </div>
           <div className="flex min-h-0 flex-1 items-center justify-center">
-            {streamSrc ? (
+            {videoSrc ? (
+              <IosVideoView
+                src={videoSrc}
+                aria-label={name}
+                role="img"
+                tabIndex={0}
+                onPointerDown={(e) => { onDown(e); e.currentTarget.focus(); }}
+                onPointerMove={onMove}
+                onPointerUp={onUp}
+                onKeyDown={onKey}
+                onFocus={() => setPreviewFocus(true)}
+                onBlur={() => setPreviewFocus(false)}
+                onSize={(w, h) => setHorizontal(w > h)}
+                onFail={() => setVideoFailed(true)}
+                className="block max-h-full max-w-full object-contain rounded-[28px] border-[8px] border-surface-raised bg-black shadow-xl cursor-crosshair touch-none select-none outline-none"
+              />
+            ) : streamSrc ? (
               <img
                 ref={imgRef}
                 src={streamSrc}

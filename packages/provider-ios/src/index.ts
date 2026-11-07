@@ -6,7 +6,9 @@ import { execFile, spawn, execSync, type ChildProcess } from 'node:child_process
 import { promisify } from 'node:util';
 import { Redis } from 'ioredis';
 import pino from 'pino';
-import { config, API_BASE_URL, audioStreamUrlFor } from './config.js';
+import { config, API_BASE_URL, audioStreamUrlFor, videoStreamUrlFor } from './config.js';
+import { startVideo, stopVideo, isVideoRunning, videoAvailable } from './video.js';
+import { staleTunnelPorts } from './tunnel-health.js';
 import { allowedPeer } from './api-access.js';
 import { wdaSettings } from './wda-settings.js';
 import { startAudioWsServer } from './audio-ws.js';
@@ -40,6 +42,8 @@ interface DeviceState {
   streamUrl: string;
   /** Audio stream URL (WS, phone audio). Absent = audio disabled. */
   audioStreamUrl?: string;
+  /** Fast H.264 preview (WS). Present only while the capture runs — else the web uses MJPEG. */
+  videoStreamUrl?: string;
   properties: {
     model: string | null;
     manufacturer: string;
@@ -166,6 +170,7 @@ function buildState(udid: string, info: Record<string, string>, size: { width: n
     apiBaseUrl: API_BASE_URL,
     streamUrl: `${API_BASE_URL}/devices/${udid}/mjpeg`,
     ...(config.AUDIO_ENABLED ? { audioStreamUrl: audioStreamUrlFor(udid) } : {}),
+    ...(isVideoRunning(udid) ? { videoStreamUrl: videoStreamUrlFor(udid) } : {}),
     properties: {
       model: name,
       manufacturer: 'Apple',
@@ -306,7 +311,15 @@ const currentInfo = cachedIosInfo(async (serial: string) => {
 async function ensureTunnel(): Promise<void> {
   // We check liveness BY THE AGENT PORT (60105), not the process object —
   // proc.killed is only for our own kill(), and the tunnel can die on its own.
-  if (await isPortBusy(60105)) return;
+  if (await isPortBusy(60105)) {
+    // After the phone re-enumerates (USB switch, replug) the agent can keep a dead
+    // entry: a port it reports, nothing listening. runwda then fails forever.
+    const stale = await staleTunnelPorts(isPortBusy).catch(() => []);
+    if (stale.length === 0) return;
+    log.warn({ stale }, 'go-ios tunnel lists a dead port — restarting the tunnel agent');
+    try { execSync('pkill -f "ios tunnel start"'); } catch {}
+    await new Promise((r) => setTimeout(r, 1000));
+  }
   log.info('starting the go-ios userspace tunnel');
   spawn('ios', ['tunnel', 'start', '--userspace'], { stdio: 'ignore', env: GOIOS_ENV });
   await new Promise((r) => setTimeout(r, 4000));
@@ -440,7 +453,34 @@ async function restartWda(udid: string): Promise<void> {
   }
 }
 
+/** When each phone's capture was started — WDA waits for it (see ensureWorker). */
+const videoStartedAt = new Map<string, number>();
+const VIDEO_FIRST_MS = 20_000;
+
+/**
+ * The capture's USB switch just dropped the tunnel and the runner: rebuild both
+ * now instead of waiting out the backoff.
+ */
+function afterUsbSwitch(udid: string): void {
+  setTimeout(() => {
+    void (async () => {
+      unhealthyStreak.set(udid, 0);
+      failedRestarts.set(udid, 0);
+      if (config.LAUNCHER === 'go-ios') await ensureTunnel().catch(() => {});
+      await restartWda(udid).catch((e) => log.error({ udid, err: (e as Error).message }, 'WDA restart after USB switch'));
+    })();
+  }, 4000).unref();
+}
+
 async function ensureWorker(udid: string): Promise<void> {
+  // The capture goes FIRST: its USB switch would kill a runner started before it.
+  if (config.VIDEO_ENABLED && videoAvailable()) {
+    if (!videoStartedAt.has(udid)) {
+      videoStartedAt.set(udid, Date.now());
+      startVideo(udid, config.AUDIO_UNIQUE_IDS[udid] ?? null, () => afterUsbSwitch(udid));
+    }
+    if (!isVideoRunning(udid) && Date.now() - videoStartedAt.get(udid)! < VIDEO_FIRST_MS) return;
+  }
   await ensureForward(udid);
   // A healthy WDA (HTTP /status) resets the counters — including backoff.
   if (await isWdaHealthy(udid)) {
@@ -513,6 +553,10 @@ async function register(): Promise<void> {
       }
     }
     // Only serviceable phones enter the WDA lifecycle (and the /health counter).
+    for (const gone of allUdids.filter((u) => !active.includes(u))) {
+      stopVideo(gone);
+      videoStartedAt.delete(gone);
+    }
     allUdids = active;
     // Provider-level heartbeat: the server's health view sees this provider even
     // with zero devices, and learns its config (e.g. WDA auto-install disabled).
@@ -970,7 +1014,8 @@ async function main(): Promise<void> {
     }
   });
   api.listen(config.API_PORT, () => log.info(`HTTP API on ${API_BASE_URL}`));
-  if (config.AUDIO_ENABLED) startAudioWsServer(redis);
+  // One WS server carries both the phone's audio and the fast video preview.
+  if (config.AUDIO_ENABLED || config.VIDEO_ENABLED) startAudioWsServer(redis);
   await register();
   setInterval(() => void register(), config.HEARTBEAT_MS);
 

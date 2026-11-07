@@ -112,6 +112,12 @@ export const config = {
    */
   AUDIO_ENABLED: process.env.IOS_AUDIO_ENABLED !== 'false',
   /**
+   * Fast preview: the phone's own H.264 over USB (CoreMediaIO, like Vysor) instead
+   * of WDA MJPEG screenshots (~14 fps → ~60 fps). Needs the native helper (built by
+   * `pnpm build` on macOS); without it the MJPEG preview stays. `IOS_VIDEO=0` = off.
+   */
+  VIDEO_ENABLED: process.env.IOS_VIDEO !== '0',
+  /**
    * One WS audio port for the whole iOS provider (udid in the
    * `/devices/:udid/audio` path), since one process serves all phones —
    * unlike Android (one port per phone). Outside 27905 (iOS API), 28003/28004+
@@ -140,6 +146,12 @@ export const AUDIO_TLS = Boolean(config.TLS_CERT && config.TLS_KEY);
  * Phone audio stream URL, published in the device state (like Android's
  * `streamUrl`). The browser opens it with a ticket: `?ticket=...`.
  */
+/** The fast H.264 preview — same WS server and ticket as audio (src/video.ts). */
+export function videoStreamUrlFor(udid: string): string {
+  const scheme = AUDIO_TLS ? 'wss' : 'ws';
+  return `${scheme}://${config.EXTERNAL_HOST}:${config.AUDIO_WS_PORT}/devices/${udid}/video`;
+}
+
 export function audioStreamUrlFor(udid: string): string {
   const scheme = AUDIO_TLS ? 'wss' : 'ws';
   return `${scheme}://${config.EXTERNAL_HOST}:${config.AUDIO_WS_PORT}/devices/${udid}/audio`;

@@ -6,6 +6,7 @@ import type { Redis } from 'ioredis';
 import pino from 'pino';
 import { config, AUDIO_TLS } from './config.js';
 import { openAudio, type AudioFormat } from './audio.js';
+import { subscribeVideo, FRAME_KEY } from './video.js';
 
 /**
  * WS audio server for iOS phones. One per provider process (udid in the
@@ -39,9 +40,42 @@ function wsMessage(frame: Buffer, ptsUs: number): Buffer {
   return msg;
 }
 
+/** Video backlog above which deltas are dropped until the next keyframe (a slow viewer catches up instead of lagging). */
+const MAX_VIDEO_BUFFERED = 4_000_000;
+
+/**
+ * The fast preview: `/devices/:udid/video`. A JSON `videoConfig` message
+ * (codec, size, avcC) on connect and on every format change (rotation), then binary
+ * `[type u8][pts u64be µs][AVCC sample]`, type 2 = keyframe, 3 = delta.
+ */
+function serveVideo(ws: WebSocket, udid: string): void {
+  let waitKey = true;
+  const unsubscribe = subscribeVideo(udid, {
+    onConfig: (config) => {
+      waitKey = true;
+      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ type: 'videoConfig', ...config }));
+    },
+    onFrame: (frame) => {
+      if (ws.readyState !== ws.OPEN) return;
+      if (ws.bufferedAmount > MAX_VIDEO_BUFFERED) { waitKey = true; return; }
+      if (waitKey && frame.type !== FRAME_KEY) return;
+      waitKey = false;
+      const msg = Buffer.allocUnsafe(WS_HEADER_SIZE + frame.data.length);
+      msg.writeUInt8(frame.type, 0);
+      msg.writeBigUInt64BE(BigInt(Math.max(0, Math.round(frame.ptsUs))), 1);
+      frame.data.copy(msg, WS_HEADER_SIZE);
+      ws.send(msg);
+    },
+  });
+  if (!unsubscribe) { ws.close(1011, 'video unavailable'); return; }
+  ws.on('close', unsubscribe);
+  ws.on('error', unsubscribe);
+  log.info({ udid }, 'ios-video-ws: viewer connected');
+}
+
 async function onConnection(ws: WebSocket, req: http.IncomingMessage, redis: Redis): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://localhost');
-  const m = url.pathname.match(/^\/devices\/([^/?]+)\/audio$/);
+  const m = url.pathname.match(/^\/devices\/([^/?]+)\/(audio|video)$/);
   const ticket = url.searchParams.get('ticket');
   if (!m || !ticket) { ws.close(1008, 'bad request'); return; }
   const udid = m[1];
@@ -56,6 +90,7 @@ async function onConnection(ws: WebSocket, req: http.IncomingMessage, redis: Red
     return;
   }
   if (serial !== udid) { ws.close(1008, 'invalid ticket'); return; }
+  if (m[2] === 'video') { serveVideo(ws, udid); return; }
 
   let close: (() => void) | null = null;
   const teardown = () => { const c = close; close = null; c?.(); };

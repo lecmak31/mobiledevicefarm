@@ -384,7 +384,7 @@ export const deviceApi = {
    * the phone's audio WS (iOS) — the same ticket authorizes it; null = no audio.
    */
   streamTicket: (serial: string) =>
-    request<{ ticket: string; streamUrl: string; audioStreamUrl: string | null }>(
+    request<{ ticket: string; streamUrl: string; audioStreamUrl: string | null; videoStreamUrl?: string | null }>(
       `/devices/${serial}/stream-ticket`,
       { method: 'POST' }
     ),

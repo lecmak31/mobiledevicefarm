@@ -22,6 +22,8 @@ interface DeviceStateMessage {
   streamUrl: string;
   /** Audio stream URL (WS, iOS phone audio). Absent = no audio. */
   audioStreamUrl?: string;
+  /** Fast H.264 preview (WS, iOS). Absent = the capture isn't running → MJPEG. */
+  videoStreamUrl?: string;
   properties: {
     model: string | null;
     manufacturer: string | null;
@@ -211,6 +213,13 @@ export function audioStreamUrlFor(serial: string): string | null {
   return audioUrlBySerial.get(serial) ?? null;
 }
 
+/** iOS fast-preview URL, like the audio one; absent while the provider has no capture. */
+const videoUrlBySerial = new Map<string, string>();
+
+export function videoStreamUrlFor(serial: string): string | null {
+  return videoUrlBySerial.get(serial) ?? null;
+}
+
 export async function handleDeviceState(state: DeviceStateMessage): Promise<void> {
   const previous = lastAppliedAt.get(state.serial);
   if (previous !== undefined && state.timestamp < previous) return;
@@ -219,6 +228,8 @@ export async function handleDeviceState(state: DeviceStateMessage): Promise<void
   if (state.apiBaseUrl) providerBaseBySerial.set(state.serial, state.apiBaseUrl);
   if (state.audioStreamUrl) audioUrlBySerial.set(state.serial, state.audioStreamUrl);
   else audioUrlBySerial.delete(state.serial); // audio off → don't leave a stale URL behind
+  if (state.videoStreamUrl) videoUrlBySerial.set(state.serial, state.videoStreamUrl);
+  else videoUrlBySerial.delete(state.serial);
 
   const now = new Date();
 
