@@ -1,0 +1,6 @@
+test-results/
+playwright-report/
+blob-report/
+# Credentials and storage states minted by the global setup (0600, deleted on teardown).
+.auth/
+.turbo/

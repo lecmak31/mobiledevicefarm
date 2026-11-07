@@ -1,0 +1,15 @@
+{
+  "name": "@mdf/gui-tests",
+  "version": "0.4.4",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node run.mjs",
+    "test:headed": "node run.mjs --headed",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0"
+  }
+}
