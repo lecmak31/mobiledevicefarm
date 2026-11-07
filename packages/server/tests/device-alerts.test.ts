@@ -7,6 +7,7 @@ import { resetDatabase, commonPoolId } from './helpers/db.js';
 import { createUser } from './helpers/users.js';
 import { devices, deviceAlerts, deviceSessions, appSettings, devicePools, teams } from '../src/db/schema.js';
 import { evaluateDeviceAlerts, listOpenAlerts } from '../src/services/device-alerts.service.js';
+import { setSetting } from '../src/services/settings.service.js';
 
 /**
  * Farm health alerts.
@@ -200,6 +201,52 @@ describe('Ostrzeżenia o stanie farmy', () => {
 
     expect(report.opened).toBe(0);
     expect(await open()).toHaveLength(0);
+  });
+
+  /**
+   * Each threshold in the settings must actually move the line — otherwise the
+   * settings screen offers a knob connected to nothing.
+   */
+  describe('progi z ustawień farmy', () => {
+    const kindsNow = async () => {
+      await evaluateDeviceAlerts();
+      return (await open()).map((a) => a.kind);
+    };
+
+    it('alerts.offlineMinutes: 10 min ciszy to alarm przy progu 5, ale nie przy 15', async () => {
+      await makeDevice({ lastHeartbeat: new Date(Date.now() - 10 * 60_000) });
+      expect(await kindsNow()).toContain('offline');
+      await setSetting('alerts.offlineMinutes', 15, userId);
+      expect(await kindsNow()).not.toContain('offline');
+    });
+
+    it('alerts.batteryPercent: 15% bez ładowania to alarm przy progu 20, ale nie przy 10', async () => {
+      await makeDevice({ batteryLevel: 15, batteryPowered: false });
+      expect(await kindsNow()).toContain('battery_low');
+      await setSetting('alerts.batteryPercent', 10, userId);
+      expect(await kindsNow()).not.toContain('battery_low');
+    });
+
+    it('alerts.temperatureC: 40°C to norma przy progu 45, ale alarm przy 35', async () => {
+      await makeDevice({ batteryTemperature: 40 });
+      expect(await kindsNow()).not.toContain('overheating');
+      await setSetting('alerts.temperatureC', 35, userId);
+      expect(await kindsNow()).toContain('overheating');
+    });
+
+    it('alerts.sessionHours: sesja 5 h to norma przy progu 8, ale alarm przy 4', async () => {
+      const d = await makeDevice({ status: 'busy' });
+      await db.insert(deviceSessions).values({
+        deviceId: d.id,
+        userId,
+        status: 'active',
+        startedAt: new Date(Date.now() - 5 * 3_600_000),
+        lastActivityAt: new Date(),
+      });
+      expect(await kindsNow()).not.toContain('session_stuck');
+      await setSetting('alerts.sessionHours', 4, userId);
+      expect(await kindsNow()).toContain('session_stuck');
+    });
   });
 
   it('udostępnia otwarte ostrzeżenia przez API', async () => {
