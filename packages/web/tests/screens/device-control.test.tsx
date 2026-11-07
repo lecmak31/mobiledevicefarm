@@ -49,6 +49,7 @@ const api = {
   createReverse: vi.fn(),
   removeReverse: vi.fn(),
   streamTicket: vi.fn(),
+  getSms: vi.fn(),
 };
 
 const feedback = { submit: vi.fn().mockResolvedValue({ ok: true }) };
@@ -78,9 +79,11 @@ vi.mock('../../src/components/device/ScreenViewer.js', () => ({
 // Farm settings: controllable from the test (pinned apps). Same pattern as
 // `testRole` — a mutable variable closed over in the mock factory.
 let pinnedApps: string[] = [];
+// Other farm settings the screen reads (sms.reader.enabled, apps.openUrlDefault).
+let farmSettings: Record<string, unknown> = {};
 vi.mock('../../src/lib/settings-context.js', () => ({
-  useSettingsOptional: () => ({ settings: { 'apps.pinned': pinnedApps } }),
-  useSettings: () => ({ settings: { 'apps.pinned': pinnedApps }, definitions: {}, loading: false, save: async () => {} }),
+  useSettingsOptional: () => ({ settings: { 'apps.pinned': pinnedApps, ...farmSettings } }),
+  useSettings: () => ({ settings: { 'apps.pinned': pinnedApps, ...farmSettings }, definitions: {}, loading: false, save: async () => {} }),
   SettingsProvider: ({ children }: { children: unknown }) => children,
   useHiddenNav: () => [],
 }));
@@ -130,6 +133,7 @@ afterEach(async () => {
 
 beforeEach(() => {
   testRole = 'admin';
+  farmSettings = {};
 });
 
 async function openTab(name: RegExp) {
@@ -613,6 +617,84 @@ describe('Ekran sterowania urządzeniem', () => {
     // to take the phone in that second.
     await new Promise((r) => setTimeout(r, 300));
     expect(api.release).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * Farm settings with a visible effect on this screen: the SMS reader
+   * (sms.reader.enabled), the default "Open URL" (apps.openUrlDefault) and the
+   * recording limit (recording.maxMinutes, reported back by the server).
+   */
+  it('bez sms.reader.enabled nie ma zakładki SMS', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+    expect(screen.getByRole('button', { name: /^(narzędzia|tools)$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^sms$/i })).not.toBeInTheDocument();
+    expect(api.getSms).not.toHaveBeenCalled();
+  });
+
+  it('z sms.reader.enabled pokazuje zakładkę SMS z wiadomościami i kodem do skopiowania', async () => {
+    farmSettings = { 'sms.reader.enabled': true };
+    api.getSms.mockResolvedValue({
+      messages: [{ address: 'BANK', body: 'Twój kod: 482913', date: Date.now() }],
+    });
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    await openTab(/^sms$/i);
+    expect(await screen.findByText('Twój kod: 482913')).toBeInTheDocument();
+    expect(api.getSms).toHaveBeenCalledWith('SERIAL1');
+    expect(screen.getByRole('button', { name: /482913/ })).toBeInTheDocument();
+  });
+
+  it('wyłączony na serwerze czytnik SMS (403) mówi, że trzeba go włączyć', async () => {
+    // The UI copy promises the toggle is in Settings — see the report: it is not.
+    farmSettings = { 'sms.reader.enabled': true };
+    api.getSms.mockRejectedValue(Object.assign(new Error('403'), { status: 403 }));
+    renderControl();
+    await screen.findByTestId('podglad');
+    await openTab(/^sms$/i);
+    expect(await screen.findByText(/sms reader is disabled|czytnik sms/i)).toBeInTheDocument();
+  });
+
+  it('osoba bez sterowania nie dostaje zakładki SMS, nawet gdy czytnik jest włączony', async () => {
+    farmSettings = { 'sms.reader.enabled': true };
+    testRole = 'viewer';
+    renderControl();
+    expect(await screen.findByRole('button', { name: /^(urządzenie|device)$/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^sms$/i })).not.toBeInTheDocument();
+  });
+
+  it('pole „Otwórz URL” startuje z adresem z apps.openUrlDefault i wraca do niego po otwarciu', async () => {
+    farmSettings = { 'apps.openUrlDefault': 'https://portal.example.com/builds' };
+    api.openUrl.mockResolvedValue({ ok: true });
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    const field = await screen.findByPlaceholderText('https://example.com');
+    expect(field).toHaveValue('https://portal.example.com/builds');
+
+    await userEvent.clear(field);
+    await userEvent.type(field, 'example.org/app');
+    await userEvent.click(screen.getByRole('button', { name: /^(otwórz|open)$/i }));
+    await waitFor(() => expect(api.openUrl).toHaveBeenCalledWith('SERIAL1', 'https://example.org/app'));
+    // After opening, the field goes back to the farm default, not to empty.
+    await waitFor(() => expect(field).toHaveValue('https://portal.example.com/builds'));
+  });
+
+  it('bez apps.openUrlDefault pole „Otwórz URL” jest puste', async () => {
+    renderControl();
+    await screen.findByTestId('podglad');
+    expect(await screen.findByPlaceholderText('https://example.com')).toHaveValue('');
+  });
+
+  it('nagrywanie pokazuje limit minut, który zwrócił serwer (recording.maxMinutes)', async () => {
+    // The server answers with min(farm setting, what this Android allows) in seconds.
+    api.startRecording.mockResolvedValue({ message: 'ok', maxDuration: 600, deviceMax: 1800, resolution: '480p' });
+    renderControl();
+    await screen.findByTestId('podglad');
+
+    await userEvent.click(await screen.findByRole('button', { name: /start recording|zacznij nagrywanie/i }));
+    expect(await screen.findByText(/(up to|do) 10 min/i)).toBeInTheDocument();
   });
 
 });

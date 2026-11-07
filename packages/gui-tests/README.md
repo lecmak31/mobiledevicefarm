@@ -40,6 +40,18 @@ a atrapy urządzeń trzymają prawdziwe sesje.
   Konta, do których odwołuje się dziennik zdarzeń (FK `NO ACTION`), są
   **dezaktywowane** (`is_active=false`, bez hasła, `deleted_at`) zamiast usuwane.
 
+## Ustawienia farmy
+
+Formularz ustawień zapisuje **wszystkie** klucze naraz, a część specyfikacji
+celowo przełącza ustawienia całej farmy. Dlatego globalny setup robi migawkę
+całej tabeli `app_settings` (`scripts/db.ts settings-snapshot` →
+`.settings-snapshot.json`), każda specyfikacja zmieniająca ustawienia wywołuje
+w `afterEach` `restoreFarmSettings()`, a teardown przywraca tabelę dokładnie
+(wartości, `updated_at`, `updated_by`; wiersze dopisane przez przebieg są
+usuwane). Jeśli przebieg padnie przed teardownem, plik migawki zostaje i następny
+przebieg najpierw z niego przywraca. Podgląd tabeli: `scripts/db.ts settings-dump`
+(uruchamiany jak reszta — `tsx` serwera, `TMPDIR=/tmp`).
+
 ## Prawdziwe telefony
 
 Zestaw **nigdy** nie dotyka prawdziwych telefonów: filtruje listę do `E2E-GUI`,
@@ -73,5 +85,6 @@ oznaczenie. Lista z opisem: `docs/test-plan.md`, sekcja „Znane błędy”.
 | `admin.spec.ts` | CRUD użytkowników, zespołów i pul |
 | `tokens-adb-keys.spec.ts` | tokeny API (sekret raz, działa, unieważnienie), klucze ADB |
 | `admin-logs-settings.spec.ts` | dziennik zdarzeń (filtry), opinie, ustawienia farmy |
+| `farm-settings-effects.spec.ts` | skutki ustawień: komunikat (nagłówek i logowanie, poziomy), rejestracja, etykieta identyfikatora, ukryte zakładki, SMS, domyślny URL (Android/iOS), progi ostrzeżeń na pulpicie, zapis całego formularza, błąd walidacji, tylko-odczyt |
 | `i18n.spec.ts` | brak polskiego w EN, brak twardego angielskiego w PL |
 | `hardware.spec.ts` | `@hardware` — prawdziwy podgląd, Inspector iOS, VoiceOver (domyślnie wyłączone) |

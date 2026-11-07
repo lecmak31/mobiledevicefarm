@@ -9,6 +9,7 @@ const listMock = vi.fn();
 const updateMock = vi.fn();
 const registerMock = vi.fn();
 const teamsMock = vi.fn();
+const publicInfoMock = vi.fn(() => Promise.resolve({}));
 
 vi.mock('../../src/lib/api.js', () => ({
   userApi: {
@@ -20,7 +21,7 @@ vi.mock('../../src/lib/api.js', () => ({
   teamApi: { list: () => teamsMock() },
   auth: { register: (d: unknown) => registerMock(d) },
   // The screen reads the custom identifier-field label via usePublicInfo.
-  publicApi: { info: () => Promise.resolve({}) },
+  publicApi: { info: () => publicInfoMock() },
 }));
 
 // Who is looking decides what can be touched (super-admin rows, the super-admin role).
@@ -54,6 +55,14 @@ describe('Ekran zarządzania użytkownikami', () => {
     updateMock.mockReset().mockResolvedValue({ user: USER });
     registerMock.mockReset().mockResolvedValue({ user: USER });
     teamsMock.mockReset().mockResolvedValue({ teams: [{ id: 'z1', name: 'Zespół A' }] });
+    publicInfoMock.mockReset().mockResolvedValue({});
+  });
+
+  it('kolumna i wyszukiwarka używają własnej etykiety identyfikatora (auth.identifierLabel)', async () => {
+    publicInfoMock.mockResolvedValue({ identifierLabel: 'Numer pracownika' });
+    renderScreen(<AdminUsers />);
+    expect(await screen.findByRole('columnheader', { name: 'Numer pracownika' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /numer pracownika/i })).toBeInTheDocument();
   });
 
   it('pokazuje użytkowników z rolą i stanem', async () => {

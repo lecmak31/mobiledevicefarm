@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test as base, expect, request as pwRequest, type Page, type BrowserContext, type APIRequestContext } from '@playwright/test';
-import { AUTH_DIR } from './global-setup.js';
-import { dbExec } from './db-cli.js';
+import { AUTH_DIR, SETTINGS_SNAPSHOT } from './global-setup.js';
+import { dbExec, runDb } from './db-cli.js';
 import { pl } from '../../web/src/lib/i18n/pl.js';
 import { en } from '../../web/src/lib/i18n/en.js';
 
@@ -117,6 +117,16 @@ export async function open(page: Page, url: string) {
 /** Close any session a spec left on a fake device, so the next spec starts clean. */
 export function endSessions(serial: string) {
   dbExec({ op: 'end-sessions', serial });
+}
+
+/**
+ * Puts app_settings back exactly as the global setup found it (values, updated_at,
+ * updated_by; rows the run added are deleted). Every spec that saves farm settings
+ * calls this in afterEach — the FarmSettings form PATCHes EVERY key, not only the
+ * changed one.
+ */
+export function restoreFarmSettings() {
+  runDb(['settings-restore', SETTINGS_SNAPSHOT], 60_000);
 }
 
 /** Device-list rows narrowed to the suite's fake devices (real phones are never touched). */

@@ -186,6 +186,59 @@ describe('Logowanie', () => {
     ).toBeInTheDocument();
   });
 
+  it('formularz rejestracji też używa własnej etykiety (auth.identifierLabel)', async () => {
+    publicInfoMock.mockResolvedValue({
+      version: '0.3.0', commit: 'abc1234', builtAt: null, announcement: null,
+      signupOpen: true, identifierLabel: 'Login',
+    });
+    renderScreen(<Login />);
+    await userEvent.click(await screen.findByRole('button', { name: /create one|załóż je/i }));
+    const field = screen.getByLabelText(/^login$/i);
+    await userEvent.type(field, 'anna kowalska');
+    // The no-spaces rule speaks with the same label.
+    expect(screen.getByText(/login cannot contain spaces|login nie może zawierać spacji/i)).toBeInTheDocument();
+  });
+
+  it('etykieta z samych spacji wraca do domyślnej „Name”', async () => {
+    publicInfoMock.mockResolvedValue({
+      version: '0.3.0', commit: 'abc1234', builtAt: null, announcement: null,
+      signupOpen: true, identifierLabel: '   ',
+    });
+    renderScreen(<Login />);
+    expect(await screen.findByLabelText(/^(name or e-mail|nazwa lub e-mail)$/i)).toBeInTheDocument();
+  });
+
+  it('awaria (critical) na ekranie logowania: czerwona karta bez zamykania', async () => {
+    publicInfoMock.mockResolvedValue({
+      version: '0.2.0', commit: 'abc1234', builtAt: null,
+      announcement: { text: 'Farma wyłączona do 14:00', level: 'critical' },
+      signupOpen: true,
+    });
+    renderScreen(<Login />);
+    const card = (await screen.findByText('Farma wyłączona do 14:00')).closest('[role="status"]')!;
+    expect(card.className).toMatch(/bg-danger-surface/);
+    expect(card.className).toMatch(/rounded-lg/);
+    expect(screen.queryByRole('button', { name: /dismiss|zamknij/i })).not.toBeInTheDocument();
+  });
+
+  it('informacja na ekranie logowania da się zamknąć', async () => {
+    publicInfoMock.mockResolvedValue({
+      version: '0.2.0', commit: 'abc1234', builtAt: null,
+      announcement: { text: 'Nowe telefony w szafie', level: 'info' },
+      signupOpen: true,
+    });
+    renderScreen(<Login />);
+    const card = (await screen.findByText('Nowe telefony w szafie')).closest('[role="status"]')!;
+    expect(card.className).toMatch(/bg-info-surface/);
+    await userEvent.click(screen.getByRole('button', { name: /dismiss|zamknij/i }));
+    expect(screen.queryByText('Nowe telefony w szafie')).not.toBeInTheDocument();
+  });
+
+  it('przy otwartej rejestracji proponuje założenie konta', async () => {
+    renderScreen(<Login />);
+    expect(await screen.findByRole('button', { name: /create one|załóż je/i })).toBeInTheDocument();
+  });
+
   it('pozwala przejść do zakładania konta i z powrotem', async () => {
     renderScreen(<Login />);
 

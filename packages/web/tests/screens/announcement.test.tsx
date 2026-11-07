@@ -78,4 +78,26 @@ describe('Komunikat farmy', () => {
     renderScreen(<Announcement info={INFO({ text: 'Przegląd odwołany', level: 'info' })} />);
     expect(screen.getByText('Przegląd odwołany')).toBeInTheDocument();
   });
+
+  it.each([
+    ['info', /bg-info-surface/],
+    ['warning', /bg-warn-surface/],
+    ['critical', /bg-danger-surface/],
+  ] as const)('poziom %s ma swój kolor (announcement.level)', (level, color) => {
+    renderScreen(<Announcement info={INFO({ text: `Treść ${level}`, level })} />);
+    expect(screen.getByRole('status').className).toMatch(color);
+  });
+
+  it('na ekranie logowania to karta, pod nagłówkiem — pasek na całą szerokość', () => {
+    const card = renderScreen(<Announcement info={INFO({ text: 'Karta', level: 'info' })} variant="karta" />);
+    expect(screen.getByRole('status').className).toMatch(/rounded-lg/);
+    card.unmount();
+    renderScreen(<Announcement info={INFO({ text: 'Pasek', level: 'info' })} />);
+    expect(screen.getByRole('status').className).toMatch(/border-x-0/);
+  });
+
+  it('zachowuje podział wierszy z ustawień', () => {
+    renderScreen(<Announcement info={INFO({ text: 'Linia 1\nLinia 2', level: 'warning' })} />);
+    expect(screen.getByText(/Linia 1/).className).toMatch(/whitespace-pre-line/);
+  });
 });

@@ -4,3 +4,5 @@ blob-report/
 # Credentials and storage states minted by the global setup (0600, deleted on teardown).
 .auth/
 .turbo/
+# Farm settings snapshot taken by the global setup; removed once teardown has restored it.
+.settings-snapshot.json

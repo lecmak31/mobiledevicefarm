@@ -1,4 +1,4 @@
-import { test, expect, open, expectNoPolish, farmDataNames } from '../support/fixtures.js';
+import { test, expect, open, expectNoPolish, farmDataNames, restoreFarmSettings } from '../support/fixtures.js';
 
 const isoDay = (offsetDays: number) => {
   const d = new Date();
@@ -93,6 +93,9 @@ test.describe('Session feedback', () => {
 });
 
 test.describe('Farm settings', () => {
+  // The form saves every key, so the PATCH below alone would leave rows behind.
+  test.afterEach(() => restoreFarmSettings());
+
   test('every section renders; a change is saved, survives reload, and is restored', async ({ pageAs, apiAs }) => {
     const admin = await apiAs('admin');
     const original = String((await admin.json('GET', '/settings')).body.settings['apps.openUrlDefault'] ?? '');

@@ -7,17 +7,24 @@
  *   heartbeat <runId>                 keeps the fake "online" devices online (long-running)
  *   teardown                          removes everything prefixed e2e-gui- / E2E-GUI-
  *   exec <json>                       small one-off mutations used by individual specs
+ *   settings-dump                     prints every app_settings row (key, value, updated_at, updated_by)
+ *   settings-snapshot <file>          writes that dump to a file (refuses to overwrite one)
+ *   settings-restore <file>           puts app_settings back EXACTLY as in the file
+ *
+ * The settings trio exists because the FarmSettings form PATCHes every key and
+ * the settings specs flip farm-wide toggles: a run must leave app_settings as it
+ * found it, row for row, including updated_at/updated_by.
  *
  * Everything is prefixed so it never collides with real farm data or with
  * packages/e2e (which owns plain e2e- / E2E-). Real phones are never touched.
  */
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, writeFileSync, chmodSync } from 'node:fs';
+import { mkdirSync, writeFileSync, chmodSync, readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { db, closeDatabase } from '../../server/src/db/client.js';
 import * as s from '../../server/src/db/schema.js';
 import { registerUser, generateRefreshToken } from '../../server/src/services/auth.service.js';
-import { eq, like, inArray, and, ne, or } from '../../server/node_modules/drizzle-orm/index.js';
+import { eq, like, inArray, and, ne, or, sql } from '../../server/node_modules/drizzle-orm/index.js';
 
 const USER_PREFIX = 'e2e-gui-';
 const DEVICE_PREFIX = 'E2E-GUI-';
@@ -319,10 +326,79 @@ async function exec(raw: string) {
     case 'retire':
       await db.update(s.devices).set({ retiredAt: new Date(), status: 'offline' }).where(eq(s.devices.serial, cmd.serial!));
       break;
+    case 'set-health': {
+      if (!cmd.serial) throw new Error('set-health needs a serial');
+      // Battery/temperature of a fake device, so the alert thresholds have something to judge.
+      const h = cmd as unknown as { batteryLevel?: string; batteryPowered?: string; batteryTemperature?: string };
+      await db
+        .update(s.devices)
+        .set({
+          ...(h.batteryLevel !== undefined ? { batteryLevel: Number(h.batteryLevel) } : {}),
+          ...(h.batteryPowered !== undefined ? { batteryPowered: h.batteryPowered === 'true' } : {}),
+          ...(h.batteryTemperature !== undefined ? { batteryTemperature: Number(h.batteryTemperature) } : {}),
+        })
+        .where(eq(s.devices.serial, cmd.serial!));
+      break;
+    }
     default:
       throw new Error(`unknown op ${cmd.op}`);
   }
   console.log(`exec ok: ${cmd.op}`);
+}
+
+// ---------------------------------------------------------------------------
+// Farm settings snapshot / exact restore
+// ---------------------------------------------------------------------------
+
+interface SettingsRow {
+  key: string;
+  /** jsonb rendered by Postgres (canonical), so a byte comparison is meaningful. */
+  value: string;
+  /** timestamptz as text — keeps microseconds, which a JS Date would drop. */
+  updatedAt: string;
+  updatedBy: string | null;
+}
+
+async function settingsRows(): Promise<SettingsRow[]> {
+  const rows = await db.execute<{ key: string; value: string; updated_at: string; updated_by: string | null }>(sql`
+    SELECT key, value::text AS value, updated_at::text AS updated_at, updated_by::text AS updated_by
+    FROM app_settings ORDER BY key
+  `);
+  return [...rows].map((r) => ({ key: r.key, value: r.value, updatedAt: r.updated_at, updatedBy: r.updated_by }));
+}
+
+async function settingsSnapshot(file: string) {
+  // Never overwrite: an existing file is the only record of a run that died
+  // before its teardown restored the farm.
+  if (existsSync(file)) throw new Error(`settings snapshot ${file} already exists — restore it first`);
+  const rows = await settingsRows();
+  writeFileSync(file, JSON.stringify({ takenAt: new Date().toISOString(), rows }, null, 2), { mode: 0o600 });
+  console.log(`settings snapshot ok: ${rows.length} rows`);
+}
+
+async function settingsRestore(file: string) {
+  const { rows } = JSON.parse(readFileSync(file, 'utf8')) as { rows: SettingsRow[] };
+  await db.transaction(async (tx) => {
+    const keys = rows.map((r) => r.key);
+    // Rows the run created (the form saves every key) go away — a missing row
+    // means "default", which is not the same as a stored copy of the default.
+    if (keys.length) {
+      await tx.execute(sql`DELETE FROM app_settings WHERE key NOT IN (${sql.join(keys.map((k) => sql`${k}`), sql`, `)})`);
+    } else {
+      await tx.execute(sql`DELETE FROM app_settings`);
+    }
+    for (const r of rows) {
+      await tx.execute(sql`
+        INSERT INTO app_settings (key, value, updated_at, updated_by)
+        VALUES (${r.key}, ${r.value}::jsonb, ${r.updatedAt}::timestamptz, ${r.updatedBy}::uuid)
+        ON CONFLICT (key) DO UPDATE
+          SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by
+      `);
+    }
+  });
+  const now = JSON.stringify(await settingsRows());
+  if (now !== JSON.stringify(rows)) throw new Error('settings restore: app_settings still differs from the snapshot');
+  console.log(`settings restore ok: ${rows.length} rows`);
 }
 
 const [command, ...args] = process.argv.slice(2);
@@ -335,6 +411,9 @@ try {
   else if (command === 'heartbeat') await heartbeat();
   else if (command === 'teardown') await teardown();
   else if (command === 'exec') await exec(args[0]);
+  else if (command === 'settings-dump') console.log(JSON.stringify(await settingsRows(), null, 2));
+  else if (command === 'settings-snapshot') await settingsSnapshot(args[0]);
+  else if (command === 'settings-restore') await settingsRestore(args[0]);
   else throw new Error(`unknown command ${command}`);
 } catch (e) {
   console.error(e instanceof Error ? e.message : e);
