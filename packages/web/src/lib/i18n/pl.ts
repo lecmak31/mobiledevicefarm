@@ -807,6 +807,7 @@ export const pl: Record<keyof typeof en, string> = {
   'login.noAccount': 'Nie masz konta? Załóż je',
   'login.haveAccount': 'Masz już konto? Zaloguj się',
   'admin.delete': 'Usuń',
+  'admin.superProtected': 'Zarządza tylko super-admin',
   'admin.deleteConfirm': 'Usunąć konto {name}? Adres i nazwa wrócą do puli — ta osoba będzie mogła założyć konto na nowo. Historia sesji zostaje.',
   'admin.deleteFailed': 'Nie udało się usunąć konta',
   'settings.tabAccounts': 'Konta',

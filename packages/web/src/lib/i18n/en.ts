@@ -809,6 +809,7 @@ export const en = {
   'login.noAccount': 'No account? Create one',
   'login.haveAccount': 'Already have an account? Sign in',
   'admin.delete': 'Delete',
+  'admin.superProtected': 'Managed by a super-admin',
   'admin.deleteConfirm': 'Delete the account {name}? The address and name return to the pool — that person will be able to sign up again. Session history stays.',
   'admin.deleteFailed': 'Could not delete the account',
   'settings.tabAccounts': 'Accounts',

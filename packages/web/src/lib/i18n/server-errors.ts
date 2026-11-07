@@ -60,6 +60,14 @@ export const SERVER_ERRORS: Record<string, ServerErrorText> = {
     pl: 'Własne hasło zmienia się na ekranie zmiany hasła',
   },
   cannot_delete_self: { en: 'You cannot delete your own account', pl: 'Nie można usunąć własnego konta' },
+  super_admin_protected: {
+    en: 'Only a super-admin can manage a super-admin account',
+    pl: 'Konto super-admina może zmieniać tylko super-admin',
+  },
+  role_not_allowed: {
+    en: 'Only a super-admin can grant the super-admin role',
+    pl: 'Rolę super-admin może nadać tylko super-admin',
+  },
   user_holds_device: {
     en: 'This account is holding a device — release it first',
     pl: 'To konto trzyma urządzenie — najpierw je zwolnij',

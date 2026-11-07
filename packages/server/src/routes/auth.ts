@@ -13,6 +13,7 @@ import { getSetting } from '../services/settings.service.js';
 import { emailEnabled, sendMail } from '../services/mailer.js';
 import { authenticate, getClientIp } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/rbac.js';
+import { forbidRoleGrant } from './users.js';
 import {
   loginSchema,
   registerSchema,
@@ -100,8 +101,9 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       if (role && !(role in ROLE_PERMISSIONS)) {
         return reply.status(400).send({ error: 'Nieznana rola', code: 'unknown_role' });
       }
-      // Only another admin can create admin accounts — and since the route
-      // already requires that, checking the role name alone is enough.
+      // The route needs user:manage (admins); the super-admin role needs a super-admin.
+      const deniedRole = forbidRoleGrant(request.user!.role, role);
+      if (deniedRole) return reply.status(403).send(deniedRole);
 
       const user = await registerUser(
         parsed.data.email,

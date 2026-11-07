@@ -23,6 +23,12 @@ vi.mock('../../src/lib/api.js', () => ({
   publicApi: { info: () => Promise.resolve({}) },
 }));
 
+// Who is looking decides what can be touched (super-admin rows, the super-admin role).
+let myRole = 'super-admin';
+vi.mock('../../src/lib/auth-context.js', () => ({
+  useAuth: () => ({ user: { id: 'me', name: 'Me', role: myRole } }),
+}));
+
 const { default: AdminUsers } = await import('../../src/pages/AdminUsers.js');
 
 const USER = {
@@ -174,5 +180,24 @@ describe('Ekran zarządzania użytkownikami', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(setPasswordMock).not.toHaveBeenCalled();
+  });
+
+  // The API refuses these for an admin (super_admin_protected / role_not_allowed);
+  // the screen must not offer them in the first place.
+  it('admin nie dostaje akcji przy super-adminie ani roli super-admin do nadania', async () => {
+    myRole = 'admin';
+    try {
+      listMock.mockResolvedValue({ users: [USER, { ...USER, id: 'root', name: 'Root', email: 'root@example.com', role: 'super-admin' }] });
+      renderScreen(<AdminUsers />);
+      const rootRow = (await screen.findByText('Root')).closest('tr')!;
+      expect(within(rootRow).queryByRole('button')).not.toBeInTheDocument();
+      expect(within(rootRow).getByText(/managed by a super-admin/i)).toBeInTheDocument();
+
+      const annaRow = screen.getByText('Anna').closest('tr')!;
+      const roleSelect = within(annaRow).getByRole('combobox', { name: 'Role: Anna' });
+      expect(within(roleSelect).queryByRole('option', { name: /^super-admin/ })).not.toBeInTheDocument();
+    } finally {
+      myRole = 'super-admin';
+    }
   });
 });

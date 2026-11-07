@@ -6,10 +6,16 @@ import RowAction from '../components/ui/RowAction.js';
 import { USER_ROLES } from '@mdf/shared';
 import RolesReference from '../components/admin/RolesReference.js';
 import { usePublicInfo } from '../lib/public-info.js';
+import { useAuth } from '../lib/auth-context.js';
 
 export default function AdminUsers() {
   const t = useT();
   const info = usePublicInfo();
+  // Same rule as the server: only a super-admin touches a super-admin or grants the role.
+  const { user: me } = useAuth();
+  const iAmSuper = me?.role === 'super-admin';
+  const grantableRoles = USER_ROLES.filter((r) => iAmSuper || r !== 'super-admin');
+  const isProtected = (role: string) => !iAmSuper && role === 'super-admin';
   // Custom label for the identifier field (e.g. "Login") — same as on the login screen.
   const nameLabel = info?.identifierLabel?.trim() || t('admin.colName');
   const [users, setUsers] = useState<any[]>([]);
@@ -223,7 +229,7 @@ export default function AdminUsers() {
           >
             {/* This is where a new account is decided — the description must be by
                 the choice, not only in a reference you have to open separately. */}
-            {USER_ROLES.map((r) => (
+            {grantableRoles.map((r) => (
               <option key={r} value={r}>
                 {r} — {t(`role.${r}.short` as TranslationKey)}
               </option>
@@ -301,6 +307,9 @@ export default function AdminUsers() {
                     The description also goes in the option labels, since the
                     expanded list is the only moment you see all roles at once.
                   */}
+                  {isProtected(user.role) ? (
+                    <span className="text-xs font-medium text-content">{user.role}</span>
+                  ) : (
                   <select
                     aria-label={t('admin.roleOf', { name: user.name })}
                     value={user.role}
@@ -308,12 +317,13 @@ export default function AdminUsers() {
                     title={t(`role.${user.role}.description` as TranslationKey)}
                     className="text-xs border border-border-strong rounded px-2 py-1"
                   >
-                    {USER_ROLES.map((r) => (
+                    {grantableRoles.map((r) => (
                       <option key={r} value={r}>
                         {r} — {t(`role.${r}.short` as TranslationKey)}
                       </option>
                     ))}
                   </select>
+                  )}
                   <span className="block text-[11px] text-content-faint mt-0.5">
                     {t(`role.${user.role}.short` as TranslationKey)}
                   </span>
@@ -322,6 +332,7 @@ export default function AdminUsers() {
                   <select
                     aria-label={t('admin.teamOf', { name: user.name })}
                     value={user.teamId || ''}
+                    disabled={isProtected(user.role)}
                     onChange={(e) => handleTeamChange(user.id, e.target.value)}
                     className="text-xs border border-border-strong rounded px-2 py-1"
                   >
@@ -348,6 +359,9 @@ export default function AdminUsers() {
                     : t('admin.never')}
                 </td>
                 <td className="px-4 py-3 text-right">
+                  {isProtected(user.role) ? (
+                    <span className="text-xs text-content-faint">{t('admin.superProtected')}</span>
+                  ) : (<>
                   {/*
                     The adjacent column shows state with a green/red badge. An
                     action in the same colors read like a second, inverted status:
@@ -375,6 +389,7 @@ export default function AdminUsers() {
                   <RowAction tone="danger" onClick={() => handleDelete(user.id, user.name)}>
                     {t('admin.delete')}
                   </RowAction>
+                  </>)}
                 </td>
               </tr>
             ))}
