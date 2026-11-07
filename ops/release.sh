@@ -22,6 +22,9 @@ case "$KIND" in
   *)
     echo "Usage: $0 {major|minor|patch}"
     echo
+    echo "  First describe the changes under \"## Nieopublikowane\" in CHANGELOG.md"
+    echo "  (node ops/changelog.mjs draft makes a starting point) and commit it."
+    echo
     echo "  patch  fixes with no visible behavior change"
     echo "  minor  release with a new feature or behavior change"
     echo "  major  change that requires action on update"
@@ -34,6 +37,22 @@ esac
 if [ -n "$(git status --porcelain)" ]; then
   echo "Working tree is not clean — commit or stash changes before releasing:"
   git status --short
+  exit 1
+fi
+
+# The description goes INTO the release: the tag message and the GitHub Release
+# are made from it. Without a written entry we stop here, before bumping anything.
+if ! node ops/changelog.mjs check 2>/dev/null; then
+  node ops/changelog.mjs draft
+  cat <<DRAFT
+
+No release yet: describe the changes first.
+
+  1. Rewrite the "## Nieopublikowane" entry in CHANGELOG.md — what someone
+     updating the farm should expect, not the commit list.
+  2. git commit -am "docs: changelog"
+  3. $0 $KIND
+DRAFT
   exit 1
 fi
 
@@ -58,22 +77,23 @@ node -e "
   }
 "
 
-# The changelog skeleton is generated BEFORE the release commit, so the entry and
-# the version bump are one change — otherwise the changelog drifts from the tags.
-node "$REPO/ops/changelog-skeleton.mjs" "$NEXT"
+node ops/changelog.mjs stamp "$NEXT"
 
 git add -A
 git commit -q -m "release: v$NEXT"
-# Annotated tag, not lightweight: it carries date and author, so `git show v0.2.0`
-# answers when and by whom it was released.
-git tag -a "v$NEXT" -m "MobileDeviceFarm v$NEXT"
+# Annotated tag carrying the changelog entry: `git show v0.5.3` answers when, by
+# whom AND what changed, without opening the repository.
+NOTES="$(mktemp)"
+trap 'rm -f "$NOTES"' EXIT
+{ echo "MobileDeviceFarm v$NEXT"; echo; node ops/changelog.mjs notes "$NEXT"; } > "$NOTES"
+git tag -a "v$NEXT" -F "$NOTES" --cleanup=verbatim
 
 cat <<SUMMARY
 
 Released v$NEXT.
 
-  To do:        rewrite the CHANGELOG.md skeleton into a description of effects
-  Push:         git push && git push --tags
+  Push:         git push && git push origin v$NEXT
+                (GitHub turns the tag into a Release with the same description)
   On machine:   git fetch --tags && ./ops/deploy.sh v$NEXT
                 (builds aside, backs up the DB, switches; health-checked, auto-reverts)
   Back:         ./ops/rollback.sh

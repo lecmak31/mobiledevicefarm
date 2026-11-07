@@ -7,6 +7,22 @@ w opisach commitów; tutaj liczy się to, co widać w działaniu.
 Format: najnowsze na górze. Wersja jest jedna dla całej farmy, bo wszystkie
 części wdrażają się razem.
 
+## Nieopublikowane
+
+**Dostępność**
+
+- „Zrzut drzewa UI” działa przy włączonym dzienniku akcji. Wcześniej zwracał
+  pusty ekran albo ekran z poprzedniego zrzutu, bo Android pozwala na jedno
+  połączenie z drzewem naraz, a trzymał je dziennik. Audyt dostępności czyta
+  drzewo tą samą drogą, a gdy telefon go nie odda, mówi to wprost, zamiast
+  pokazywać „0 problemów”.
+
+**Wydania**
+
+- Każda wersja ma opis zmian w tagu (`git show v0.5.3`) i na stronie Releases
+  na GitHubie. `ops/release.sh` nie wyda wersji, dopóki wpis w CHANGELOG.md
+  nie jest napisany (docs/wersjonowanie.md).
+
 ## v0.5.2 — 2026-11-07
 
 Poprawki ustawień farmy, otwierania adresu na telefonie i komunikatów błędów.

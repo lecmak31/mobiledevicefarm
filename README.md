@@ -178,15 +178,18 @@ stwierdzić, czy na maszynie działa to, co się właśnie wgrało.
 ## Wydanie nowej wersji
 
 ```bash
-./ops/release.sh minor      # albo patch / major
-# przepisz szkic wpisu w CHANGELOG.md na opis skutków
-git push && git push --tags
+node ops/changelog.mjs draft   # szkic „## Nieopublikowane” w CHANGELOG.md z listy commitów
+# przepisz go na opis skutków, potem: git commit -am "docs: changelog"
+./ops/release.sh minor         # albo patch / major
+git push && git push origin v0.6.0
 ```
 
-Skrypt podbija numer, wstawia do [CHANGELOG.md](CHANGELOG.md) szkic wpisu
-(surowa lista commitów jako punkt wyjścia), commituje i nadaje tag. Szkic
-trzeba przepisać: listę commitów da się wygenerować, ale odpowiedź na pytanie
-„czego się spodziewać po aktualizacji" pisze człowiek.
+Opis zmian powstaje **przed** wydaniem: `release.sh` bez przepisanego wpisu
+w [CHANGELOG.md](CHANGELOG.md) nie wyda wersji (sam wstawi szkic, jeśli go nie
+ma). Listę commitów da się wygenerować, ale odpowiedź na pytanie „czego się
+spodziewać po aktualizacji" pisze człowiek. Skrypt podbija numer, nadaje wpisowi
+wersję i datę, commituje i nadaje tag, którego opisem jest ten wpis
+(`git show v0.6.0`). Wypchnięty tag GitHub zamienia w Release z tym samym opisem.
 
 Wdrożenie i powrót do poprzedniej wersji:
 

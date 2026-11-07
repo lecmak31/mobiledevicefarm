@@ -21,10 +21,18 @@ gdy coś pójdzie źle — wrócić do poprzedniej w kilka sekund, bez utraty da
 ## Wydanie
 
 ```bash
-./ops/release.sh minor      # albo patch / major: podbija wersję, szkic CHANGELOG, commit, tag
-# przepisz szkic wpisu w CHANGELOG.md na opis skutków (osobnym commitem)
-git push && git push --tags
+node ops/changelog.mjs draft   # szkic „## Nieopublikowane” z listy commitów od ostatniego tagu
+# przepisz szkic na opis skutków; git commit -am "docs: changelog"
+./ops/release.sh minor         # albo patch / major: podbija wersję, datuje wpis, commit, tag
+git push && git push origin v0.6.0
 ```
+
+Opis zmian jest częścią wydania, nie dopiskiem po nim: `release.sh` odmawia,
+dopóki wpis „Nieopublikowane” nie jest przepisany (szkic ma znacznik
+`DO PRZEPISANIA`). Tag niesie ten wpis jako opis — `git show v0.6.0` mówi, co
+się zmieniło — a `.github/workflows/release.yml` robi z wypchniętego tagu
+GitHub Release z tym samym tekstem. Starszy tag opisuje się ręcznie:
+Actions → Release → Run workflow → `v0.5.2`.
 
 ## Wdrożenie
 

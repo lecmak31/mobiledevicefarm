@@ -176,10 +176,16 @@ can't tell whether the machine runs what you just deployed.
 ## Releasing a new version
 
 ```bash
-./ops/release.sh minor      # or patch / major
-# rewrite the draft entry in CHANGELOG.md into a description of the effects
-git push && git push --tags
+node ops/changelog.mjs draft   # a "## Nieopublikowane" draft in CHANGELOG.md from the commit list
+# rewrite it into a description of the effects, then: git commit -am "docs: changelog"
+./ops/release.sh minor         # or patch / major
+git push && git push origin v0.6.0
 ```
+
+The description is written **before** the release: without a rewritten entry
+`release.sh` refuses (and inserts the draft if there is none). The tag's message
+is that entry (`git show v0.6.0`), and a pushed tag becomes a GitHub Release
+with the same text.
 
 The script bumps the number, inserts a draft entry into
 [CHANGELOG.md](CHANGELOG.md) (a raw commit list as a starting point), commits
