@@ -77,6 +77,39 @@ describe('Otwieranie adresu na telefonie', () => {
     expect(sent).toEqual([]);
   });
 
+  describe('iPhone', () => {
+    let iosSent: unknown[];
+    beforeEach(async () => {
+      await db.insert(devices).values({ poolId: await commonPoolId(), serial: 'IOS1', platform: 'ios', status: 'online' });
+      iosSent = [];
+      const androidFetch = globalThis.fetch;
+      globalThis.fetch = (async (input: any, init?: RequestInit) => {
+        if (String(input).endsWith('/devices/IOS1/openurl')) {
+          iosSent.push(JSON.parse(String(init?.body)));
+          return Response.json({ ok: true });
+        }
+        if (String(input).includes('/devices/IOS1/')) return Response.json({ ok: true, apps: [] });
+        return androidFetch(input, init);
+      }) as typeof fetch;
+    });
+
+    it('bez własnej sesji adres nie trafia na telefon', async () => {
+      expect((await open('/api/v1/ios/IOS1/openurl', { url: 'example.com' })).statusCode).toBe(403);
+      expect(iosSent).toEqual([]);
+    });
+
+    it('ta sama normalizacja co na Androidzie i blokada javascript:', async () => {
+      expect((await open('/api/v1/ios/IOS1/acquire')).statusCode).toBeLessThan(300);
+      expect((await open('/api/v1/ios/IOS1/openurl', { url: ' example.com ' })).statusCode).toBe(200);
+      expect(iosSent).toEqual([{ url: 'https://example.com' }]);
+      const blocked = await open('/api/v1/ios/IOS1/openurl', { url: 'javascript:alert(1)' });
+      expect(blocked.statusCode).toBe(400);
+      expect(blocked.json().code).toBe('url_scheme_blocked');
+      expect((await open('/api/v1/ios/IOS1/openurl', {})).json().code).toBe('invalid_url');
+      expect(iosSent).toHaveLength(1);
+    });
+  });
+
   it('przekazuje, że na telefonie nic nie otworzy adresu', async () => {
     providerAnswer = () => Response.json({ error: 'Error: Activity not started, unable to resolve Intent', code: 'url_not_handled' }, { status: 422 });
     const res = await open('/api/v1/devices/TEST123/open-url', { url: 'myapp://x' });

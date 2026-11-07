@@ -14,6 +14,7 @@
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
     "test": "turbo test",
+    "test:ops": "node --test ops/*.test.mjs",
     "test:watch": "turbo test:watch",
     "clean": "turbo clean",
     "db:generate": "pnpm --filter @mdf/server db:generate",
@@ -22,7 +23,7 @@
     "db:check": "pnpm --filter @mdf/server db:check",
     "db:drift": "pnpm --filter @mdf/server db:drift",
     "db:safe": "pnpm --filter @mdf/server db:safe",
-    "check": "pnpm lint && pnpm typecheck && pnpm build && pnpm db:drift && pnpm db:safe && pnpm test",
+    "check": "pnpm lint && pnpm typecheck && pnpm build && pnpm db:drift && pnpm db:safe && pnpm test && pnpm test:ops",
     "docs:export": "pnpm --filter @mdf/server docs:export",
     "e2e": "pnpm --filter @mdf/e2e e2e",
     "test:gui": "pnpm --filter @mdf/gui-tests test"

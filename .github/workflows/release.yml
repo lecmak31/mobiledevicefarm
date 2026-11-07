@@ -1,0 +1,41 @@
+# A pushed tag vX.Y.Z becomes a GitHub Release carrying its CHANGELOG.md entry,
+# so the Releases page says what changed, not just "MobileDeviceFarm vX.Y.Z".
+# Run it by hand (Actions → Release → Run workflow) to describe an older tag.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag, e.g. v0.5.2'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Release notes from CHANGELOG.md
+        run: node ops/changelog.mjs notes "$TAG" > "$RUNNER_TEMP/notes.md"
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+      - name: Create or update the GitHub Release
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "MobileDeviceFarm $TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$TAG" --verify-tag --title "MobileDeviceFarm $TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}

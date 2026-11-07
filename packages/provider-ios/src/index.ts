@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { Redis } from 'ioredis';
 import pino from 'pino';
 import { config, API_BASE_URL, audioStreamUrlFor } from './config.js';
+import { allowedPeer } from './api-access.js';
 import { startAudioWsServer } from './audio-ws.js';
 import { stopAudio } from './audio.js';
 import { buildNodes, auditScreen } from './a11y-audit.js';
@@ -576,6 +577,10 @@ setInterval(() => {
 
 const api = http.createServer(async (req, res) => {
   const url = req.url ?? '';
+  if (!allowedPeer(req.socket.remoteAddress, req.method, url)) {
+    res.writeHead(403, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ error: 'The provider API only answers this machine', code: 'provider_local_only' }));
+  }
   if (url === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ status: 'ok', providerId: config.PROVIDER_ID, devices: allUdids.length }));
