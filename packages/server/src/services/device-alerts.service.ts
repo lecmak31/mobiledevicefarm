@@ -1,6 +1,6 @@
-import { eq, and, isNull, inArray } from 'drizzle-orm';
+import { eq, and, isNull, inArray, sql, type SQL } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { deviceAlerts, devices, deviceSessions, users } from '../db/schema.js';
+import { deviceAlerts, devices, devicePools, deviceSessions, users } from '../db/schema.js';
 import { getAllSettings } from './settings.service.js';
 import { buildInfo } from '../build-info.js';
 
@@ -358,7 +358,11 @@ async function reconcile(detected: DetectedAlert[], now: Date): Promise<AlertsRe
 }
 
 /** Open alerts with device data — for the UI. */
-export async function listOpenAlerts() {
+/**
+ * `visibility` is `listVisibilityCondition(viewer)`: an alert names the serial and
+ * model, so it must not show a phone the device list would hide.
+ */
+export async function listOpenAlerts(visibility: SQL = sql`true`) {
   return db
     .select({
       id: deviceAlerts.id,
@@ -372,9 +376,10 @@ export async function listOpenAlerts() {
     })
     .from(deviceAlerts)
     .innerJoin(devices, eq(devices.id, deviceAlerts.deviceId))
+    .leftJoin(devicePools, eq(devicePools.id, devices.poolId))
     // Retired phones drop off "needs attention" immediately, not only after
     // the next evaluation run.
-    .where(and(isNull(deviceAlerts.closedAt), isNull(devices.retiredAt)))
+    .where(and(isNull(deviceAlerts.closedAt), isNull(devices.retiredAt), visibility))
     .orderBy(deviceAlerts.openedAt);
 }
 
