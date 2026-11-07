@@ -9,6 +9,25 @@ części wdrażają się razem.
 
 ## Nieopublikowane
 
+**Bezpieczeństwo**
+
+- Wewnętrzne API providerów (28003 Android, 27905 iOS) odpowiadało każdemu
+  w sieci, bez logowania: dało się przez nie wykonać polecenie na telefonie,
+  zainstalować aplikację, odczytać SMS-y i schowek, z pominięciem kont i
+  uprawnień farmy. Teraz odpowiada tylko tej maszynie (serwerowi). Obraz
+  telefonów działa jak dotąd — ma osobne porty i jednorazowe bilety.
+- **Po aktualizacji:** serwer i providery muszą stać na tej samej maszynie
+  (tak działa każda dzisiejsza farma). Provider iOS na osobnym Macu nie jest
+  już obsługiwany.
+
+**Powiadomienia**
+
+- Powiadomienie nie znika, gdy najedziesz na nie myszą albo przejdziesz do
+  niego klawiaturą — można spokojnie doczytać przyczynę błędu.
+- Ten sam błąd kliknięty kilka razy to jedno powiadomienie z licznikiem (×3).
+- Czytnik ekranu ogłasza także pierwsze powiadomienie po wczytaniu strony.
+- Na telefonie powiadomienia zajmują całą szerokość, nad paskiem systemowym.
+
 **Dostępność**
 
 - „Zrzut drzewa UI” działa przy włączonym dzienniku akcji. Wcześniej zwracał
