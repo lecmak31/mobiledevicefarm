@@ -8,6 +8,7 @@ import { Redis } from 'ioredis';
 import pino from 'pino';
 import { config, API_BASE_URL, audioStreamUrlFor } from './config.js';
 import { allowedPeer } from './api-access.js';
+import { wdaSettings } from './wda-settings.js';
 import { startAudioWsServer } from './audio-ws.js';
 import { stopAudio } from './audio.js';
 import { buildNodes, auditScreen } from './a11y-audit.js';
@@ -268,7 +269,7 @@ async function pressButton(udid: string, button: string | number): Promise<void>
   throw new Error(`unknown button: ${button}`);
 }
 
-/** Bumps MJPEG fps/quality in WDA (process-global) — once after startup. */
+/** WDA settings (process-global) — once after startup and after every WDA restart. */
 async function configureMjpeg(udid: string): Promise<void> {
   if (mjpegConfigured.has(udid)) return;
   const sid = await wdaSession(udid);
@@ -277,11 +278,7 @@ async function configureMjpeg(udid: string): Promise<void> {
   try {
     await fetch(`http://127.0.0.1:${p.wda}/session/${sid}/appium/settings`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ settings: {
-        mjpegServerFramerate: config.MJPEG_FRAMERATE,
-        mjpegServerScreenshotQuality: config.MJPEG_QUALITY,
-        mjpegScalingFactor: config.MJPEG_SCALING,
-      } }), signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ settings: wdaSettings(config) }), signal: AbortSignal.timeout(8000),
     });
     mjpegConfigured.add(udid);
     log.info({ udid, fps: config.MJPEG_FRAMERATE }, 'MJPEG settings bumped');

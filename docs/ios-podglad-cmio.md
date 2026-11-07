@@ -1,0 +1,44 @@
+# Podgląd iPhone'a przez CoreMediaIO (jak Vysor) — pomiary
+
+Pomiary z 2026-11-07, iPhone 17 / iOS 26, Mac z macOS 26, kabel USB.
+Narzędzie: `packages/provider-ios/native/ios-video-probe` (sonda, nie część farmy).
+Tło: raport „Szybkość podglądu iPhone Vysor” — Vysor na Macu bierze obraz tą drogą
+i nie instaluje niczego na telefonie.
+
+## Wyniki
+
+| | kl./s przy ruchu | transfer | format |
+|---|---|---|---|
+| WDA MJPEG (obecny podgląd, ustawione 30 kl./s, jakość 35) | **14** | 2,5 MB/s | JPEG ~180 kB/klatkę |
+| CMIO (`AVCaptureVideoDataOutput`, `videoSettings = [:]`) | **43–60** | 0,7–1,2 MB/s | H.264 (`avc1`) z telefonu, 1206×2622 |
+
+- Telefon oddaje gotowe, sprzętowo zakodowane H.264 — można je przesłać do
+  przeglądarki (WebCodecs) bez przekodowania. Klatka kluczowa ~co 0,5–1 s.
+- 2 minuty ciągłego przechwytywania: 59,5 kl./s, 1 zgubiona klatka.
+- Pierwsza klatka 0,6–1,6 s po starcie. Bez zgody TCC na kamerę w tym teście.
+
+## Pułapka: przełączenie konfiguracji USB
+
+Start **i** stop przechwytywania przełączają konfigurację USB iPhone'a (ukryta
+konfiguracja QuickTime). Telefon „odpina się i podpina”:
+
+- tunel go-ios dostaje nowy port, a agent tunelu potrafi zostawić martwy wpis
+  (port zgłoszony, nic nie nasłuchuje),
+- `ios runwda` traci testmanagerd → WDA pada ok. 10–20 s później,
+- provider podnosi WDA sam, ale z backoffem (90 s, rosnąco do 15 min), a przy
+  martwym tunelu nie podnosi wcale — pomogło zabicie agenta tunelu i restart
+  `provider-ios`.
+
+Gdy przechwytywanie startuje **przed** WDA i trwa nieprzerwanie, oba działają
+razem (sprawdzone: 2 min, tapnięcia przez WDA przechodziły).
+
+## Wnioski dla wdrożenia
+
+1. Przechwytywanie CMIO musi startować przy podłączeniu telefonu, przed WDA, i
+   trwać cały czas (nie per sesja/widz) — inaczej każdy widz zrywa sterowanie.
+2. Provider musi sprawdzać zdrowie tunelu (czy zgłoszony port nasłuchuje), a nie
+   tylko czy agent żyje, i po przełączeniu USB od razu restartować tunel i WDA.
+3. Helper audio (`ios-audio-capture`) też dodaje wyjście wideo — ma ten sam
+   skutek. Audio i wideo powinny iść z jednej, stale działającej sesji.
+4. Do sprawdzenia: tryb demo paska statusu (9:41) w trakcie przechwytywania,
+   zachowanie po zablokowaniu telefonu i obrocie.
