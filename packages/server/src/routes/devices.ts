@@ -90,7 +90,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     const viewer = await resolveViewer(request.user);
     const device = await findVisibleDevice(viewer, serial);
     if (!device) {
-      return reply.status(404).send({ error: 'Device not found' });
+      return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
     }
 
     /**
@@ -340,7 +340,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
         .limit(1);
 
       if (!device) {
-        return reply.status(404).send({ error: 'Device not found' });
+        return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
       }
 
       // Get active session if any
@@ -390,7 +390,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
         .limit(1);
 
       if (!device) {
-        return reply.status(404).send({ error: 'Device not found' });
+        return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
       }
 
       const updates: Record<string, any> = { updatedAt: new Date() };
@@ -430,7 +430,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
         .from(devices)
         .where(eq(devices.serial, request.params.serial))
         .limit(1);
-      if (!device) return reply.status(404).send({ error: 'Device not found' });
+      if (!device) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
       if (device.status !== 'offline') {
         return reply.status(409).send({
           error: 'Można wycofać tylko urządzenie offline',
@@ -468,7 +468,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
         .from(devices)
         .where(eq(devices.serial, request.params.serial))
         .limit(1);
-      if (!device) return reply.status(404).send({ error: 'Device not found' });
+      if (!device) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
 
       const [updated] = await db
         .update(devices)
@@ -518,11 +518,11 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
         .limit(1);
 
       if (!device) {
-        return reply.status(404).send({ error: 'Device not found' });
+        return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
       }
 
       if (device.status === 'offline') {
-        return reply.status(409).send({ error: 'Device is offline' });
+        return reply.status(409).send({ error: 'Device is offline', code: 'device_offline' });
       }
 
       // A booking takes precedence over ad-hoc acquisition — that's its
@@ -586,6 +586,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
         } else {
           return reply.status(409).send({
             error: 'Device is already in use',
+            code: 'device_in_use',
             userId: existingSession.userId,
           });
         }
@@ -642,7 +643,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
             nextBooking: null,
           });
         }
-        return reply.status(409).send({ error: 'Device is already in use' });
+        return reply.status(409).send({ error: 'Device is already in use', code: 'device_in_use' });
       }
 
       // Logcat capture starts with the session. Logcat has no history — turned
@@ -725,7 +726,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
         .limit(1);
 
       if (!device) {
-        return reply.status(404).send({ error: 'Device not found' });
+        return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
       }
 
       // Find active session for this user — the newest, because without sorting
@@ -954,7 +955,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
       if (!command) {
-        return reply.status(400).send({ error: 'command is required' });
+        return reply.status(400).send({ error: 'command is required', code: 'command_required' });
       }
 
       const res = await fetch(
@@ -1004,7 +1005,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (!res.ok) {
-        return reply.status(res.status).send({ error: 'Screenshot failed' });
+        return reply.status(res.status).send({ error: 'Screenshot failed', code: 'screenshot_failed' });
       }
 
       const buffer = Buffer.from(await res.arrayBuffer());
@@ -1021,7 +1022,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       // Forward the raw body to provider
       const contentType = request.headers['content-type'];
       if (!contentType?.includes('multipart')) {
-        return reply.status(400).send({ error: 'Multipart file upload required' });
+        return reply.status(400).send({ error: 'Multipart file upload required', code: 'multipart_required' });
       }
 
       const res = await fetch(
@@ -1451,7 +1452,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const query = request.query as { path?: string };
-      if (!query.path) return reply.status(400).send({ error: 'path is required' });
+      if (!query.path) return reply.status(400).send({ error: 'path is required', code: 'path_required' });
       const res = await fetch(
         `${env.PROVIDER_API_URL}/devices/${request.params.serial}/files/pull?path=${encodeURIComponent(query.path)}`
       );
@@ -1473,9 +1474,9 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const query = request.query as { path?: string };
-      if (!query.path) return reply.status(400).send({ error: 'path is required' });
+      if (!query.path) return reply.status(400).send({ error: 'path is required', code: 'path_required' });
       const contentType = request.headers['content-type'];
-      if (!contentType?.includes('multipart')) return reply.status(400).send({ error: 'Multipart required' });
+      if (!contentType?.includes('multipart')) return reply.status(400).send({ error: 'Multipart required', code: 'multipart_required' });
       const res = await fetch(
         `${env.PROVIDER_API_URL}/devices/${request.params.serial}/files/push?path=${encodeURIComponent(query.path)}`,
         { method: 'POST', headers: { 'Content-Type': contentType }, body: request.raw, duplex: 'half' }
@@ -1581,7 +1582,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
         .limit(1);
 
       if (!device) {
-        return reply.status(404).send({ error: 'Device not found' });
+        return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
       }
 
       // Only whoever holds the device gets a ticket. The screen preview shows

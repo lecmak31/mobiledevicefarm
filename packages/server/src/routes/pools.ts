@@ -47,7 +47,7 @@ const poolRoutes: FastifyPluginAsync = async (fastify) => {
         teamId?: string | null;
       };
       if (!name?.trim()) {
-        return reply.status(400).send({ error: 'name is required' });
+        return reply.status(400).send({ error: 'name is required', code: 'name_required' });
       }
 
       const [pool] = await db
@@ -85,7 +85,7 @@ const poolRoutes: FastifyPluginAsync = async (fastify) => {
         .where(eq(devicePools.id, request.params.id))
         .returning();
 
-      if (!updated) return reply.status(404).send({ error: 'Pool not found' });
+      if (!updated) return reply.status(404).send({ error: 'Pool not found', code: 'pool_not_found' });
       return reply.send({ pool: updated });
     }
   );
@@ -106,7 +106,7 @@ const poolRoutes: FastifyPluginAsync = async (fastify) => {
         .where(eq(devicePools.id, request.params.id))
         .returning();
 
-      if (!deleted) return reply.status(404).send({ error: 'Pool not found' });
+      if (!deleted) return reply.status(404).send({ error: 'Pool not found', code: 'pool_not_found' });
       return reply.send({ message: 'Pool deleted' });
     }
   );
@@ -117,7 +117,7 @@ const poolRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('pool:manage') },
     async (request, reply) => {
       const { serial } = request.body as { serial?: string };
-      if (!serial) return reply.status(400).send({ error: 'serial is required' });
+      if (!serial) return reply.status(400).send({ error: 'serial is required', code: 'serial_required' });
 
       const [device] = await db
         .update(devices)
@@ -125,7 +125,7 @@ const poolRoutes: FastifyPluginAsync = async (fastify) => {
         .where(eq(devices.serial, serial))
         .returning();
 
-      if (!device) return reply.status(404).send({ error: 'Device not found' });
+      if (!device) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
       return reply.send({ device });
     }
   );
@@ -141,7 +141,7 @@ const poolRoutes: FastifyPluginAsync = async (fastify) => {
         .where(eq(devices.serial, request.params.serial))
         .returning();
 
-      if (!device) return reply.status(404).send({ error: 'Device not found' });
+      if (!device) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
       return reply.send({ message: 'Device removed from pool' });
     }
   );

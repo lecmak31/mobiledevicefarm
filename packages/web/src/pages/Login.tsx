@@ -132,8 +132,8 @@ export default function Login() {
     <div className="min-h-screen bg-brand-surface flex items-center justify-center font-sans">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-brand-content tracking-tight">
-            <span className="text-brand-red">Mobile</span>DeviceFarm
+          <h1 className="font-display text-4xl font-extrabold text-brand-content tracking-tight">
+            Mobile<span className="text-accent-content">Device</span>Farm
           </h1>
           <p className="text-brand-content/60 mt-2">
             {t('login.subtitle')}
@@ -221,10 +221,14 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              minLength={8}
+              // Login accepts older, shorter passwords; a new one needs the full policy.
+              minLength={isRegister ? 12 : 8}
               className="w-full px-3 py-2 border border-border-strong rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-red focus:border-transparent"
               placeholder="••••••••"
             />
+            {isRegister && (
+              <p className="mt-1 text-xs text-content-faint">{t('login.passwordPolicy')}</p>
+            )}
           </div>
 
           {isRegister && (
@@ -240,7 +244,7 @@ export default function Login() {
                 value={repeated}
                 onChange={(e) => setRepeated(e.target.value)}
                 required
-                minLength={8}
+                minLength={12}
                 autoComplete="new-password"
                 className="w-full px-3 py-2 border border-border-strong rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-red focus:border-transparent"
                 placeholder="••••••••"
@@ -254,7 +258,7 @@ export default function Login() {
           <button
             type="submit"
             disabled={loading || (isRegister && (mismatched || nameWithSpace || repeated.length === 0))}
-            className="w-full bg-brand-red hover:bg-brand-red-dark text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50"
+            className="w-full bg-brand-navy hover:bg-brand-navy-light text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50"
           >
             {loading
               ? t('login.submitting')
@@ -400,7 +404,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading || resetMismatch || newPasswordRepeat.length === 0}
-              className="w-full bg-brand-red hover:bg-brand-red-dark text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50"
+              className="w-full bg-brand-navy hover:bg-brand-navy-light text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50"
             >
               {loading ? t('login.submitting') : t('login.resetSubmit')}
             </button>

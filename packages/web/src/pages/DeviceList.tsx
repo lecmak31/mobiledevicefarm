@@ -132,6 +132,10 @@ export default function DeviceList() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  // Platform ('all' | 'android' | 'ios') and OS version filters. Both are
+  // device attributes we already have, so they filter client-side.
+  const [platformFilter, setPlatformFilter] = useState<string>('all');
+  const [osFilter, setOsFilter] = useState<string>('all');
   /**
    * "Manages devices", not "is named admin": the same rule still decides if a
    * hardware-caretaker role is added later.
@@ -304,6 +308,12 @@ export default function DeviceList() {
     }
   }
 
+  // OS label matching the "System" column: "iOS 27.0" / "Android 16".
+  // Anything that isn't iOS is shown as Android, same as the row rendering.
+  function osLabel(d: Device): string {
+    return `${d.platform === 'ios' ? 'iOS' : 'Android'} ${d.osVersion ?? '?'}`;
+  }
+
   const filtered = devices.filter((d) => {
     // Hiding only applies to the "all" view. Clicking the Offline tab
     // is an explicit request to see those phones, so it beats hiding —
@@ -314,6 +324,13 @@ export default function DeviceList() {
     if (statusFilter !== 'all' && statusFilter !== 'retired' && d.status !== statusFilter) {
       return false;
     }
+    // Platform: 'ios' vs everything else (matches the Android/iOS row label).
+    if (platformFilter !== 'all') {
+      const isIos = d.platform === 'ios';
+      if (platformFilter === 'ios' ? !isIos : isIos) return false;
+    }
+    // OS: by the same label shown in the System column.
+    if (osFilter !== 'all' && osLabel(d) !== osFilter) return false;
     if (!filter) return true;
     const q = filter.toLowerCase();
     const customName = d.metadata?.customName as string | undefined;
@@ -336,7 +353,25 @@ export default function DeviceList() {
     online: devices.filter((d) => d.status === 'online').length,
     busy: devices.filter((d) => d.status === 'busy').length,
     offline: devices.filter((d) => d.status === 'offline').length,
+    android: devices.filter((d) => d.platform !== 'ios').length,
+    ios: devices.filter((d) => d.platform === 'ios').length,
   };
+
+  // Systems present for the chosen platform — the "System" dropdown options.
+  // Sorted naturally so versions read 9, 10, 16 (as plain strings: 10, 16, 9).
+  const osOptions = Array.from(
+    new Set(
+      devices
+        .filter((d) =>
+          platformFilter === 'all'
+            ? true
+            : platformFilter === 'ios'
+              ? d.platform === 'ios'
+              : d.platform !== 'ios'
+        )
+        .map(osLabel)
+    )
+  ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
   function statusLabel(status: string): string {
     if (status === 'online') return t('devices.statusOnline');
@@ -357,7 +392,7 @@ export default function DeviceList() {
               {t('devices.viewOnly', { role: user?.role ?? '' })}
             </p>
           )}
-          <div className="flex gap-3 mt-1">
+          <div className="flex flex-wrap items-center gap-3 mt-1">
             {[
               { key: 'all', label: `${t('common.all')} (${counts.total})`, color: '' },
               { key: 'online', label: `${t('devices.countOnline')} (${counts.online})`, color: 'text-ok-content' },
@@ -425,6 +460,46 @@ export default function DeviceList() {
                 {t('devices.showOffline', { count: String(counts.offline) })}
               </button>
             )}
+
+            {/* Platform + OS — orthogonal to status. Both attributes already ride
+                on the device, so the filter is client-side and needs no new API. */}
+            <span className="w-px h-4 self-center bg-border-subtle" aria-hidden="true" />
+            <span className="text-xs text-content-faint">{t('devices.platform')}</span>
+            {[
+              { key: 'all', label: t('common.all') },
+              { key: 'android', label: `Android (${counts.android})` },
+              { key: 'ios', label: `iOS (${counts.ios})` },
+            ].map((p) => (
+              <button
+                key={p.key}
+                onClick={() => {
+                  setPlatformFilter(p.key);
+                  // OS options depend on the platform, so a stale pick would
+                  // silently show nothing — reset it when the platform changes.
+                  setOsFilter('all');
+                }}
+                className={`text-xs font-medium px-2 py-0.5 rounded transition-colors ${
+                  platformFilter === p.key
+                    ? 'bg-brand-navy text-white'
+                    : 'text-content-muted hover:bg-surface-raised'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+            <select
+              value={osFilter}
+              onChange={(e) => setOsFilter(e.target.value)}
+              aria-label={t('devices.colOs')}
+              className="text-xs border border-border-strong rounded px-2 py-1 bg-surface text-content focus:outline-none focus:ring-2 focus:ring-brand-red"
+            >
+              <option value="all">{t('devices.allSystems')}</option>
+              {osOptions.map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
@@ -499,7 +574,7 @@ export default function DeviceList() {
                 const rowProps = clickable
                   ? {
                       className:
-                        'hover:bg-brand-red/5 cursor-pointer transition-colors',
+                        'hover:bg-surface-raised cursor-pointer transition-colors',
                       onClick: () =>
                         navigate(
                           device.platform === 'ios'
@@ -513,9 +588,9 @@ export default function DeviceList() {
                   <tr key={device.id} {...rowProps}>
                     <td className="px-4 py-2.5">
                       <span className={`inline-block w-2.5 h-2.5 rounded-full ${
-                        device.status === 'online' ? 'bg-green-500' :
-                        device.status === 'busy' ? 'bg-yellow-500' :
-                        'bg-gray-300'
+                        device.status === 'online' ? 'bg-ok-content' :
+                        device.status === 'busy' ? 'bg-warn-content' :
+                        'bg-border-strong'
                       }`} />
                     </td>
                     <td className="px-4 py-2.5">

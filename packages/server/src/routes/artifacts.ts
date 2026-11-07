@@ -59,7 +59,7 @@ const artifactRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (!artifact) {
-        return reply.status(404).send({ error: 'Artefakt nie znaleziony' });
+        return reply.status(404).send({ error: 'Artefakt nie znaleziony', code: 'artifact_not_found' });
       }
 
       // Each artifact kind sits on the provider under a different route and
@@ -90,7 +90,7 @@ const artifactRoutes: FastifyPluginAsync = async (fastify) => {
       };
       const source = sources[artifact.kind];
       if (!source) {
-        return reply.status(404).send({ error: 'Nieznany rodzaj artefaktu' });
+        return reply.status(404).send({ error: 'Nieznany rodzaj artefaktu', code: 'unknown_artifact_kind' });
       }
 
       // The file sits on the device's provider (iOS/Android); providerBaseFor
@@ -105,6 +105,7 @@ const artifactRoutes: FastifyPluginAsync = async (fastify) => {
         // back an empty file.
         return reply.status(410).send({
           error: 'Plik artefaktu nie jest już dostępny na providerze',
+          code: 'artifact_file_gone',
         });
       }
 

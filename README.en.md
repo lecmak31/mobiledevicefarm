@@ -5,7 +5,9 @@
 A phone farm: screen mirroring and control from the browser, device assignment
 to teams, bookings, usage log and session artifacts.
 
-<!-- TODO: screenshot or GIF of the device preview -->
+![Live preview and control of an Android phone from the browser](docs/img/demo.gif)
+
+<sub>Higher quality recording: [docs/img/demo.mp4](docs/img/demo.mp4)</sub>
 
 ## What it does
 
@@ -24,6 +26,30 @@ to teams, bookings, usage log and session artifacts.
 - **Password reset** at login — by an admin-issued code or by email.
 - **Audit log**, health alerts (battery, temperature, offline) and USB
   connection diagnostics.
+
+## Screenshots
+
+### Farm
+
+| | |
+|---|---|
+| ![Device list](docs/img/devices.webp) **Devices** — status, platform and OS filters | ![Dashboard](docs/img/dashboard.webp) **Dashboard** — fleet health, usage, alerts |
+| ![Bookings](docs/img/bookings.webp) **Bookings** — reserve a device on a timeline | ![Session artifacts](docs/img/artifacts.webp) **Artifacts** — logcat and crashes from each session |
+
+### Android phone
+
+| | |
+|---|---|
+| ![Tools](docs/img/android-tools.webp) **Tools** — keys, URL, text, screenshot, screen recording, clipboard | ![Device](docs/img/android-device.webp) **Device** — battery, memory, storage, network |
+| ![Accessibility](docs/img/android-accessibility.webp) **Accessibility** — TalkBack, font and display size, colour correction | ![Shell](docs/img/android-shell.webp) **Shell** — `adb shell` from the browser |
+| ![Logcat](docs/img/android-logcat.webp) **Logcat** — live log with levels highlighted | ![Remote debug](docs/img/android-remote-debug.webp) **Remote debug** — `adb connect`, port forwarding |
+
+### iPhone
+
+| | |
+|---|---|
+| ![iOS tools](docs/img/ios-tools.webp) **Tools** — buttons, Control Center, screenshot, recording | ![iOS device](docs/img/ios-device.webp) **Device** — battery, storage, hardware |
+| ![iOS logs](docs/img/ios-logs.webp) **Logs** — live syslog | ![Login](docs/img/login.webp) **Sign in** |
 
 ## Platform support
 
@@ -159,6 +185,15 @@ The script bumps the number, inserts a draft entry into
 [CHANGELOG.md](CHANGELOG.md) (a raw commit list as a starting point), commits
 and tags. The draft has to be rewritten: a commit list can be generated, but
 the answer to "what to expect from the update" is written by a human.
+
+Deploying and rolling back:
+
+```bash
+./ops/deploy.sh v0.5.0      # builds aside, backs up the DB, migrates, switches; reverts on its own if unhealthy
+./ops/rollback.sh           # back to the previous version in seconds
+```
+
+Details, migration rules and restoring data (Polish): [docs/wersjonowanie.md](docs/wersjonowanie.md).
 
 The farm has **one version number** — packages deploy together, so separate
 numbers would always be equal. The number marks a deployment, not a contract;

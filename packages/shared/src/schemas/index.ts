@@ -52,11 +52,9 @@ export const signupSchema = z.object({
     // The name is used for logging in, so it must be unambiguous and typeable on
     // a phone keyboard. Spaces and decorative characters turn it into a puzzle.
     .regex(/^[a-zA-Z0-9._-]+$/, 'Dozwolone są litery, cyfry, kropka, kreska i podkreślenie'),
-  // SELF-registration — the password is the registrant's choice; stays min 8 (as
-  // before). The consistent, stronger policy (min 12 + blocklist) applies where
-  // the password is assigned by SOMEONE ELSE: admin (register/set) and reset —
-  // see `strongPassword`.
-  password: z.string().min(8).max(128),
+  // Same policy as every other way to set a password (min 12 + blocklist): signup
+  // is open by default, and a farm account is shell access to real phones.
+  password: strongPassword,
 });
 
 export const registerSchema = z.object({

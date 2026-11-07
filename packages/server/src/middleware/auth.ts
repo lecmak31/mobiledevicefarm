@@ -44,7 +44,7 @@ export async function authenticate(
   }
 
   if (!token) {
-    return reply.status(401).send({ error: 'Authentication required' });
+    return reply.status(401).send({ error: 'Authentication required', code: 'auth_required' });
   }
 
   // Try JWT first
@@ -61,7 +61,7 @@ export async function authenticate(
   }
 
   if (!payload) {
-    return reply.status(401).send({ error: 'Invalid or expired token' });
+    return reply.status(401).send({ error: 'Invalid or expired token', code: 'invalid_token' });
   }
 
   request.user = payload;

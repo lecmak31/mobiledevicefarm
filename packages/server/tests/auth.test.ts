@@ -168,6 +168,39 @@ describe('Auth Routes (integration)', () => {
       });
 
       expect(res.statusCode).toBe(409);
+      const body = JSON.parse(res.body);
+      expect(body.code).toBe('email_taken');
+      // Older clients still read the sentence.
+      expect(body.error).toBe('User with this email already exists');
+    });
+
+    it('rejects a duplicate account name with a translatable code', async () => {
+      const register = (email: string) =>
+        app.inject({
+          method: 'POST',
+          url: '/api/v1/auth/register',
+          headers: { authorization: `Bearer ${adminToken}` },
+          payload: { email, name: 'Duplikat', password: 'securePassword123' },
+        });
+      expect((await register('first@example.com')).statusCode).toBe(201);
+
+      const res = await register('second@example.com');
+      expect(res.statusCode).toBe(409);
+      expect(JSON.parse(res.body)).toMatchObject({
+        code: 'name_taken',
+        error: 'Ta nazwa jest już zajęta',
+      });
+    });
+
+    it('rejects an unknown role with a code', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/register',
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { email: 'role@example.com', name: 'Role', password: 'securePassword123', role: 'nope' },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(JSON.parse(res.body).code).toBe('unknown_role');
     });
 
     it('rejects weak password', async () => {

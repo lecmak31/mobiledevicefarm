@@ -43,7 +43,7 @@ describe('Nadanie hasła przez administratora', () => {
     await app.inject({
       method: 'POST',
       url: '/api/v1/auth/signup',
-      payload: { email: 'anna@example.com', name: 'anna', password: 'stareHaslo8' },
+      payload: { email: 'anna@example.com', name: 'anna', password: 'StareHaslo2026Dobre' },
     });
     const [account] = await db.select().from(users).where(eq(users.email, 'anna@example.com'));
     accountId = account.id;
@@ -61,7 +61,7 @@ describe('Nadanie hasła przez administratora', () => {
     expect((await setPassword(accountId, NEW_PASSWORD)).statusCode).toBe(200);
 
     expect((await login('anna', NEW_PASSWORD)).statusCode).toBe(200);
-    expect((await login('anna', 'stareHaslo8')).statusCode).toBe(401);
+    expect((await login('anna', 'StareHaslo2026Dobre')).statusCode).toBe(401);
   });
 
   it('wymusza zmianę przy najbliższym logowaniu', async () => {
@@ -89,7 +89,7 @@ describe('Nadanie hasła przez administratora', () => {
   });
 
   it('nie nadaje hasła komuś bez uprawnień', async () => {
-    const token = JSON.parse((await login('anna', 'stareHaslo8')).body).accessToken;
+    const token = JSON.parse((await login('anna', 'StareHaslo2026Dobre')).body).accessToken;
     expect((await setPassword(accountId, 'noweHaslo8', token)).statusCode).toBe(403);
   });
 

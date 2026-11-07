@@ -1,3 +1,6 @@
+import { translateServerError } from './i18n/index.js';
+import type { Vars } from './i18n/index.js';
+
 const API_BASE = '/api/v1';
 
 /** One violation from the automatic screen audit — see `android/a11y-audit.ts`. */
@@ -5,7 +8,10 @@ export interface Violation {
   rule: string;
   severity: 'error' | 'warning' | 'suspected';
   criterion: string;
+  /** Polish sentence from the engine; the UI translates `rule` + `params` instead. */
   description: string;
+  /** Absent from providers older than the translated audit. */
+  params?: Record<string, string | number>;
   element: string;
   rect: { x1: number; y1: number; x2: number; y2: number };
 }
@@ -117,14 +123,32 @@ export class ApiError extends Error {
   }
 }
 
-/** Extracts a readable message from the server response. */
+/** Only string/number values may be interpolated into a translated sentence. */
+function errorParams(raw: unknown): Vars | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const params: Vars = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === 'string' || typeof value === 'number') params[key] = value;
+  }
+  return params;
+}
+
+/**
+ * Extracts a readable message from the server response. A known `code` is
+ * translated to the UI language — the server's `error` is a sentence in one
+ * fixed language.
+ */
 function describeError(text: string): { message: string; body?: Record<string, unknown> } {
   try {
     const body = JSON.parse(text) as Record<string, unknown>;
-    const message =
+    const fallback =
       (typeof body.error === 'string' && body.error) ||
       (typeof body.message === 'string' && body.message) ||
       text;
+    const message =
+      typeof body.code === 'string'
+        ? translateServerError(body.code, errorParams(body.params), fallback)
+        : fallback;
     return { message, body };
   } catch {
     // The response isn't JSON — e.g. a proxy server error.

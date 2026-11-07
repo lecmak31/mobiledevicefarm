@@ -5,7 +5,7 @@ import { eq, isNull } from 'drizzle-orm';
 import { db } from '../src/db/client.js';
 import { resetDatabase, commonPoolId } from './helpers/db.js';
 import { createUser } from './helpers/users.js';
-import { devices, deviceAlerts, deviceSessions, appSettings } from '../src/db/schema.js';
+import { devices, deviceAlerts, deviceSessions, appSettings, devicePools, teams } from '../src/db/schema.js';
 import { evaluateDeviceAlerts, listOpenAlerts } from '../src/services/device-alerts.service.js';
 
 /**
@@ -224,6 +224,43 @@ describe('Ostrzeżenia o stanie farmy', () => {
     expect(alerts).toHaveLength(1);
     expect(alerts[0].serial).toBeTruthy();
     expect(alerts[0].model).toBe('Galaxy A34');
+  });
+
+  /**
+   * Alerts carry serial and model, so they must follow the same visibility as
+   * the device list — otherwise the dashboard reveals someone else's shelf.
+   */
+  it('pokazuje ostrzeżenia tylko o telefonach, które dana osoba widzi', async () => {
+    const silent = { lastHeartbeat: new Date(Date.now() - 30 * 60_000) };
+    const [team] = await db.insert(teams).values({ name: 'Inny zespół' }).returning();
+    const [otherPool] = await db.insert(devicePools).values({ name: 'Cudza pula', teamId: team.id }).returning();
+    // One provider each: two silent phones on one provider merge into a provider alert.
+    await makeDevice({ ...silent, serial: 'SER-WSPOLNY', providerId: 'p-a' });
+    await makeDevice({ ...silent, serial: 'SER-KWARANTANNA', providerId: 'p-b', poolId: null });
+    await makeDevice({ ...silent, serial: 'SER-CUDZY', providerId: 'p-c', poolId: otherPool.id });
+    await createUser(
+      { email: 'boss@example.com', name: 'Boss', password: 'securePassword123' },
+      { role: 'admin' }
+    );
+    await evaluateDeviceAlerts();
+
+    const serialsFor = async (email: string) => {
+      const login = await app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/login',
+        payload: { email, password: 'securePassword123' },
+      });
+      const res = await app.inject({
+        method: 'GET',
+        url: '/api/v1/alerts',
+        headers: { authorization: `Bearer ${JSON.parse(login.body).accessToken}` },
+      });
+      expect(res.statusCode).toBe(200);
+      return JSON.parse(res.body).alerts.map((a: { serial: string }) => a.serial).sort();
+    };
+
+    expect(await serialsFor('qa@example.com')).toEqual(['SER-WSPOLNY']);
+    expect(await serialsFor('boss@example.com')).toEqual(['SER-CUDZY', 'SER-KWARANTANNA', 'SER-WSPOLNY']);
   });
 
   /**

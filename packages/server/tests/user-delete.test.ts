@@ -67,7 +67,7 @@ describe('Usuwanie konta', () => {
 
   it('zwalnia adres i nazwę, więc można założyć konto na nowo', async () => {
     // This is the whole difference from deactivation and the reason it exists.
-    await register({ email: 'anna@example.com', name: 'anna', password: 'mojeHaslo8' });
+    await register({ email: 'anna@example.com', name: 'anna', password: 'MojeHaslo2026Dobre' });
     const [account] = await db.select().from(users).where(eq(users.email, 'anna@example.com'));
 
     expect((await remove(account.id)).statusCode).toBe(200);
@@ -75,13 +75,13 @@ describe('Usuwanie konta', () => {
     const again = await register({
       email: 'anna@example.com',
       name: 'anna',
-      password: 'inneHaslo8',
+      password: 'InneHaslo2026Dobre',
     });
     expect(again.statusCode).toBe(201);
   });
 
   it('znika z listy kont', async () => {
-    await register({ email: 'anna@example.com', name: 'anna', password: 'mojeHaslo8' });
+    await register({ email: 'anna@example.com', name: 'anna', password: 'MojeHaslo2026Dobre' });
     const [account] = await db.select().from(users).where(eq(users.email, 'anna@example.com'));
     await remove(account.id);
 
@@ -91,7 +91,7 @@ describe('Usuwanie konta', () => {
   });
 
   it('zostawia wiersz w bazie, żeby historia miała się do czego odwołać', async () => {
-    await register({ email: 'anna@example.com', name: 'anna', password: 'mojeHaslo8' });
+    await register({ email: 'anna@example.com', name: 'anna', password: 'MojeHaslo2026Dobre' });
     const [account] = await db.select().from(users).where(eq(users.email, 'anna@example.com'));
     await remove(account.id);
 
@@ -114,7 +114,7 @@ describe('Usuwanie konta', () => {
   it('nie usuwa konta, które trzyma urządzenie', async () => {
     // Phone cleanup happens on session release — deleting the account would
     // leave the device busy and holding someone else's data.
-    await register({ email: 'anna@example.com', name: 'anna', password: 'mojeHaslo8' });
+    await register({ email: 'anna@example.com', name: 'anna', password: 'MojeHaslo2026Dobre' });
     const [account] = await db.select().from(users).where(eq(users.email, 'anna@example.com'));
 
     const { deviceSessions, devices } = await import('../src/db/schema.js');

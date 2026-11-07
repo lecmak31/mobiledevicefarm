@@ -16,8 +16,29 @@ import { writeAuditLog } from '../services/audit.service.js';
 import { updateUserSchema, setPasswordSchema } from '@mdf/shared';
 import { hashPassword, bumpPasswordEpoch, issueResetCode } from '../services/auth.service.js';
 
+/*
+  `user:manage` belongs to the admin role. Without these two checks an admin could
+  take over a super-admin (password, reset code), remove one, or promote itself.
+*/
+const SUPER_ADMIN = 'super-admin';
+
+function forbidSuperAdminTarget(actorRole: string, targetRole: string | undefined) {
+  return actorRole !== SUPER_ADMIN && targetRole === SUPER_ADMIN
+    ? { error: 'Only a super-admin can manage a super-admin account', code: 'super_admin_protected' }
+    : null;
+}
+
+export function forbidRoleGrant(actorRole: string, requestedRole: string | undefined) {
+  return actorRole !== SUPER_ADMIN && requestedRole === SUPER_ADMIN
+    ? { error: 'Only a super-admin can grant the super-admin role', code: 'role_not_allowed' }
+    : null;
+}
+
 const userRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', authenticate);
+
+  const targetRole = async (id: string) =>
+    (await db.select({ role: users.role }).from(users).where(eq(users.id, id)).limit(1))[0]?.role;
 
   // GET /api/v1/users — list users (requires user:view)
   fastify.get(
@@ -55,9 +76,16 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
       if (!parsed.success) {
         return reply.status(400).send({
           error: 'Validation failed',
+          code: 'validation_failed',
           details: parsed.error.flatten().fieldErrors,
         });
       }
+
+      const actorRole = request.user!.role;
+      const denied =
+        forbidRoleGrant(actorRole, parsed.data.role) ??
+        forbidSuperAdminTarget(actorRole, await targetRole(request.params.id));
+      if (denied) return reply.status(403).send(denied);
 
       const updateData: Record<string, unknown> = {
         updatedAt: new Date(),
@@ -81,7 +109,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
         });
 
       if (!updated) {
-        return reply.status(404).send({ error: 'User not found' });
+        return reply.status(404).send({ error: 'User not found', code: 'user_not_found' });
       }
 
       return reply.send({ user: updated });
@@ -112,6 +140,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
       if (id === request.user!.sub) {
         return reply.status(400).send({
           error: 'Własne hasło zmienia się na ekranie zmiany hasła',
+          code: 'own_password_via_change_screen',
         });
       }
 
@@ -119,6 +148,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
       if (!parsed.success) {
         return reply.status(400).send({
           error: 'Validation failed',
+          code: 'validation_failed',
           details: parsed.error.flatten().fieldErrors,
         });
       }
@@ -130,8 +160,10 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
         .limit(1);
 
       if (!account) {
-        return reply.status(404).send({ error: 'User not found' });
+        return reply.status(404).send({ error: 'User not found', code: 'user_not_found' });
       }
+      const deniedTarget = forbidSuperAdminTarget(request.user!.role, await targetRole(id));
+      if (deniedTarget) return reply.status(403).send(deniedTarget);
 
       const now = new Date();
       await db
@@ -174,8 +206,10 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
         .where(and(eq(users.id, id), isNull(users.deletedAt)))
         .limit(1);
       if (!account) {
-        return reply.status(404).send({ error: 'User not found' });
+        return reply.status(404).send({ error: 'User not found', code: 'user_not_found' });
       }
+      const deniedTarget = forbidSuperAdminTarget(request.user!.role, await targetRole(id));
+      if (deniedTarget) return reply.status(403).send(deniedTarget);
       const code = await issueResetCode(id);
       await writeAuditLog({
         userId: request.user!.sub,
@@ -209,7 +243,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
       const id = request.params.id;
 
       if (id === request.user!.sub) {
-        return reply.status(400).send({ error: 'Nie można usunąć własnego konta' });
+        return reply.status(400).send({ error: 'Nie można usunąć własnego konta', code: 'cannot_delete_self' });
       }
 
       const [account] = await db
@@ -219,8 +253,10 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
         .limit(1);
 
       if (!account) {
-        return reply.status(404).send({ error: 'User not found' });
+        return reply.status(404).send({ error: 'User not found', code: 'user_not_found' });
       }
+      const deniedTarget = forbidSuperAdminTarget(request.user!.role, await targetRole(id));
+      if (deniedTarget) return reply.status(403).send(deniedTarget);
 
       /*
         An account holding a phone would leave it occupied and uncleaned —
@@ -237,6 +273,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
       if (heldDevice) {
         return reply.status(409).send({
           error: 'To konto trzyma urządzenie — najpierw je zwolnij',
+          code: 'user_holds_device',
         });
       }
 

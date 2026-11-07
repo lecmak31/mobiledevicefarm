@@ -51,7 +51,10 @@ export interface Violation {
   severity: Severity;
   /** WCAG 2.2 criterion this relates to. */
   criterion: string;
+  /** Polish sentence, kept for older clients; the UI renders `rule` + `params` in its own language. */
   description: string;
+  /** Values the description is built from, for translation (e.g. `{ ratio: 2.9 }`). */
+  params?: Record<string, string | number>;
   element: string;
   rect: Rect;
 }
@@ -198,6 +201,7 @@ export const RULES: Rule[] = [
           severity: 'warning' as Severity,
           criterion: 'WCAG 4.1.2',
           description: `Pole ma opis dla czytnika „${w.description}", ale TalkBack na polu edytowalnym czyta wpisaną treść, nie opis — etykieta się nie ogłosi. Użyj podpowiedzi (hint) albo etykiety obok pola.`,
+          params: { description: w.description },
           element: elementName(w),
           rect: w.rect,
         })),
@@ -220,6 +224,11 @@ export const RULES: Rule[] = [
           description: `Cel dotykowy ${Math.round(width(w.rect) / naDp)}×${Math.round(
             height(w.rect) / naDp
           )} dp, poniżej zalecanych ${MIN_TARGET_DP}×${MIN_TARGET_DP} dp.`,
+          params: {
+            width: Math.round(width(w.rect) / naDp),
+            height: Math.round(height(w.rect) / naDp),
+            min: MIN_TARGET_DP,
+          },
           element: elementName(w),
           rect: w.rect,
         }));
@@ -254,6 +263,7 @@ export const RULES: Rule[] = [
               severity: 'warning' as Severity,
               criterion: 'WCAG 2.4.6',
               description: `Na ekranie jest ${external.length} klikalnych elementów o tej samej nazwie „${e}" — słuchając, nie da się ich rozróżnić.`,
+              params: { count: external.length, label: e },
               element: elementName(nodes[i]),
               rect: nodes[i].rect,
             }))
@@ -265,6 +275,7 @@ export const RULES: Rule[] = [
             severity: 'warning' as Severity,
             criterion: 'WCAG 4.1.2',
             description: `Klikalny element zawiera drugi klikalny o tej samej nazwie „${e}" — czytnik ogłosi to dwa razy, a dotknięcie trafi w zależności od miejsca w co innego.`,
+            params: { label: e },
             element: elementName(nodes[i]),
             rect: nodes[i].rect,
           });
@@ -287,6 +298,7 @@ export const RULES: Rule[] = [
           severity: 'warning' as Severity,
           criterion: 'WCAG 1.1.1',
           description: `Nazwa „${label(w)}" powtarza rodzaj elementu — czytnik i tak ogłasza go sam, więc człowiek usłyszy „przycisk przycisk".`,
+          params: { label: label(w) },
           element: elementName(w),
           rect: w.rect,
         })),
@@ -301,6 +313,7 @@ export const RULES: Rule[] = [
           severity: 'warning' as Severity,
           criterion: 'WCAG 1.4.4, 1.4.10',
           description: `Napis „${w.text}" nie zmieścił się i został ucięty. Przy powiększonej czcionce zniknie go jeszcze więcej.`,
+          params: { text: w.text },
           element: elementName(w),
           rect: w.rect,
         })),
@@ -351,6 +364,7 @@ export const RULES: Rule[] = [
               severity: (result.ratio < 3 ? 'error' : 'suspected') as Severity,
               criterion: 'WCAG 1.4.3',
               description: `Kontrast tekstu około ${result.ratio.toFixed(1)}:1 przy wymaganych 4,5:1 (3:1 dla dużego tekstu). Liczony z pikseli, więc na tle ze zdjęciem lub gradientem bywa mylący.`,
+              params: { ratio: Math.round(result.ratio * 10) / 10 },
               element: elementName(w),
               rect: w.rect,
             },
@@ -388,6 +402,7 @@ export const RULES: Rule[] = [
               severity: 'warning' as Severity,
               criterion: 'WCAG 1.4.11',
               description: `Kontrast ikony około ${result.ratio.toFixed(1)}:1 przy wymaganych 3:1. Liczony z pikseli, więc na kolorowej grafice albo na zdjęciu bywa mylący.`,
+              params: { ratio: Math.round(result.ratio * 10) / 10 },
               element: elementName(w),
               rect: w.rect,
             },

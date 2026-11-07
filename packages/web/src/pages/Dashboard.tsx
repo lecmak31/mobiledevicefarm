@@ -34,6 +34,7 @@ interface TopDevicesData {
     serial: string;
     model: string | null;
     osVersion: string | null;
+    platform?: string | null;
     formFactor: 'tablet' | 'phone' | null;
     sessionCount: number;
     totalDurationHours: number;
@@ -74,7 +75,7 @@ interface FleetHealthData {
 
 interface CompositionData {
   byModel: { label: string | null; count: number }[];
-  byOs: { label: string | null; count: number }[];
+  byOs: { label: string | null; platform?: string | null; count: number }[];
 }
 
 /**
@@ -222,7 +223,7 @@ export default function Dashboard() {
               >
                 <span
                   className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${
-                    a.severity === 'critical' ? 'bg-red-500' : 'bg-amber-400'
+                    a.severity === 'critical' ? 'bg-danger-content' : 'bg-warn-content'
                   }`}
                   aria-hidden="true"
                 />
@@ -419,7 +420,7 @@ export default function Dashboard() {
               <DistributionList
                 title={t('dash.byOs')}
                 items={composition.byOs.map((r) => ({
-                  label: r.label ? t('dash.androidVer', { ver: r.label }) : t('dash.unknown'),
+                  label: r.label ? t(r.platform === 'ios' ? 'dash.iosVer' : 'dash.androidVer', { ver: r.label }) : t('dash.unknown'),
                   count: r.count,
                 }))}
               />
@@ -499,7 +500,7 @@ export default function Dashboard() {
                       <span className="text-xs font-mono text-content-faint truncate">{d.serial}</span>
                       {d.osVersion && (
                         <span className="text-xs text-content-faint whitespace-nowrap">
-                          {t('dash.androidVer', { ver: d.osVersion })}
+                          {t(d.platform === 'ios' ? 'dash.iosVer' : 'dash.androidVer', { ver: d.osVersion })}
                         </span>
                       )}
                     </div>

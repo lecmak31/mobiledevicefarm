@@ -74,7 +74,9 @@ Released v$NEXT.
 
   To do:        rewrite the CHANGELOG.md skeleton into a description of effects
   Push:         git push && git push --tags
-  On machine:   git pull && ./ops/install.sh
+  On machine:   git fetch --tags && ./ops/deploy.sh v$NEXT
+                (builds aside, backs up the DB, switches; health-checked, auto-reverts)
+  Back:         ./ops/rollback.sh
   Check:        curl -s http://localhost:28001/healthz
 
 After deploy the server and provider must report the same version — on a

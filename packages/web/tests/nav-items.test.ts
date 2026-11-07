@@ -5,6 +5,7 @@ import {
   HIDEABLE_ITEMS,
   visibleNavItems,
   isHiddenPath,
+  isAdminOnlyPath,
 } from '../src/components/layout/nav-items.js';
 
 /**
@@ -75,5 +76,17 @@ describe('Zakładki paska nawigacji', () => {
   it('nie myli ścieżek o wspólnym początku', () => {
     // Hiding '/settings/tokens' must not hide '/settings/farm'.
     expect(isHiddenPath('/settings/farm', ['/settings/tokens'])).toBe(false);
+  });
+
+  // The route guard reads the same list as the bar: an admin-only tab can't be
+  // reached by URL either.
+  it('rozpoznaje ścieżki tylko dla administratora (z podstronami)', () => {
+    for (const path of ['/admin/users', '/admin/teams', '/admin/pools', '/audit', '/feedback']) {
+      expect(isAdminOnlyPath(path)).toBe(true);
+    }
+    expect(isAdminOnlyPath('/admin/users/123')).toBe(true);
+    for (const path of ['/', '/bookings', '/artifacts', '/settings/farm', '/settings/tokens', '/auditorium']) {
+      expect(isAdminOnlyPath(path)).toBe(false);
+    }
   });
 });

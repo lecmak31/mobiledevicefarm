@@ -23,7 +23,7 @@ import { I18nProvider } from './lib/i18n/index.js';
 import { ThemeProvider } from './lib/theme.js';
 import { SettingsProvider, useHiddenNav } from './lib/settings-context.js';
 import { NavGuardProvider } from './lib/nav-guard.js';
-import { isHiddenPath } from './components/layout/nav-items.js';
+import { isAdminOnlyPath, isHiddenPath } from './components/layout/nav-items.js';
 import { useT } from './lib/i18n/index.js';
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -60,7 +60,13 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 function HiddenRouteGuard({ children }: { children: ReactNode }) {
   const hidden = useHiddenNav();
   const location = useLocation();
+  const { user } = useAuth();
   if (isHiddenPath(location.pathname, hidden)) {
+    return <Navigate to="/" replace />;
+  }
+  // Admin screens typed in by URL showed their forms to anyone; the API then said 403.
+  const isAdmin = user?.role === 'admin' || user?.role === 'super-admin';
+  if (!isAdmin && isAdminOnlyPath(location.pathname)) {
     return <Navigate to="/" replace />;
   }
   return <>{children}</>;

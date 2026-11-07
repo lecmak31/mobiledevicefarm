@@ -81,6 +81,32 @@ describe('Objawy problemów z połączeniem', () => {
     expect(returned.connectionState).toBe('device');
   });
 
+  /**
+   * A reboot makes the provider publish `device → offline` and `offline → removed`
+   * in the same millisecond. The subscriber doesn't await one message before the
+   * next, so the last one published must still be the one that sticks.
+   */
+  it('przy przejściach w tej samej chwili zostaje ostatni opublikowany stan', async () => {
+    await db.insert(devices).values({
+      serial: 'SER-REBOOT',
+      model: 'Test',
+      manufacturer: 'Test',
+      androidVersion: '14',
+      status: 'available',
+      poolId: await commonPoolId(),
+    });
+
+    for (let round = 0; round < 20; round++) {
+      const last = round % 2 === 0 ? 'removed' : 'device';
+      await Promise.all([
+        handleTransition({ serial: 'SER-REBOOT', from: 'device', to: 'offline' }),
+        handleTransition({ serial: 'SER-REBOOT', from: 'offline', to: last }),
+      ]);
+      const [row] = await db.select().from(devices).where(eq(devices.serial, 'SER-REBOOT'));
+      expect(row.connectionState, `round ${round}`).toBe(last);
+    }
+  });
+
   it('rozróżnia zniknięcie z magistrali od zawieszonego transportu', async () => {
     await handleTransition({ serial: 'SER1', from: 'device', to: 'removed' });
     await handleTransition({ serial: 'SER1', from: 'device', to: 'removed' });

@@ -62,7 +62,7 @@ describe('Kalendarz rezerwacji', () => {
       onSelectionChange: vi.fn(),
     });
 
-    const selections = container.querySelectorAll('.border-brand-red');
+    const selections = container.querySelectorAll('.border-brand-navy');
     expect(selections).toHaveLength(1);
     // Eight of twenty-four hours is a third of the day.
     const style = (selections[0] as HTMLElement).style;

@@ -21,9 +21,11 @@
     "db:baseline": "pnpm --filter @mdf/server db:baseline",
     "db:check": "pnpm --filter @mdf/server db:check",
     "db:drift": "pnpm --filter @mdf/server db:drift",
-    "check": "pnpm lint && pnpm typecheck && pnpm build && pnpm db:drift && pnpm test",
+    "db:safe": "pnpm --filter @mdf/server db:safe",
+    "check": "pnpm lint && pnpm typecheck && pnpm build && pnpm db:drift && pnpm db:safe && pnpm test",
     "docs:export": "pnpm --filter @mdf/server docs:export",
-    "e2e": "pnpm --filter @mdf/e2e e2e"
+    "e2e": "pnpm --filter @mdf/e2e e2e",
+    "test:gui": "pnpm --filter @mdf/gui-tests test"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

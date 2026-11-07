@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { en } from './en.js';
 import { pl } from './pl.js';
 import type { TranslationKey } from './en.js';
+import { SERVER_ERRORS } from './server-errors.js';
 
 /**
  * UI translations.
@@ -49,6 +50,33 @@ function detectLanguage(): Language {
   return navigator.language?.toLowerCase().startsWith('pl') ? 'pl' : 'en';
 }
 
+/*
+  Language for code outside React (the API client translating server errors).
+  The provider keeps it in sync; before it mounts it is detected the same way.
+*/
+let currentLanguage: Language | null = null;
+
+export function getCurrentLanguage(): Language {
+  return (currentLanguage ??= detectLanguage());
+}
+
+export function setCurrentLanguage(lang: Language): void {
+  currentLanguage = lang;
+}
+
+/**
+ * Sentence for a server error `code` in the current language, `params` filled
+ * in; `fallback` (the server's own `error`) when the code is unknown.
+ */
+export function translateServerError(
+  code: string | undefined,
+  params: Vars | undefined,
+  fallback: string
+): string {
+  const entry = code && Object.hasOwn(SERVER_ERRORS, code) ? SERVER_ERRORS[code] : undefined;
+  return entry ? interpolate(entry[getCurrentLanguage()], params) : fallback;
+}
+
 interface I18nContextValue {
   language: Language;
   setLanguage: (lang: Language) => void;
@@ -58,9 +86,14 @@ interface I18nContextValue {
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>(detectLanguage);
+  const [language, setLanguageState] = useState<Language>(() => {
+    const detected = detectLanguage();
+    setCurrentLanguage(detected);
+    return detected;
+  });
 
   const setLanguage = useCallback((lang: Language) => {
+    setCurrentLanguage(lang);
     setLanguageState(lang);
     try {
       localStorage.setItem(STORAGE_KEY, lang);

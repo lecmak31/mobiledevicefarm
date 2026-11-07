@@ -12,18 +12,50 @@
 
   `data-theme` on <html> is set by ThemeProvider. No attribute means
   automatic mode, driven by `prefers-color-scheme`.
+
+  Palette: "Device Gallery" - warm stone neutrals with a petrol-teal accent.
+  Replaces the old navy+red brand scheme; the accent is a single petrol,
+  danger/states keep their own warm hues.
 */
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
-  /* Brand colors - constant regardless of theme. */
-  --color-brand-red: #DC0032;
-  --color-brand-red-dark: #B80029;
-  --color-brand-navy: #1A1F71;
-  --color-brand-navy-light: #2A2F81;
+  /*
+    Brand / accent - constant regardless of theme.
 
-  --font-family-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    The token NAMES are legacy (navy/red), kept so ~130 existing class uses
+    (`bg-brand-navy`, `focus:ring-brand-red`...) keep working untouched.
+    The VALUES are the new identity:
+      brand-navy  = petrol      -> primary actions (buttons, active nav)
+      brand-red   = terracotta  -> destructive actions + focus rings
+    White text sits on both, so they read on either theme ground.
+  */
+  --color-brand-red: #C24A3C;
+  --color-brand-red-dark: #9A382B;
+  --color-brand-navy: #0E6E66;
+  --color-brand-navy-light: #12857A;
+
+  /*
+    Terminal panes (shell, logcat, remote ADB) stay dark in both themes; warm
+    near-black and the palette's dark-theme state hues instead of gray/neon.
+  */
+  --color-term-bg: #1C1A15;
+  --color-term-raised: #2E2A23;
+  --color-term-text: #E3DDD1;
+  --color-term-muted: #9A9284;
+  --color-term-ok: #84D7A2;
+  --color-term-info: #86C8D2;
+  --color-term-warn: #ECC068;
+  --color-term-err: #ED9183;
+
+  /*
+    Sans carries the UI; display carries the wordmark and big headings.
+    Both name their intended face first and fall back to the system grotesque,
+    so the app is legible before the self-hosted webfonts land.
+  */
+  --font-family-sans: "Hanken Grotesk", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-family-display: "Bricolage Grotesque", "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
 
   /* Semantic tokens - names registered here, values below. */
   --color-canvas: var(--canvas);
@@ -61,33 +93,33 @@
   --color-accent-content: var(--accent-content);
 }
 
-/* Light theme - the default. */
+/* Light theme - the default. Warm stone + petrol. */
 :root {
-  --canvas: #F8FAFC;
-  --surface: #FFFFFF;
-  --surface-raised: #F1F5F9;
-  --border-subtle: #F1F5F9;
-  --border-strong: #CBD5E1;
-  --content: #0F172A;
-  --content-muted: #64748B;
-  --content-faint: #94A3B8;
-  --warn-surface: #FFFBEB;
-  --warn-border: #FDE68A;
-  --warn-content: #92400E;
-  --danger-surface: #FEF2F2;
-  --danger-border: #FECACA;
-  --danger-content: #B91C1C;
-  --ok-surface: #F0FDF4;
-  --ok-border: #BBF7D0;
-  --ok-content: #15803D;
-  --info-surface: #EFF6FF;
-  --info-border: #BFDBFE;
-  --info-content: #1D4ED8;
-  --accent-surface: #FAF5FF;
-  --accent-content: #7E22CE;
+  --canvas: #ECE8E2;
+  --surface: #FBFAF8;
+  --surface-raised: #F1ECE4;
+  --border-subtle: #E7E1D7;
+  --border-strong: #D6CEC1;
+  --content: #26241F;
+  --content-muted: #6A6456;
+  --content-faint: #938C7D;
+  --warn-surface: #F7EFD6;
+  --warn-border: #E6D199;
+  --warn-content: #8F6008;
+  --danger-surface: #F6E3DD;
+  --danger-border: #E8C4BA;
+  --danger-content: #9A382B;
+  --ok-surface: #DFF0E6;
+  --ok-border: #BCE0C9;
+  --ok-content: #1E7A43;
+  --info-surface: #E4EEF0;
+  --info-border: #BFD7DC;
+  --info-content: #2A6F7A;
+  --accent-surface: #EBF3F1;
+  --accent-content: #0A544E;
 
-  --brand-surface: #1A1F71;
-  --brand-content: #FFFFFF;
+  --brand-surface: #FBFAF8;
+  --brand-content: #26241F;
 
   color-scheme: light;
 }
@@ -99,35 +131,35 @@
 */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --canvas: #0B1120;
-    --surface: #131C2E;
-    --surface-raised: #1C2740;
-    --border-subtle: #1E293B;
-    --border-strong: #334155;
-    --content: #E2E8F0;
-    --content-muted: #94A3B8;
-    --content-faint: #64748B;
+    --canvas: #17160F;
+    --surface: #201E19;
+    --surface-raised: #272420;
+    --border-subtle: #322E27;
+    --border-strong: #413C34;
+    --content: #F1EDE4;
+    --content-muted: #B3AC9E;
+    --content-faint: #8A8375;
     /*
       In dark mode a state carries a dimmed background and LIGHT text - the opposite
       of light mode. Flipping only the background would leave dark text on dark.
     */
-    --warn-surface: #2A2113;
+    --warn-surface: #352A14;
     --warn-border: #4D3A17;
-    --warn-content: #FCD34D;
-    --danger-surface: #2C1618;
-    --danger-border: #4C1D22;
-    --danger-content: #FCA5A5;
-    --ok-surface: #12241A;
-    --ok-border: #1C4030;
-    --ok-content: #6EE7B7;
-    --info-surface: #141F35;
-    --info-border: #1E3A5F;
-    --info-content: #93C5FD;
-    --accent-surface: #201733;
-    --accent-content: #D8B4FE;
+    --warn-content: #ECC068;
+    --danger-surface: #3A221C;
+    --danger-border: #532920;
+    --danger-content: #ED9183;
+    --ok-surface: #163023;
+    --ok-border: #214231;
+    --ok-content: #84D7A2;
+    --info-surface: #16292C;
+    --info-border: #264448;
+    --info-content: #86C8D2;
+    --accent-surface: #132724;
+    --accent-content: #83D2CA;
 
-    --brand-surface: #131C2E;
-    --brand-content: #E2E8F0;
+    --brand-surface: #201E19;
+    --brand-content: #F1EDE4;
 
     color-scheme: dark;
   }
@@ -135,34 +167,35 @@
 
 /* Explicit dark-theme choice - wins over the system preference. */
 :root[data-theme="dark"] {
-  --canvas: #0B1120;
-  --surface: #131C2E;
-  --surface-raised: #1C2740;
-  --border-subtle: #1E293B;
-  --border-strong: #334155;
-  --content: #E2E8F0;
-  --content-muted: #94A3B8;
-  --content-faint: #64748B;
+  --canvas: #17160F;
+  --surface: #201E19;
+  --surface-raised: #272420;
+  --border-subtle: #322E27;
+  --border-strong: #413C34;
+  --content: #F1EDE4;
+  --content-muted: #B3AC9E;
+  --content-faint: #8A8375;
   /*
     In dark mode a state carries a dimmed background and LIGHT text - the opposite
     of light mode. Flipping only the background would leave dark text on dark.
   */
-  --warn-surface: #2A2113;
+  --warn-surface: #352A14;
   --warn-border: #4D3A17;
-  --warn-content: #FCD34D;
-  --danger-surface: #2C1618;
-  --danger-border: #4C1D22;
-  --danger-content: #FCA5A5;
-  --ok-surface: #12241A;
-  --ok-border: #1C4030;
-  --ok-content: #6EE7B7;
-  --info-surface: #141F35;
-  --info-border: #1E3A5F;
-  --info-content: #93C5FD;
-  --accent-surface: #201733;
-  --accent-content: #D8B4FE;
-  --brand-surface: #131C2E;
-  --brand-content: #E2E8F0;
+  --warn-content: #ECC068;
+  --danger-surface: #3A221C;
+  --danger-border: #532920;
+  --danger-content: #ED9183;
+  --ok-surface: #163023;
+  --ok-border: #214231;
+  --ok-content: #84D7A2;
+  --info-surface: #16292C;
+  --info-border: #264448;
+  --info-content: #86C8D2;
+  --accent-surface: #132724;
+  --accent-content: #83D2CA;
+
+  --brand-surface: #201E19;
+  --brand-content: #F1EDE4;
 
   color-scheme: dark;
 }

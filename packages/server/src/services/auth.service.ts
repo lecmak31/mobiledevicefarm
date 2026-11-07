@@ -6,7 +6,7 @@ import { db } from '../db/client.js';
 import { users, accessTokens, passwordResetTokens } from '../db/schema.js';
 import { env } from '../config/env.js';
 import type { UserRole } from '@mdf/shared';
-import { checkAdminPassword } from '@mdf/shared';
+import { checkAdminPassword, MIN_ADMIN_PASSWORD_LENGTH } from '@mdf/shared';
 
 export interface JwtPayload {
   sub: string; // user id
@@ -146,7 +146,7 @@ export async function registerUser(
     .limit(1);
 
   if (takenAddress) {
-    throw new AuthError('User with this email already exists', 409);
+    throw new AuthError('User with this email already exists', 409, 'email_taken');
   }
 
   const [takenName] = await db
@@ -156,7 +156,7 @@ export async function registerUser(
     .limit(1);
 
   if (takenName) {
-    throw new AuthError('Ta nazwa jest już zajęta', 409);
+    throw new AuthError('Ta nazwa jest już zajęta', 409, 'name_taken');
   }
 
   const passwordHash = await hashPassword(password);
@@ -207,19 +207,20 @@ export async function loginUser(
     .limit(1);
 
   if (!user) {
-    throw new AuthError('Invalid email or password', 401);
+    throw new AuthError('Invalid email or password', 401, 'invalid_credentials');
   }
 
   if (!user.passwordHash) {
     throw new AuthError(
       'This account uses external authentication (LDAP/OAuth)',
-      400
+      400,
+      'external_auth_account'
     );
   }
 
   const valid = await verifyPassword(user.passwordHash, password);
   if (!valid) {
-    throw new AuthError('Invalid email or password', 401);
+    throw new AuthError('Invalid email or password', 401, 'invalid_credentials');
   }
 
   /**
@@ -232,7 +233,7 @@ export async function loginUser(
    * concrete reason instead of a misleading "wrong password".
    */
   if (!user.isActive) {
-    throw new AuthError('Account is deactivated', 403);
+    throw new AuthError('Account is deactivated', 403, 'account_deactivated');
   }
 
   // Update last login
@@ -282,12 +283,12 @@ export async function refreshAccessToken(
     .limit(1);
 
   if (!user || !user.isActive) {
-    throw new AuthError('User not found or deactivated', 401);
+    throw new AuthError('User not found or deactivated', 401, 'account_unavailable');
   }
 
   // A refresh on an old token (from before the password change) must not revive the session.
   if (payload.pca !== undefined && payload.pca < epochOf(user.passwordChangedAt)) {
-    throw new AuthError('Session expired, please log in again', 401);
+    throw new AuthError('Session expired, please log in again', 401, 'session_expired');
   }
 
   const newPayload: JwtPayload = {
@@ -349,14 +350,37 @@ export async function validateApiToken(
   };
 }
 
+export type ErrorParams = Record<string, string | number>;
+
+/** `code` (+ `params`) lets the UI translate the refusal instead of showing `message` verbatim. */
 export class AuthError extends Error {
   constructor(
     message: string,
-    public statusCode: number
+    public statusCode: number,
+    public code?: string,
+    public params?: ErrorParams
   ) {
     super(message);
     this.name = 'AuthError';
   }
+
+  /** Response body: `error` stays for older clients, `code`/`params` only when set. */
+  toBody(): { error: string; code?: string; params?: ErrorParams } {
+    return {
+      error: this.message,
+      ...(this.code ? { code: this.code } : {}),
+      ...(this.params ? { params: this.params } : {}),
+    };
+  }
+}
+
+/** Maps a `checkAdminPassword` rejection to a code; the order mirrors its checks. */
+export function passwordPolicyError(password: string, reason: string): AuthError {
+  if (!password) return new AuthError(reason, 400, 'password_empty');
+  if (password.length < MIN_ADMIN_PASSWORD_LENGTH) {
+    return new AuthError(reason, 400, 'password_too_short', { minLength: MIN_ADMIN_PASSWORD_LENGTH });
+  }
+  return new AuthError(reason, 400, 'password_too_common');
 }
 
 /**
@@ -376,21 +400,21 @@ export async function changeOwnPassword(
     .limit(1);
 
   if (!user || !user.passwordHash) {
-    throw new AuthError('Nie można zmienić hasła dla tego konta', 400);
+    throw new AuthError('Nie można zmienić hasła dla tego konta', 400, 'password_change_unavailable');
   }
 
   const valid = await verifyPassword(user.passwordHash, currentPassword);
   if (!valid) {
-    throw new AuthError('Obecne hasło jest nieprawidłowe', 401);
+    throw new AuthError('Obecne hasło jest nieprawidłowe', 401, 'wrong_current_password');
   }
 
   if (currentPassword === newPassword) {
-    throw new AuthError('Nowe hasło musi różnić się od obecnego', 400);
+    throw new AuthError('Nowe hasło musi różnić się od obecnego', 400, 'password_unchanged');
   }
 
   const reason = checkAdminPassword(newPassword);
   if (reason) {
-    throw new AuthError(reason, 400);
+    throw passwordPolicyError(newPassword, reason);
   }
 
   const passwordHash = await hashPassword(newPassword);
@@ -476,7 +500,7 @@ export async function redeemResetCode(
   code: string,
   newPassword: string
 ): Promise<void> {
-  const generic = () => new AuthError('Nieprawidłowy login lub kod resetu', 400);
+  const generic = () => new AuthError('Nieprawidłowy login lub kod resetu', 400, 'invalid_reset_code');
   const wanted = login.trim();
   const [user] = await db
     .select()

@@ -99,6 +99,34 @@ describe('Zakładka audytu dostępności', () => {
     expect(outlines[1].getAttribute('stroke-width')).toBe('4');
   });
 
+  /**
+   * The engine (shared, runs on the provider) writes its sentences in Polish; the
+   * EN UI showed them untranslated. With `params` the UI builds the sentence itself.
+   */
+  it('opis naruszenia jest w języku interfejsu, nie w języku silnika', async () => {
+    api.a11yAudit.mockResolvedValue({
+      ...RESULT,
+      violations: [
+        {
+          rule: 'slaby-kontrast',
+          severity: 'error' as const,
+          criterion: 'WCAG 1.4.3',
+          description: 'Kontrast tekstu około 2.9:1 przy wymaganych 4,5:1.',
+          params: { ratio: 2.9 },
+          element: 'TextView',
+          rect: { x1: 0, y1: 0, x2: 100, y2: 40 },
+        },
+        RESULT.violations[1],
+      ],
+    });
+    await checkScreen();
+
+    expect(screen.getByText(/Text contrast about 2\.9:1 where 4\.5:1 is required/)).toBeInTheDocument();
+    expect(screen.queryByText(/Kontrast tekstu/)).not.toBeInTheDocument();
+    // An older provider sends no params — its sentence is still shown as is.
+    expect(screen.getByText('Cel dotykowy 40×40 dp, poniżej zalecanych 48×48 dp.')).toBeInTheDocument();
+  });
+
   it('mówi, ile sprawdzono, żeby liczba naruszeń coś znaczyła', async () => {
     await checkScreen();
     expect(screen.getByText(/94/)).toBeInTheDocument();

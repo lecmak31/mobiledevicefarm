@@ -66,6 +66,10 @@ describe('Parsowanie kluczy ADB', () => {
     ['nie base64', 'to nie jest klucz'],
     ['klucz OpenSSH', 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQ user@host'],
     ['obcięta struktura', Buffer.alloc(20).toString('base64')],
+    // Valid-looking base64 shorter than the 4-byte header used to throw RangeError → HTTP 500.
+    ['krótki base64 z „komentarzem”', 'this is not a key'],
+    ['krótki base64', 'QUFB'],
+    ['struktura bez modułu', Buffer.alloc(12).toString('base64')],
   ])('odrzuca %s', (_label, input) => {
     expect(() => parseAdbPublicKey(input)).toThrow(InvalidAdbKeyError);
   });
@@ -132,12 +136,18 @@ describe('Klucze ADB — API', () => {
     const res = await addKey(tokenA, 'ssh-rsa AAAAB3NzaC1yc2E user@host');
     expect(res.statusCode).toBe(400);
     expect(JSON.parse(res.body).error).toContain('adbkey.pub');
+    expect(JSON.parse(res.body).code).toBe('invalid_adb_key');
   });
 
   it('nie pozwala dodać tego samego klucza dwa razy', async () => {
     const key = makeAdbKey(13);
     expect((await addKey(tokenA, key)).statusCode).toBe(201);
-    expect((await addKey(tokenA, key)).statusCode).toBe(409);
+    const res = await addKey(tokenA, key);
+    expect(res.statusCode).toBe(409);
+    expect(JSON.parse(res.body)).toMatchObject({
+      code: 'adb_key_already_added',
+      error: 'Ten klucz jest już dodany',
+    });
   });
 
   it('nie pozwala zarejestrować cudzego klucza na swoim koncie', async () => {
@@ -148,6 +158,7 @@ describe('Klucze ADB — API', () => {
     const res = await addKey(tokenB, key);
     expect(res.statusCode).toBe(409);
     expect(JSON.parse(res.body).error).toContain('innym koncie');
+    expect(JSON.parse(res.body).code).toBe('adb_key_taken');
   });
 
   it('pokazuje wyłącznie własne klucze', async () => {

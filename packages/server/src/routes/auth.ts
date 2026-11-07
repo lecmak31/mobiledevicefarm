@@ -7,12 +7,14 @@ import {
   redeemResetCode,
   requestEmailResetCode,
   AuthError,
+  passwordPolicyError,
 } from '../services/auth.service.js';
 import { writeAuditLog } from '../services/audit.service.js';
 import { getSetting } from '../services/settings.service.js';
 import { emailEnabled, sendMail } from '../services/mailer.js';
 import { authenticate, getClientIp } from '../middleware/auth.js';
 import { requirePermission } from '../middleware/rbac.js';
+import { forbidRoleGrant } from './users.js';
 import {
   loginSchema,
   registerSchema,
@@ -21,6 +23,7 @@ import {
   resetPasswordSchema,
   forgotPasswordSchema,
   ROLE_PERMISSIONS,
+  checkAdminPassword,
 } from '@mdf/shared';
 import type { UserRole } from '@mdf/shared';
 import { db } from '../db/client.js';
@@ -86,6 +89,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     if (!parsed.success) {
       return reply.status(400).send({
         error: 'Validation failed',
+        code: 'validation_failed',
         details: parsed.error.flatten().fieldErrors,
       });
     }
@@ -97,10 +101,11 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       };
 
       if (role && !(role in ROLE_PERMISSIONS)) {
-        return reply.status(400).send({ error: 'Nieznana rola' });
+        return reply.status(400).send({ error: 'Nieznana rola', code: 'unknown_role' });
       }
-      // Only another admin can create admin accounts — and since the route
-      // already requires that, checking the role name alone is enough.
+      // The route needs user:manage (admins); the super-admin role needs a super-admin.
+      const deniedRole = forbidRoleGrant(request.user!.role, role);
+      if (deniedRole) return reply.status(403).send(deniedRole);
 
       const user = await registerUser(
         parsed.data.email,
@@ -130,7 +135,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       });
     } catch (err) {
       if (err instanceof AuthError) {
-        return reply.status(err.statusCode).send({ error: err.message });
+        return reply.status(err.statusCode).send(err.toBody());
       }
       throw err;
     }
@@ -176,13 +181,23 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       if ((await getSetting('auth.signup.enabled')) !== true) {
         return reply.status(403).send({
           error: 'Zakładanie kont jest wyłączone — poproś administratora farmy',
+          code: 'signup_disabled',
         });
+      }
+
+      // A weak password gets its own code (too short / too common), so the screen can
+      // say what to fix instead of a generic "validation failed".
+      const candidate = (request.body as { password?: unknown } | undefined)?.password;
+      if (typeof candidate === 'string') {
+        const weak = checkAdminPassword(candidate);
+        if (weak) return reply.status(400).send(passwordPolicyError(candidate, weak).toBody());
       }
 
       const parsed = signupSchema.safeParse(request.body);
       if (!parsed.success) {
         return reply.status(400).send({
           error: 'Validation failed',
+          code: 'validation_failed',
           details: parsed.error.flatten().fieldErrors,
         });
       }
@@ -210,7 +225,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.status(201).send({ message: 'Account created', user });
       } catch (err) {
         if (err instanceof AuthError) {
-          return reply.status(err.statusCode).send({ error: err.message });
+          return reply.status(err.statusCode).send(err.toBody());
         }
         throw err;
       }
@@ -244,6 +259,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     if (!parsed.success) {
       return reply.status(400).send({
         error: 'Validation failed',
+        code: 'validation_failed',
         details: parsed.error.flatten().fieldErrors,
       });
     }
@@ -283,7 +299,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
           ipAddress: getClientIp(request),
           userAgent: request.headers['user-agent'],
         });
-        return reply.status(err.statusCode).send({ error: err.message });
+        return reply.status(err.statusCode).send(err.toBody());
       }
       throw err;
     }
@@ -308,6 +324,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       if (!parsed.success) {
         return reply.status(400).send({
           error: 'Validation failed',
+          code: 'validation_failed',
           details: parsed.error.flatten().fieldErrors,
         });
       }
@@ -357,6 +374,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       if (!parsed.success) {
         return reply.status(400).send({
           error: 'Validation failed',
+          code: 'validation_failed',
           details: parsed.error.flatten().fieldErrors,
         });
       }
@@ -378,7 +396,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
             ipAddress: getClientIp(request),
             userAgent: request.headers['user-agent'],
           });
-          return reply.status(err.statusCode).send({ error: err.message });
+          return reply.status(err.statusCode).send(err.toBody());
         }
         throw err;
       }
@@ -394,6 +412,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       if (!parsed.success) {
         return reply.status(400).send({
           error: 'Validation failed',
+          code: 'validation_failed',
           details: parsed.error.flatten().fieldErrors,
         });
       }
@@ -421,7 +440,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.send(result);
       } catch (err) {
         if (err instanceof AuthError) {
-          return reply.status(err.statusCode).send({ error: err.message });
+          return reply.status(err.statusCode).send(err.toBody());
         }
         throw err;
       }
@@ -433,7 +452,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     const refreshToken = request.cookies?.mdf_refresh_token;
 
     if (!refreshToken) {
-      return reply.status(401).send({ error: 'No refresh token provided' });
+      return reply.status(401).send({ error: 'No refresh token provided', code: 'no_refresh_token' });
     }
 
     try {
@@ -441,10 +460,10 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.send(result);
     } catch (err) {
       if (err instanceof AuthError) {
-        return reply.status(err.statusCode).send({ error: err.message });
+        return reply.status(err.statusCode).send(err.toBody());
       }
       // JWT verification error
-      return reply.status(401).send({ error: 'Invalid refresh token' });
+      return reply.status(401).send({ error: 'Invalid refresh token', code: 'invalid_refresh_token' });
     }
   });
 
@@ -501,7 +520,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
         .limit(1);
 
       if (!user) {
-        return reply.status(404).send({ error: 'User not found' });
+        return reply.status(404).send({ error: 'User not found', code: 'user_not_found' });
       }
 
       return reply.send({ user });

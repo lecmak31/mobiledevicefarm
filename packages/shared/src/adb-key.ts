@@ -62,10 +62,15 @@ export function parseAdbPublicKey(raw: string): ParsedAdbKey {
     throw new InvalidAdbKeyError('Key is empty after base64 decoding');
   }
 
-  // Android's RSAPublicKey struct: len | n0inv | n[len] | rr[len] | exponent
+  // Android's RSAPublicKey struct: len | n0inv | n[len] | rr[len] | exponent.
+  // Short input ("this is not a key" decodes to 3 bytes) must be rejected before
+  // readUInt32LE, which would otherwise throw a RangeError (HTTP 500).
+  if (struct.length < 12) {
+    throw new InvalidAdbKeyError('Invalid ADB key struct (too short)');
+  }
   const words = struct.readUInt32LE(0);
   const len = words * 4;
-  if (struct.length !== 4 + 4 + len + len + 4) {
+  if (words === 0 || struct.length !== 4 + 4 + len + len + 4) {
     throw new InvalidAdbKeyError(
       'Invalid ADB key struct (length mismatch)'
     );

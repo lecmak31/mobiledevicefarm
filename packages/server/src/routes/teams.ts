@@ -47,7 +47,7 @@ const teamRoutes: FastifyPluginAsync = async (fastify) => {
         description?: string;
       };
       if (!name?.trim()) {
-        return reply.status(400).send({ error: 'name is required' });
+        return reply.status(400).send({ error: 'name is required', code: 'name_required' });
       }
 
       const [team] = await db
@@ -79,7 +79,7 @@ const teamRoutes: FastifyPluginAsync = async (fastify) => {
         .where(eq(teams.id, request.params.id))
         .returning();
 
-      if (!updated) return reply.status(404).send({ error: 'Team not found' });
+      if (!updated) return reply.status(404).send({ error: 'Team not found', code: 'team_not_found' });
       return reply.send({ team: updated });
     }
   );
@@ -104,7 +104,7 @@ const teamRoutes: FastifyPluginAsync = async (fastify) => {
         .where(eq(teams.id, request.params.id))
         .returning();
 
-      if (!deleted) return reply.status(404).send({ error: 'Team not found' });
+      if (!deleted) return reply.status(404).send({ error: 'Team not found', code: 'team_not_found' });
       return reply.send({ message: 'Team deleted' });
     }
   );

@@ -367,7 +367,7 @@ export default function Artifacts() {
                     </div>
                     {r.summary && <p className="text-xs text-content mt-1 break-words">{r.summary}</p>}
                     {r.detail && (
-                      <pre className="mt-1 text-[10px] leading-4 bg-gray-900 text-content-faint p-2 rounded whitespace-pre-wrap break-words max-h-60 overflow-y-auto">
+                      <pre className="mt-1 text-[10px] leading-4 bg-term-bg text-term-muted p-2 rounded whitespace-pre-wrap break-words max-h-60 overflow-y-auto">
                         {r.detail}
                       </pre>
                     )}

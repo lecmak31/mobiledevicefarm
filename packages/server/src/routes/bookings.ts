@@ -63,7 +63,7 @@ const bookingRoutes: FastifyPluginAsync = async (fastify) => {
       if (value && Number.isNaN(new Date(value).getTime())) {
         return reply
           .status(400)
-          .send({ error: `Nieprawidłowa data w parametrze ${name}` });
+          .send({ error: `Nieprawidłowa data w parametrze ${name}`, code: 'invalid_date_param', params: { name } });
       }
     }
 
@@ -109,19 +109,19 @@ const bookingRoutes: FastifyPluginAsync = async (fastify) => {
       if (!serial || !startsAt || !endsAt) {
         return reply
           .status(400)
-          .send({ error: 'serial, startsAt i endsAt są wymagane' });
+          .send({ error: 'serial, startsAt i endsAt są wymagane', code: 'booking_fields_required' });
       }
 
       const start = new Date(startsAt);
       const end = new Date(endsAt);
 
       if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-        return reply.status(400).send({ error: 'Nieprawidłowy format daty' });
+        return reply.status(400).send({ error: 'Nieprawidłowy format daty', code: 'invalid_date_format' });
       }
       if (end <= start) {
         return reply
           .status(400)
-          .send({ error: 'Koniec rezerwacji musi być po jej początku' });
+          .send({ error: 'Koniec rezerwacji musi być po jej początku', code: 'booking_end_before_start' });
       }
 
       // A small slip into the past is allowed, since the browser and server
@@ -129,13 +129,15 @@ const bookingRoutes: FastifyPluginAsync = async (fastify) => {
       if (end.getTime() < Date.now() - 60_000) {
         return reply
           .status(400)
-          .send({ error: 'Nie można rezerwować terminu w przeszłości' });
+          .send({ error: 'Nie można rezerwować terminu w przeszłości', code: 'booking_in_past' });
       }
 
       const hours = (end.getTime() - start.getTime()) / 3_600_000;
       if (hours > env.BOOKING_MAX_HOURS) {
         return reply.status(400).send({
           error: `Rezerwacja nie może być dłuższa niż ${env.BOOKING_MAX_HOURS} h`,
+          code: 'booking_too_long',
+          params: { maxHours: env.BOOKING_MAX_HOURS },
         });
       }
 
@@ -145,13 +147,14 @@ const bookingRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (!device) {
-        return reply.status(404).send({ error: 'Urządzenie nie znalezione' });
+        return reply.status(404).send({ error: 'Urządzenie nie znalezione', code: 'device_not_found' });
       }
 
       const conflicts = await findConflicts(device.id, start, end);
       if (conflicts.length > 0) {
         return reply.status(409).send({
           error: 'Urządzenie jest już zarezerwowane w tym oknie',
+          code: 'booking_conflict',
           conflicts: conflicts.map((c) => ({
             startsAt: c.startsAt,
             endsAt: c.endsAt,
@@ -205,12 +208,15 @@ const bookingRoutes: FastifyPluginAsync = async (fastify) => {
       if (!serial || !startsAt || !endsAt || !until || !pattern) {
         return reply.status(400).send({
           error: 'serial, startsAt, endsAt, until i pattern są wymagane',
+          code: 'series_fields_required',
         });
       }
 
       if (!(RECURRENCE_PATTERNS as readonly string[]).includes(pattern)) {
         return reply.status(400).send({
           error: `Nieznany wzorzec powtarzania. Dozwolone: ${RECURRENCE_PATTERNS.join(', ')}`,
+          code: 'unknown_recurrence_pattern',
+          params: { allowed: RECURRENCE_PATTERNS.join(', ') },
         });
       }
 
@@ -219,23 +225,25 @@ const bookingRoutes: FastifyPluginAsync = async (fastify) => {
       const untilDate = new Date(until);
 
       if ([start, end, untilDate].some((d) => Number.isNaN(d.getTime()))) {
-        return reply.status(400).send({ error: 'Nieprawidłowy format daty' });
+        return reply.status(400).send({ error: 'Nieprawidłowy format daty', code: 'invalid_date_format' });
       }
       if (end <= start) {
         return reply
           .status(400)
-          .send({ error: 'Koniec rezerwacji musi być po jej początku' });
+          .send({ error: 'Koniec rezerwacji musi być po jej początku', code: 'booking_end_before_start' });
       }
       if (untilDate < start) {
         return reply
           .status(400)
-          .send({ error: 'Koniec serii musi być po jej początku' });
+          .send({ error: 'Koniec serii musi być po jej początku', code: 'series_end_before_start' });
       }
 
       const hours = (end.getTime() - start.getTime()) / 3_600_000;
       if (hours > env.BOOKING_MAX_HOURS) {
         return reply.status(400).send({
           error: `Rezerwacja nie może być dłuższa niż ${env.BOOKING_MAX_HOURS} h`,
+          code: 'booking_too_long',
+          params: { maxHours: env.BOOKING_MAX_HOURS },
         });
       }
 
@@ -245,7 +253,7 @@ const bookingRoutes: FastifyPluginAsync = async (fastify) => {
       );
 
       if (!device) {
-        return reply.status(404).send({ error: 'Urządzenie nie znalezione' });
+        return reply.status(404).send({ error: 'Urządzenie nie znalezione', code: 'device_not_found' });
       }
 
       const result = await createSeries({
@@ -264,6 +272,7 @@ const bookingRoutes: FastifyPluginAsync = async (fastify) => {
       if (result.created.length === 0) {
         return reply.status(409).send({
           error: 'Wszystkie terminy serii kolidują z istniejącymi rezerwacjami',
+          code: 'series_all_conflict',
           skipped: result.skipped,
         });
       }
@@ -303,7 +312,7 @@ const bookingRoutes: FastifyPluginAsync = async (fastify) => {
         .limit(1);
 
       if (!series) {
-        return reply.status(404).send({ error: 'Seria nie znaleziona' });
+        return reply.status(404).send({ error: 'Seria nie znaleziona', code: 'series_not_found' });
       }
 
       const isOwner = series.userId === request.user!.sub;
@@ -313,7 +322,7 @@ const bookingRoutes: FastifyPluginAsync = async (fastify) => {
       if (!isOwner && !isAdmin) {
         return reply
           .status(403)
-          .send({ error: 'Możesz odwołać tylko własną serię' });
+          .send({ error: 'Możesz odwołać tylko własną serię', code: 'series_not_owner' });
       }
 
       const cancelled = await cancelSeries(series.id);
@@ -342,7 +351,7 @@ const bookingRoutes: FastifyPluginAsync = async (fastify) => {
       .limit(1);
 
     if (!booking) {
-      return reply.status(404).send({ error: 'Rezerwacja nie znaleziona' });
+      return reply.status(404).send({ error: 'Rezerwacja nie znaleziona', code: 'booking_not_found' });
     }
 
     // Only an admin can cancel someone else's booking — otherwise the access
@@ -354,13 +363,13 @@ const bookingRoutes: FastifyPluginAsync = async (fastify) => {
     if (!isOwner && !isAdmin) {
       return reply
         .status(403)
-        .send({ error: 'Możesz odwołać tylko własną rezerwację' });
+        .send({ error: 'Możesz odwołać tylko własną rezerwację', code: 'booking_not_owner' });
     }
 
     if (booking.status === 'completed' || booking.status === 'expired') {
       return reply
         .status(409)
-        .send({ error: 'Ta rezerwacja już się zakończyła' });
+        .send({ error: 'Ta rezerwacja już się zakończyła', code: 'booking_already_ended' });
     }
 
     await db

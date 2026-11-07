@@ -265,6 +265,11 @@ describe('Rezerwacje urządzeń', () => {
         new Date(Date.now() - 2 * HOUR)
       );
       expect(res.statusCode).toBe(400);
+      // The UI translates the code; the sentence stays for older clients.
+      expect(JSON.parse(res.body)).toMatchObject({
+        code: 'booking_in_past',
+        error: 'Nie można rezerwować terminu w przeszłości',
+      });
     });
 
     it('odrzuca koniec przed początkiem', async () => {
@@ -278,6 +283,8 @@ describe('Rezerwacje urządzeń', () => {
       const res = await book(tokenA, start, new Date(start.getTime() + 48 * HOUR));
       expect(res.statusCode).toBe(400);
       expect(JSON.parse(res.body).error).toContain('dłuższa');
+      expect(JSON.parse(res.body).code).toBe('booking_too_long');
+      expect(JSON.parse(res.body).params.maxHours).toEqual(expect.any(Number));
     });
 
     it('nie widzi odwołanej rezerwacji jako kolizji', async () => {

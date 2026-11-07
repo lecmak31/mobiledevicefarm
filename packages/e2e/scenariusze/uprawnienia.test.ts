@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { api, farmUp, API } from '../harness.js';
-import { setup, cleanup, refreshPresence, type Environment } from '../fixtures.js';
+import { api, farmUp, API, testPassword } from '../harness.js';
+import { setup, teardown, refreshPresence, testEmail, RUN_ID, type Environment } from '../fixtures.js';
 
 /**
  * What each role is allowed to do.
@@ -12,16 +12,22 @@ import { setup, cleanup, refreshPresence, type Environment } from '../fixtures.j
  */
 
 let s: Environment;
+/** The matrix writes a real farm setting — put the owner's value back afterwards. */
+let alertsEnabledBefore: unknown;
 
 beforeAll(async () => {
   if (!(await farmUp())) {
     throw new Error('Farm not responding — run ./ops/farm.sh start');
   }
   s = await setup();
+  alertsEnabledBefore = (await api('GET', '/settings', { token: s.admin })).body?.settings?.['alerts.enabled'];
 }, 120_000);
 
 afterAll(async () => {
-  await cleanup();
+  if (typeof alertsEnabledBefore === 'boolean') {
+    await api('PATCH', '/settings', { token: s.admin, body: { 'alerts.enabled': alertsEnabledBefore } });
+  }
+  await teardown();
 });
 
 /** Whether the response means "not allowed", regardless of the details. */
@@ -82,7 +88,7 @@ const ATTEMPTS: Attempt[] = [
     name: 'zakładanie konta',
     method: 'POST',
     path: () => '/auth/register',
-    body: { email: 'e2e-nowy@example.com', name: 'Nowy', password: 'E2eScenariusz2026!' },
+    body: { email: testEmail('nowy'), name: `e2e-${RUN_ID}-nowy`, password: testPassword() },
     allowed: ['admin'],
   },
   {

@@ -352,13 +352,32 @@ interface HealthSummary {
  *
  * The entry is systemic — no user, because nobody triggered it.
  */
-export async function handleTransition(event: {
+type TransitionEvent = {
   serial: string;
   from: string | null;
   to: string;
   attempt?: number;
   providerId?: string;
-}): Promise<void> {
+};
+
+// Per-serial queue: a reboot publishes `offline` and `removed` in the same ms, and
+// the message handler doesn't await, so concurrent writes let `offline` win.
+const transitionQueues = new Map<string, Promise<void>>();
+
+export function handleTransition(event: TransitionEvent): Promise<void> {
+  const previous = transitionQueues.get(event.serial) ?? Promise.resolve();
+  // A failed predecessor must not stall the queue; its caller already got the error.
+  const run = () => applyTransition(event);
+  const current = previous.then(run, run);
+  transitionQueues.set(event.serial, current);
+  const forget = () => {
+    if (transitionQueues.get(event.serial) === current) transitionQueues.delete(event.serial);
+  };
+  current.then(forget, forget);
+  return current;
+}
+
+async function applyTransition(event: TransitionEvent): Promise<void> {
   // We store the state on the device, because alerts have to read it on every
   // run — digging through the log every minute would be wasteful.
   await db

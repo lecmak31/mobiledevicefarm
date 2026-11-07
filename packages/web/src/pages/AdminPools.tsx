@@ -215,7 +215,7 @@ export default function AdminPools() {
                           <div key={d.serial} className="flex items-center justify-between text-xs bg-surface-raised rounded px-3 py-1.5">
                             <div>
                               <span className={`inline-block w-2 h-2 rounded-full mr-2 ${
-                                d.status === 'online' ? 'bg-green-500' : d.status === 'busy' ? 'bg-yellow-500' : 'bg-gray-300'
+                                d.status === 'online' ? 'bg-ok-content' : d.status === 'busy' ? 'bg-warn-content' : 'bg-border-strong'
                               }`} />
                               <span className="font-medium">{d.metadata?.customName || d.model || d.serial}</span>
                               <span className="text-content-faint ml-2">{d.serial}</span>
