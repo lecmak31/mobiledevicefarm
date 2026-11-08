@@ -61,3 +61,13 @@ dopóki działa nadzorca (`caffeinate -is`); `MDF_ALLOW_SLEEP=1` pozwala usypia�
   VoiceOvera przesunięcie 0,4–0,65 s (W3C ~0,85 s), ale z VoiceOverem gest nie
   działa wcale (brak potwierdzenia, fokus stoi), a sam serwer FastInput przestaje
   odpowiadać. Wrócono do WDA 9.14.6 bez dodatku.
+
+## Usługa Accessibility Inspector (axAuditDaemon, go-ios v1.3.2)
+
+- „Następny/poprzedni element” przez usługę Inspectora: 16–68 ms na krok
+  (WDA z VoiceOverem: ~5800 ms), z gotowym opisem, który czyta VoiceOver
+  (np. „FaceTime, Częste uaktualnienia”), oraz akcją „Aktywuj”.
+- Ma WŁASNY fokus: ramka VoiceOvera się nie przesuwa — ani po Move, ani po
+  deviceInspectorFocusOnElement / PreviewOnElement z konkretnym elementem.
+- Nowe połączenie zaczyna od pierwszego elementu — do nawigacji potrzebne jest
+  trwałe połączenie (proces na telefon).
