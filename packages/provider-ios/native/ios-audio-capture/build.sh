@@ -13,6 +13,8 @@
 #
 # Usage: packages/provider-ios/native/ios-audio-capture/build.sh
 set -euo pipefail
+[ "$(uname)" = "Darwin" ] || { echo "ios-audio-capture: not macOS — skipped"; exit 0; }
+command -v swiftc >/dev/null || { echo "ios-audio-capture: no swiftc — skipped (no phone audio)"; exit 0; }
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP="$DIR/IosAudioCapture.app"

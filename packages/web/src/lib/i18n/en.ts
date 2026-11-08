@@ -1037,7 +1037,7 @@ export const en = {
   'ios.infoRefresh': 'Refresh',
   'ios.voiceOver': 'VoiceOver (screen reader)',
   'ios.voiceOverDescription': 'Reads screen elements aloud. The iOS equivalent of TalkBack.',
-  'ios.voiceOverAudio': 'Turn on VoiceOver and the audio toggle to hear the screen reader on your laptop.',
+  'ios.voiceOverAudio': 'Turning VoiceOver on also turns the phone’s audio on, so you hear the screen reader on your laptop.',
   'ios.a11yReadFailed': 'Could not read the VoiceOver state. Check the phone connection and select Refresh.',
   'ios.a11yChangeFailed': 'Could not confirm the VoiceOver change. Select Refresh to check its actual state.',
   'ios.audio': 'Audio on this laptop',

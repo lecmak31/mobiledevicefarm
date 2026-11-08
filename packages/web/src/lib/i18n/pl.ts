@@ -1035,7 +1035,7 @@ export const pl: Record<keyof typeof en, string> = {
   'ios.infoRefresh': 'Odśwież',
   'ios.voiceOver': 'VoiceOver (czytnik ekranu)',
   'ios.voiceOverDescription': 'Czyta na głos elementy ekranu. Odpowiednik TalkBacka na iOS.',
-  'ios.voiceOverAudio': 'Włącz VoiceOver i przełącznik dźwięku, aby słyszeć czytnik ekranu na laptopie.',
+  'ios.voiceOverAudio': 'Włączenie VoiceOvera włącza też dźwięk telefonu, żeby słyszeć czytnik ekranu na laptopie.',
   'ios.a11yReadFailed': 'Nie udało się odczytać stanu VoiceOver. Sprawdź połączenie telefonu i wybierz Odśwież.',
   'ios.a11yChangeFailed': 'Nie udało się potwierdzić zmiany VoiceOver. Wybierz Odśwież, aby sprawdzić jego rzeczywisty stan.',
   'ios.audio': 'Dźwięk na tym laptopie',

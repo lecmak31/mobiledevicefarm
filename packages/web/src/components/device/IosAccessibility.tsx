@@ -7,6 +7,10 @@ import AccessibilityAudit from './AccessibilityAudit.js';
 export default function IosAccessibility({ serial, canControl }: { serial: string; canControl: boolean }) {
   const t = useT();
   const [audioOn, setAudioOn] = useState(false);
+  // VoiceOver with no sound is pointless in the preview: turning it on also turns
+  // the phone's audio on, and turning it off takes the audio along — but only when
+  // VoiceOver was the one that switched it on.
+  const audioByVoiceOver = useRef(false);
   const audioStatus = useIosAudio(serial, audioOn && canControl);
   // Losing the session (phone takeover) must not leave a dangling stream.
   useEffect(() => { if (!canControl) setAudioOn(false); }, [canControl]);
@@ -50,7 +54,11 @@ export default function IosAccessibility({ serial, canControl }: { serial: strin
     setError(null);
     try {
       const result = await iosApi.setAccessibility(serial, !state.voiceOver, controller.signal);
-      if (!controller.signal.aborted) setState(result);
+      if (!controller.signal.aborted) {
+        setState(result);
+        if (result.voiceOver && !audioOn) { audioByVoiceOver.current = true; setAudioOn(true); }
+        if (!result.voiceOver && audioByVoiceOver.current) { audioByVoiceOver.current = false; setAudioOn(false); }
+      }
     }
     catch {
       // The command may have landed despite the error response. Until a re-read
@@ -87,7 +95,7 @@ export default function IosAccessibility({ serial, canControl }: { serial: strin
           <p className="text-xs text-content-faint">{t('ios.audioDescription')}</p>
         </div>
         <button type="button" role="switch" aria-checked={audioOn}
-          aria-label={t('ios.audio')} onClick={() => setAudioOn((v) => !v)} disabled={!canControl}
+          aria-label={t('ios.audio')} onClick={() => { audioByVoiceOver.current = false; setAudioOn((v) => !v); }} disabled={!canControl}
           className={`relative shrink-0 w-10 h-5 rounded-full transition-colors ${audioOn ? 'bg-brand-navy' : 'bg-border-strong'} disabled:opacity-50`}>
           <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${audioOn ? 'left-5' : 'left-0.5'}`} />
         </button>
