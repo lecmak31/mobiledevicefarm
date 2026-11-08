@@ -49,3 +49,15 @@ Mac usypiał się od 23:05 i budził na chwilę co ~16 min (`pmset -g log`). Ka�
 wybudzenie zrywało XCTest („lost connection to testmanagerd”) i WDA padało — to
 nie wina przechwytywania. `ops/farm.sh` trzyma teraz maszynę w stanie czuwania,
 dopóki działa nadzorca (`caffeinate -is`); `MDF_ALLOW_SLEEP=1` pozwala usypiać.
+
+## VoiceOver z klawiatury i FastInput (8 listopada)
+
+- Klawisze wysyłane akcjami WDA (także Ctrl+Option+strzałka) nie sterują
+  VoiceOverem — trafiają do aplikacji.
+- Gesty VoiceOvera przez WDA (szybkie przesunięcie = następny element) działają
+  i telefon reaguje w ~1,5 s, ale przy włączonym VoiceOverze XCTest czeka po
+  każdym geście ~5,8 s, a WDA wykonuje polecenia po kolei → najwyżej krok na ~6 s.
+- FastInput (nasz dodatek do WDA, zbudowany i zainstalowany na próbę): bez
+  VoiceOvera przesunięcie 0,4–0,65 s (W3C ~0,85 s), ale z VoiceOverem gest nie
+  działa wcale (brak potwierdzenia, fokus stoi), a sam serwer FastInput przestaje
+  odpowiadać. Wrócono do WDA 9.14.6 bez dodatku.
