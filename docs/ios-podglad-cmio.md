@@ -42,3 +42,10 @@ razem (sprawdzone: 2 min, tapnięcia przez WDA przechodziły).
    skutek. Audio i wideo powinny iść z jednej, stale działającej sesji.
 4. Do sprawdzenia: tryb demo paska statusu (9:41) w trakcie przechwytywania,
    zachowanie po zablokowaniu telefonu i obrocie.
+
+## Uśpienie Maca (znalezione w nocy z 7 na 8 listopada)
+
+Mac usypiał się od 23:05 i budził na chwilę co ~16 min (`pmset -g log`). Każde
+wybudzenie zrywało XCTest („lost connection to testmanagerd”) i WDA padało — to
+nie wina przechwytywania. `ops/farm.sh` trzyma teraz maszynę w stanie czuwania,
+dopóki działa nadzorca (`caffeinate -is`); `MDF_ALLOW_SLEEP=1` pozwala usypiać.

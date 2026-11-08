@@ -211,6 +211,14 @@ in_grace() {
 
 supervisor_loop() {
   log_line "supervisor started"
+  # A sleeping Mac freezes adb, the go-ios tunnel and XCTest: overnight every
+  # dark wake (~16 min) killed WDA. While the farm runs, the machine stays awake
+  # (-s: system sleep on AC power, -i: idle sleep; the display may still sleep).
+  # Tied to this process, so stopping the farm lifts it. MDF_ALLOW_SLEEP=1 opts out.
+  if [ "${MDF_ALLOW_SLEEP:-}" != "1" ] && command -v caffeinate >/dev/null 2>&1; then
+    caffeinate -is -w $$ &
+    log_line "keeping the machine awake while the farm runs (caffeinate; MDF_ALLOW_SLEEP=1 to allow sleep)"
+  fi
   while true; do
     for u in "${SERVICES[@]}"; do
       is_healthy "$u" && continue

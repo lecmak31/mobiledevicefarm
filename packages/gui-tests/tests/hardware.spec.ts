@@ -36,6 +36,34 @@ test.describe('@hardware real devices', () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
+  test('@hardware iOS: fast H.264 preview draws real frames and taps reach the phone', async ({ pageAs }) => {
+    test.skip(!ios, 'GUI_IOS_SERIAL not set');
+    const page = await pageAs('admin');
+    await page.goto(`/ios/${ios}`);
+    const video = page.getByTestId('ios-video');
+    // The provider captures over CoreMediaIO; the page decodes with WebCodecs.
+    await expect(video).toBeVisible({ timeout: 30_000 });
+    await expect.poll(async () => video.evaluate((c: HTMLCanvasElement) => c.width), { timeout: 15_000 }).toBeGreaterThan(1000);
+    // Not a black canvas: the frame has varied pixels (icons, wallpaper).
+    const spread = await video.evaluate((c: HTMLCanvasElement) => {
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let min = 255, max = 0;
+      for (let i = 0; i < d.length; i += 4 * 997) { const v = d[i]; if (v < min) min = v; if (v > max) max = v; }
+      return max - min;
+    });
+    expect(spread).toBeGreaterThan(40);
+    // MJPEG is only the fallback.
+    await expect(page.locator('img[src*="/mjpeg"]')).toHaveCount(0);
+    const tap = page.waitForResponse((r) => r.url().includes(`/ios/${ios}/tap`), { timeout: 15_000 });
+    const box = (await video.boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.6);
+    expect((await tap).status()).toBe(200);
+    await page.screenshot({ path: 'test-results/ios-fast-preview.png' });
+    await page.getByRole('button', { name: 'Release device' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /Leave and release|Release/ }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
   test('@hardware iOS: preview, Inspector tree and VoiceOver state', async ({ pageAs }) => {
     test.skip(!ios, 'GUI_IOS_SERIAL not set');
     const page = await pageAs('admin');

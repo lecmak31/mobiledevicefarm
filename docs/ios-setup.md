@@ -71,6 +71,7 @@ Gotowe — urządzenie pojawi się na liście, podgląd i sterowanie działają.
 | `failed to get PID: pidFromResponse` | certyfikat niezaufany na telefonie | krok 7 (Zaufaj) |
 | `WDA project not found` | brak `WDA_PROJECT` / zły path | krok 3 i 4 |
 | Urządzenie nie widoczne, port 27905 głuchy | provider-ios nie wystartował | krok 5 (`MDF_SERVICES`) |
+| WDA pada w nocy co ~16 min („lost connection to testmanagerd”) | Mac zasypia | nadzorca trzyma Maca w czuwaniu (`caffeinate`); sprawdź, czy nie ustawiono `MDF_ALLOW_SLEEP=1` |
 | „cannot install, set WDA_TEAM" | puste `WDA_TEAM` wyłącza zero-touch | krok 4 |
 
 ## Uwagi
