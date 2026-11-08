@@ -11,6 +11,7 @@ import ConfirmDialog from '../components/ui/ConfirmDialog.js';
 import IosAccessibility from '../components/device/IosAccessibility.js';
 import { IosVideoView, webCodecsAvailable } from '../components/device/IosVideoView.js';
 import { withPageHost } from '../lib/stream-host.js';
+import { iosKeyName } from '../lib/ios-keys.js';
 
 /**
  * iOS device control — a separate page, deliberately kept apart from the Android
@@ -626,7 +627,8 @@ export default function IosControl() {
    * Cmd/Ctrl/Alt shortcuts are left to the browser.
    */
   function onKey(e: ReactKeyboardEvent<HTMLElement>) {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // Cmd stays with the browser (Cmd+R, Cmd+W…).
+    if (e.metaKey) return;
     const spec: Record<string, string> = {
       Backspace: 'backspace', Enter: 'enter', Tab: 'tab', Delete: 'delete', Escape: 'escape',
       ArrowLeft: 'left', ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down',
@@ -635,6 +637,17 @@ export default function IosControl() {
     const send = (fn: () => Promise<unknown>) => {
       keyQueue.current = keyQueue.current.then(fn, fn);
     };
+    // Ctrl/Option combos go through with their modifiers: VoiceOver on iOS is driven
+    // by Control+Option (VO+→ next item, VO+Space activate). `e.code`, because with
+    // Option held macOS turns `e.key` into another character (Option+H = "˙").
+    if (e.ctrlKey || e.altKey) {
+      const key = iosKeyName(e.code);
+      if (!key) return;
+      e.preventDefault();
+      const modifiers = [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift'].filter(Boolean) as ('ctrl' | 'alt' | 'shift')[];
+      send(() => iosApi.key(serial!, key, modifiers).catch(() => {}));
+      return;
+    }
     if (spec[e.key]) { e.preventDefault(); send(() => iosApi.key(serial!, spec[e.key]).catch(() => {})); return; }
     if (e.key.length === 1) { e.preventDefault(); send(() => iosApi.input(serial!, e.key).catch(() => {})); }
   }

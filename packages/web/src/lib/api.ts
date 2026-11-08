@@ -522,10 +522,10 @@ export const iosApi = {
       body: JSON.stringify({ text }),
     }),
   /** Special key (backspace/enter/tab/arrows/…) — via WDA keys. */
-  key: (serial: string, key: string) =>
+  key: (serial: string, key: string, modifiers: ('ctrl' | 'alt' | 'shift')[] = []) =>
     request<{ ok: boolean }>(`/ios/${serial}/key`, {
       method: 'POST',
-      body: JSON.stringify({ key }),
+      body: JSON.stringify(modifiers.length ? { key, modifiers } : { key }),
     }),
   /** Hardware button: 'home' | 'volumeUp' | 'volumeDown' | 'lock'. */
   button: (serial: string, button: 'home' | 'volumeUp' | 'volumeDown' | 'lock' = 'home') =>

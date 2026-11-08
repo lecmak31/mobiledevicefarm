@@ -11,6 +11,7 @@ import { startVideo, stopVideo, isVideoRunning, videoAvailable } from './video.j
 import { staleTunnelPorts } from './tunnel-health.js';
 import { allowedPeer } from './api-access.js';
 import { wdaSettings } from './wda-settings.js';
+import { keyActions } from './wda-keys.js';
 import { startAudioWsServer } from './audio-ws.js';
 import { stopAudio } from './audio.js';
 import { buildNodes, auditScreen } from './a11y-audit.js';
@@ -310,12 +311,6 @@ async function configureMjpeg(udid: string): Promise<void> {
   }
 }
 
-/** Special keys → W3C PUA chars for WDA /wda/keys (FastInput has only TEXT). */
-const SPECIAL_KEYS: Record<string, string> = {
-  backspace: '\uE003', tab: '\uE004', return: '\uE006', enter: '\uE007',
-  escape: '\uE00C', delete: '\uE017',
-  left: '\uE012', up: '\uE013', right: '\uE014', down: '\uE015',
-};
 
 // go-ios: userspace tunnel (no root) — one agent for all phones.
 const GOIOS_ENV = { ...process.env, ENABLE_GO_IOS_AGENT: 'user' };
@@ -984,11 +979,8 @@ const api = http.createServer(async (req, res) => {
       // Special key via the W3C Actions API — /wda/keys would type the PUA char
       // literally (on iOS it renders as an old emoji), whereas actions interprets
       // it as an ACTION (backspace/enter/arrows).
-      const char = SPECIAL_KEYS[b.key] ?? b.key;
       await wdaSessionRequest(serial, '/actions', {
-        actions: [{ type: 'key', id: 'kbd', actions: [
-          { type: 'keyDown', value: char }, { type: 'keyUp', value: char },
-        ] }],
+        actions: [{ type: 'key', id: 'kbd', actions: keyActions(String(b.key ?? ''), b.modifiers) }],
       });
     }
     // Action log (no-op when not recording). We skip farm commands (orientation,
@@ -1005,7 +997,7 @@ const api = http.createServer(async (req, res) => {
         else if (cmd === 'swipe') recordAction(serial, { type: 'swipe', x: b.x1, y: b.y1, x2: b.x2, y2: b.y2, width, height });
         else if (cmd === 'input') recordAction(serial, { type: 'text', text: b.text });
         else if (cmd === 'button') recordAction(serial, { type: 'key', key: String(b.button ?? 'home') });
-        else if (cmd === 'key') recordAction(serial, { type: 'key', key: String(b.key) });
+        else if (cmd === 'key') recordAction(serial, { type: 'key', key: [...(Array.isArray(b.modifiers) ? b.modifiers : []), String(b.key)].join('+') });
       } catch {
         // the action log is an add-on — the gesture already succeeded
       }
