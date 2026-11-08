@@ -37,6 +37,8 @@ func (silent) HostInspectorNotificationReceived(accessibility.Notification) {}
 type reply struct {
 	OK          bool   `json:"ok"`
 	Description string `json:"description,omitempty"`
+	Label       string `json:"label,omitempty"`
+	Identifier  string `json:"identifier,omitempty"`
 	Error       string `json:"error,omitempty"`
 }
 
@@ -95,7 +97,13 @@ func (n *navigator) move(dir accessibility.MoveDirection) reply {
 		return reply{Error: "no element: " + err.Error()}
 	}
 	n.current = el
-	return reply{OK: true, Description: el.SpokenDescription}
+	// Label/identifier let the provider find the element in WDA and tap it: the
+	// service's own "Activate" action answers OK but does nothing (iOS 26).
+	q, qc := context.WithTimeout(context.Background(), 2*time.Second)
+	defer qc()
+	label, _ := n.conn.QueryLabelValue(q, el.PlatformElementValue)
+	id, _ := n.conn.QueryIdentifierValue(q, el.PlatformElementValue)
+	return reply{OK: true, Description: el.SpokenDescription, Label: label, Identifier: id}
 }
 
 func (n *navigator) activate() reply {

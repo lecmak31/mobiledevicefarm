@@ -12,7 +12,7 @@ import { staleTunnelPorts } from './tunnel-health.js';
 import { allowedPeer } from './api-access.js';
 import { wdaSettings } from './wda-settings.js';
 import { keyActions } from './wda-keys.js';
-import { axNav, stopAxNav, AX_ACTIONS, type AxAction } from './ax-nav.js';
+import { axNav, stopAxNav, AX_ACTIONS, focusedElement, activationPredicate, type AxAction } from './ax-nav.js';
 import { startAudioWsServer } from './audio-ws.js';
 import { stopAudio } from './audio.js';
 import { buildNodes, auditScreen } from './a11y-audit.js';
@@ -942,6 +942,22 @@ const api = http.createServer(async (req, res) => {
       return res.end(JSON.stringify({ error: 'unknown action', code: 'invalid_action' }));
     }
     if (action === 'off') { stopAxNav(ax[1]); res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: true })); }
+    if (action === 'activate') {
+      // Tap the focused element through WDA (find by identifier/label, then click).
+      const predicate = activationPredicate(focusedElement(ax[1]));
+      if (!predicate) { res.writeHead(409, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ error: 'no element in focus', code: 'ax_nav_failed' })); }
+      try {
+        const found: any = await wdaSessionRequest(ax[1], '/element', { using: 'predicate string', value: predicate });
+        const id = found?.value?.ELEMENT ?? found?.value?.['element-6066-11e4-a52e-4f735466cecf'];
+        if (!id) throw new Error('element not found');
+        await wdaSessionRequest(ax[1], `/element/${id}/click`, {});
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ ok: true }));
+      } catch (e) {
+        res.writeHead(502, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: (e as Error).message, code: 'ax_nav_failed' }));
+      }
+    }
     const r = await axNav(ax[1], action, GOIOS_ENV);
     res.writeHead(r.ok ? 200 : 502, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify(r.ok ? { description: r.description ?? '' } : { error: r.error, code: 'ax_nav_failed' }));
