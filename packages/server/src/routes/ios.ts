@@ -249,6 +249,16 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
     const r = await toProvider(request.params.serial, '/openurl', { url: checked.url });
     return reply.status(r.status).send(r.body);
   });
+  // Accessibility navigation over the phone's elements (Inspector service, provider-ios ax-nav.ts).
+  const AX_ACTIONS = ['next', 'prev', 'first', 'last', 'activate', 'off'];
+  fastify.post<{ Params: { serial: string } }>('/:serial/ax-nav', controlSession, async (request, reply) => {
+    const action = (request.body as { action?: unknown } | undefined)?.action;
+    if (typeof action !== 'string' || !AX_ACTIONS.includes(action)) {
+      return reply.status(400).send({ error: 'Unknown navigation action', code: 'invalid_action' });
+    }
+    const r = await toProvider(request.params.serial, '/ax-nav', { action });
+    return reply.status(r.status).send(r.body);
+  });
   fastify.post<{ Params: { serial: string } }>('/:serial/key', controlSession, async (request, reply) => {
     const r = await toProvider(request.params.serial, '/key', request.body);
     return reply.status(r.status).send(r.body);

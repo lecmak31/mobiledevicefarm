@@ -12,6 +12,7 @@ import IosAccessibility from '../components/device/IosAccessibility.js';
 import { IosVideoView, webCodecsAvailable } from '../components/device/IosVideoView.js';
 import { withPageHost } from '../lib/stream-host.js';
 import { iosKeyName } from '../lib/ios-keys.js';
+import { useAxNav } from '../components/device/useAxNav.js';
 
 /**
  * iOS device control — a separate page, deliberately kept apart from the Android
@@ -315,6 +316,7 @@ export default function IosControl() {
   const [tab, setTab] = useState<Tab>('tools');
   const [horizontal, setHorizontal] = useState(false); // orientation from the real MJPEG frame (landscape?)
   const imgRef = useRef<HTMLImageElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   // Default "Open URL" address from farm settings (apps.openUrlDefault); empty = empty field.
   const [urlAddress, setUrlAddress] = useState(String(settingsCtx?.settings['apps.openUrlDefault'] ?? ''));
   // On a direct page load the settings arrive after the first render — follow the
@@ -368,6 +370,7 @@ export default function IosControl() {
   const timeoutMinRef = useRef(30); // idle limit (min); the server overrides it
   const mySessionRef = useRef<string | null>(null); // our session id (to detect a takeover)
   const keyQueue = useRef<Promise<unknown>>(Promise.resolve()); // serialize key sending
+  const ax = useAxNav(serial, sessionActive && !sessionTakenOver);
 
   const ownershipRef = useRef<{ serial: string; id: string | null; pending?: Promise<unknown>; cancelled: boolean } | null>(null);
 
@@ -627,6 +630,8 @@ export default function IosControl() {
    * Cmd/Ctrl/Alt shortcuts are left to the browser.
    */
   function onKey(e: ReactKeyboardEvent<HTMLElement>) {
+    // Accessibility navigation mode takes arrows/Enter/Escape for itself.
+    if (ax.handleKey(e)) return;
     // Cmd stays with the browser (Cmd+R, Cmd+W…).
     if (e.metaKey) return;
     const spec: Record<string, string> = {
@@ -875,6 +880,7 @@ export default function IosControl() {
           <div className="flex min-h-0 flex-1 items-center justify-center">
             {videoSrc ? (
               <IosVideoView
+                ref={canvasRef}
                 src={videoSrc}
                 aria-label={name}
                 role="img"
@@ -919,6 +925,36 @@ export default function IosControl() {
           >
             ⟳ {t('ios.reconnect')}
           </button>
+          {/* Accessibility navigation: arrows over the phone's elements (Inspector service). */}
+          <div className="mt-2 w-full max-w-xs rounded-lg bg-surface-raised p-2 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                aria-pressed={ax.active}
+                onClick={() => {
+                  // Keys reach the mode through the preview — focus it without a tap on the phone.
+                  if (!ax.active) (canvasRef.current ?? imgRef.current)?.focus();
+                  ax.toggle();
+                }}
+                disabled={!sessionActive || sessionTakenOver}
+                className={`rounded px-2 py-1 font-medium disabled:opacity-50 ${ax.active ? 'bg-brand-navy text-white' : 'bg-surface text-content'}`}
+              >
+                {t('ios.axNav')}
+              </button>
+              <label className="flex items-center gap-1 text-content-muted">
+                <input type="checkbox" checked={ax.speak} onChange={(e) => ax.setSpeak(e.target.checked)} />
+                {t('ios.axNavSpeak')}
+              </label>
+            </div>
+            {ax.active && (
+              <>
+                <p className="mt-1 text-content-faint">{t('ios.axNavHint')}</p>
+                <p aria-live="polite" data-testid="ax-nav-description" className="mt-1 min-h-[1.25rem] font-medium text-content">
+                  {ax.error ? t('ios.axNavError') : ax.description}
+                </p>
+              </>
+            )}
+          </div>
         </div>
 
         {/* RIGHT: header + tabs + panel */}

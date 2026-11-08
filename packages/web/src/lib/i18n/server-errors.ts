@@ -72,6 +72,10 @@ export const SERVER_ERRORS: Record<string, ServerErrorText> = {
     en: 'No app on the phone can open this address',
     pl: 'Żadna aplikacja na telefonie nie otworzy tego adresu',
   },
+  ax_nav_failed: {
+    en: 'The phone did not answer the accessibility navigation — try again',
+    pl: 'Telefon nie odpowiedział na nawigację po elementach — spróbuj ponownie',
+  },
   ui_tree_unavailable: {
     en: 'The phone did not hand over its screen tree — try again in a moment',
     pl: 'Telefon nie oddał drzewa ekranu — spróbuj za chwilę',

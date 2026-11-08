@@ -522,6 +522,12 @@ export const iosApi = {
       body: JSON.stringify({ text }),
     }),
   /** Special key (backspace/enter/tab/arrows/…) — via WDA keys. */
+  /** Accessibility navigation (Inspector): the description of the element now in focus. */
+  axNav: (serial: string, action: 'next' | 'prev' | 'first' | 'last' | 'activate' | 'off') =>
+    request<{ description?: string; ok?: boolean }>(`/ios/${serial}/ax-nav`, {
+      method: 'POST',
+      body: JSON.stringify({ action }),
+    }),
   key: (serial: string, key: string, modifiers: ('ctrl' | 'alt' | 'shift')[] = []) =>
     request<{ ok: boolean }>(`/ios/${serial}/key`, {
       method: 'POST',

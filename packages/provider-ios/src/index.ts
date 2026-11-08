@@ -12,6 +12,7 @@ import { staleTunnelPorts } from './tunnel-health.js';
 import { allowedPeer } from './api-access.js';
 import { wdaSettings } from './wda-settings.js';
 import { keyActions } from './wda-keys.js';
+import { axNav, stopAxNav, AX_ACTIONS, type AxAction } from './ax-nav.js';
 import { startAudioWsServer } from './audio-ws.js';
 import { stopAudio } from './audio.js';
 import { buildNodes, auditScreen } from './a11y-audit.js';
@@ -930,6 +931,20 @@ const api = http.createServer(async (req, res) => {
     } catch (e) {
       return sourceError(res, e);
     }
+  }
+  // Accessibility navigation (Inspector service): next/prev/first/last/activate/off.
+  const ax = url.match(/^\/devices\/([^/]+)\/ax-nav$/);
+  if (ax && req.method === 'POST') {
+    const b = await readBody(req);
+    const action = String(b.action ?? '') as AxAction;
+    if (!AX_ACTIONS.includes(action)) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ error: 'unknown action', code: 'invalid_action' }));
+    }
+    if (action === 'off') { stopAxNav(ax[1]); res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: true })); }
+    const r = await axNav(ax[1], action, GOIOS_ENV);
+    res.writeHead(r.ok ? 200 : 502, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify(r.ok ? { description: r.description ?? '' } : { error: r.error, code: 'ax_nav_failed' }));
   }
   const m = url.match(/^\/devices\/([^/]+)\/(tap|swipe|press|input|button|orientation|launch|uninstall|openurl|key)$/);
   if (!m || req.method !== 'POST') { res.writeHead(404); return res.end(); }

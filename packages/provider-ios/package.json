@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc && node ../../ops/stamp-build-info.mjs && bash native/ios-screen-capture/build.sh && bash native/ios-audio-capture/build.sh",
+    "build": "tsc && node ../../ops/stamp-build-info.mjs && bash native/ios-screen-capture/build.sh && bash native/ios-audio-capture/build.sh && bash native/ios-ax-nav/build.sh",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src/",
