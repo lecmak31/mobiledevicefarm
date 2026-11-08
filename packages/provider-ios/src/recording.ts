@@ -51,6 +51,50 @@ interface State {
   /** Last touched field: password / normal / unknown — for text redaction. */
   lastField: 'password' | 'normal' | 'unknown';
   labeling: boolean; // one tree dump at a time
+  /** The last tree, fetched while input was idle — taps are labelled from it. */
+  tree: WdaNode | null;
+  treeAt: number;
+  lastInputAt: number;
+  refresher: ReturnType<typeof setInterval>;
+}
+
+/**
+ * The tree is fetched only after this long without input. WDA serves one request
+ * at a time and `/source` takes 1–2 s on an iPhone, so fetching it after every
+ * gesture (as before) made the next gesture wait — the "laggy" preview. A tree
+ * from just before the tap is also the right one: it shows what was under the finger.
+ */
+export const TREE_IDLE_MS = 1500;
+const TREE_TICK_MS = 500;
+
+/** Whether the cached tree should be refreshed now (pure — see the refresher). */
+export function treeRefreshDue(now: number, lastInputAt: number, treeAt: number, busy: boolean): boolean {
+  if (busy) return false;
+  if (now - lastInputAt < TREE_IDLE_MS) return false;
+  return treeAt <= lastInputAt; // the screen may have changed since the last fetch
+}
+
+/** Marks input on the phone (call BEFORE sending it): no tree fetch competes with it. */
+export function noteInput(udid: string): void {
+  const s = active.get(udid);
+  if (s) s.lastInputAt = Date.now();
+}
+
+async function refreshTree(udid: string, s: State): Promise<void> {
+  if (!treeRefreshDue(Date.now(), s.lastInputAt, s.treeAt, s.labeling)) return;
+  s.labeling = true;
+  const startedAt = Date.now();
+  try {
+    const tree = await treeSource(udid);
+    if (active.get(udid) !== s) return;
+    // Input arrived during the fetch: the tree may already be the next screen — keep it
+    // but leave it marked stale so another idle gap refreshes it.
+    if (tree) { s.tree = tree; s.treeAt = s.lastInputAt > startedAt ? startedAt - 1 : Date.now(); }
+  } catch {
+    // best-effort
+  } finally {
+    s.labeling = false;
+  }
 }
 
 const active = new Map<string, State>();
@@ -83,10 +127,14 @@ export function startRecording(udid: string, sessionId: string, redact: boolean)
     gzip.pipe(ws);
     gzip.on('error', () => {}); // a broken log must not kill the provider
     ws.on('error', () => {});
-    active.set(udid, {
+    const state: State = {
       gzip, ws, sessionId, path: path, nextId: 1, count: 0, bytes: 0,
       exceeded: false, redact: redact, lastField: 'unknown', labeling: false,
-    });
+      tree: null, treeAt: 0, lastInputAt: 0,
+      refresher: setInterval(() => void refreshTree(udid, state), TREE_TICK_MS),
+    };
+    state.refresher.unref?.();
+    active.set(udid, state);
     return true;
   } catch {
     return false;
@@ -147,12 +195,10 @@ function hitTest(root: WdaNode, x: number, y: number): WdaNode | null {
   return best;
 }
 
-/** Best-effort attach of the element name; one dump at a time per phone. */
+/** Best-effort attach of the element name, from the tree cached before the tap (no WDA call). */
 async function labelElement(s: State, udid: string, id: number, ts: number, x: number, y: number): Promise<void> {
-  if (s.labeling) return;
-  s.labeling = true;
   try {
-    const tree = await treeSource(udid);
+    const tree = s.tree;
     if (!tree) { s.lastField = 'unknown'; return; }
     const w = hitTest(tree, x, y);
     if (!w) { s.lastField = 'unknown'; return; }
@@ -182,8 +228,6 @@ async function labelElement(s: State, udid: string, id: number, ts: number, x: n
     });
   } catch {
     s.lastField = 'unknown';
-  } finally {
-    s.labeling = false;
   }
 }
 
@@ -244,6 +288,7 @@ export async function stopRecording(udid: string, sessionId: string): Promise<Re
   const s = active.get(udid);
   // A late stop after the phone was handed over must not cut off a new session.
   if (!s || s.sessionId !== sessionId) return null;
+  clearInterval(s.refresher);
   active.delete(udid);
   await new Promise<void>((resolve) => {
     s.ws.on('close', () => resolve());

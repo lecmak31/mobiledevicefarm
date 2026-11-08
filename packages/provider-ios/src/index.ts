@@ -25,7 +25,7 @@ import { isRotationRefused, isUrlNotHandled, postWdaCommand } from './wda-comman
 import { isProtectedIosApp } from './protected-apps.js';
 import { waitForWda } from './wda-readiness.js';
 import {
-  setTreeSource, startRecording, stopRecording, recordAction, isRecording,
+  setTreeSource, startRecording, stopRecording, recordAction, isRecording, noteInput,
   readActionLog, prune, type WdaNode,
 } from './recording.js';
 
@@ -145,16 +145,34 @@ async function clientFor(udid: string): Promise<ThinInputClient> {
 }
 
 const sizes = new Map<string, { width: number; height: number }>();
+const sizeMissUntil = new Map<string, number>();
+/**
+ * Screen size in points, from WDA (cached until WDA restarts). It used to ask the
+ * FastInput agent, which this WDA doesn't carry: the local port accepted, then
+ * every recorded gesture waited the agent's 2 s timeout. A miss is remembered
+ * for 30 s instead of paid on every gesture.
+ */
 async function sizeFor(udid: string) {
   if (sizes.has(udid)) return sizes.get(udid)!;
+  if ((sizeMissUntil.get(udid) ?? 0) > Date.now()) return null;
   try {
-    const info = await (await clientFor(udid)).info();
-    const r = { width: Math.round(info.width), height: Math.round(info.height) };
-    sizes.set(udid, r);
-    return r;
+    const sid = await wdaSession(udid);
+    if (sid) {
+      const j: any = await fetch(`http://127.0.0.1:${portsFor(udid).wda}/session/${sid}/window/size`, {
+        signal: AbortSignal.timeout(3000),
+      }).then((r) => r.json());
+      const v = j?.value;
+      if (v && v.width > 0 && v.height > 0) {
+        const r = { width: Math.round(v.width), height: Math.round(v.height) };
+        sizes.set(udid, r);
+        return r;
+      }
+    }
   } catch {
-    return null;
+    // remembered below
   }
+  sizeMissUntil.set(udid, Date.now() + 30_000);
+  return null;
 }
 
 function buildState(udid: string, info: Record<string, string>, size: { width: number; height: number } | null): DeviceState {
@@ -923,6 +941,7 @@ const api = http.createServer(async (req, res) => {
   const [, serial, cmd] = m;
   try {
     const b = await readBody(req);
+    noteInput(serial); // no action-log tree fetch competes with this gesture
     if (cmd === 'tap') {
       await wdaPointer(serial, [
         { type: 'pointerMove', duration: 0, x: b.x, y: b.y },
@@ -974,18 +993,23 @@ const api = http.createServer(async (req, res) => {
     }
     // Action log (no-op when not recording). We skip farm commands (orientation,
     // launch/uninstall/openurl) — those aren't tester actions.
-    if (isRecording(serial)) {
-      const size = await sizeFor(serial);
-      const width = size?.width, height = size?.height;
-      if (cmd === 'tap') recordAction(serial, { type: 'tap', x: b.x, y: b.y, width, height });
-      else if (cmd === 'press') recordAction(serial, { type: 'press', x: b.x, y: b.y, width, height });
-      else if (cmd === 'swipe') recordAction(serial, { type: 'swipe', x: b.x1, y: b.y1, x2: b.x2, y2: b.y2, width, height });
-      else if (cmd === 'input') recordAction(serial, { type: 'text', text: b.text });
-      else if (cmd === 'button') recordAction(serial, { type: 'key', key: String(b.button ?? 'home') });
-      else if (cmd === 'key') recordAction(serial, { type: 'key', key: String(b.key) });
-    }
+    // The reply goes out first: the action log must never delay the gesture.
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: true }));
+    if (isRecording(serial)) {
+      try {
+        const size = await sizeFor(serial).catch(() => null);
+        const width = size?.width, height = size?.height;
+        if (cmd === 'tap') recordAction(serial, { type: 'tap', x: b.x, y: b.y, width, height });
+        else if (cmd === 'press') recordAction(serial, { type: 'press', x: b.x, y: b.y, width, height });
+        else if (cmd === 'swipe') recordAction(serial, { type: 'swipe', x: b.x1, y: b.y1, x2: b.x2, y2: b.y2, width, height });
+        else if (cmd === 'input') recordAction(serial, { type: 'text', text: b.text });
+        else if (cmd === 'button') recordAction(serial, { type: 'key', key: String(b.button ?? 'home') });
+        else if (cmd === 'key') recordAction(serial, { type: 'key', key: String(b.key) });
+      } catch {
+        // the action log is an add-on — the gesture already succeeded
+      }
+    }
   } catch (e) {
     log.warn({ serial, cmd, err: e }, 'iOS command rejected');
     if (cmd === 'orientation' && isRotationRefused(e)) {
