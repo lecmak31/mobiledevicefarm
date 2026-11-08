@@ -65,6 +65,16 @@ interface State {
  * from just before the tap is also the right one: it shows what was under the finger.
  */
 export const TREE_IDLE_MS = 1500;
+
+/**
+ * Element names are OFF by default: on some screens (a system sheet, a long list)
+ * WDA `/source` takes 30 s and more, and WDA answers nothing else meanwhile — the
+ * tester's gestures timed out (measured on iPhone 17). Aborting the fetch on our
+ * side doesn't stop WDA. Without names the log keeps coordinates, and typed text
+ * is hidden whenever redaction is on (the field is unknown). `IOS_ACTION_LABELS=1`
+ * turns names back on at that cost.
+ */
+export const labelsEnabled = () => process.env.IOS_ACTION_LABELS === '1';
 const TREE_TICK_MS = 500;
 
 /** Whether the cached tree should be refreshed now (pure — see the refresher). */
@@ -131,7 +141,7 @@ export function startRecording(udid: string, sessionId: string, redact: boolean)
       gzip, ws, sessionId, path: path, nextId: 1, count: 0, bytes: 0,
       exceeded: false, redact: redact, lastField: 'unknown', labeling: false,
       tree: null, treeAt: 0, lastInputAt: 0,
-      refresher: setInterval(() => void refreshTree(udid, state), TREE_TICK_MS),
+      refresher: setInterval(() => { if (labelsEnabled()) void refreshTree(udid, state); }, TREE_TICK_MS),
     };
     state.refresher.unref?.();
     active.set(udid, state);
