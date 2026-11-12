@@ -1,6 +1,6 @@
 {
   "name": "mobiledevicefarm",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "license": "MIT",
   "private": true,
   "description": "MobileDeviceFarm - Modern Android Device Farm",

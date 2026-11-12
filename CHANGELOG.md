@@ -7,7 +7,7 @@ the commit messages; here what counts is what you see in operation.
 Format: newest first. The whole farm has one version, because all parts deploy
 together.
 
-## Unreleased
+## v0.7.1 — 2026-11-12
 
 - Logging out now gives back every phone you were still holding. Before, a
   phone you left without pressing Release stayed "busy" after logout, and on
