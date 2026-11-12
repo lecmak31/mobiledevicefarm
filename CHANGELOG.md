@@ -7,6 +7,20 @@ the commit messages; here what counts is what you see in operation.
 Format: newest first. The whole farm has one version, because all parts deploy
 together.
 
+## Unreleased
+
+- Android control: a new "Inspector" tab reads the DOM of a debuggable WebView
+  on the phone, the way Chrome DevTools does — without leaving the farm. In
+  "Pick" mode a click on the preview selects the element under it, with its
+  styles, box model and attributes, and highlights it on the screen; or browse
+  the whole page as a DOM tree and click a node to reveal it (picking and the
+  tree stay in sync). "Control" mode keeps taps and swipes driving the phone, so
+  you can first navigate to the screen you want. Works for WebViews built as
+  debuggable (and for Chrome).
+- iOS preview now defaults to MJPEG, which stays smooth on all hardware. The
+  phone's native USB H.264 stream (higher frame rate where it works, but it can
+  stutter on some setups) is opt-in with IOS_VIDEO=1.
+
 ## v0.5.5 — 2026-11-07
 
 - iPhone: "Open URL" with a link to an app that isn't installed now says "No app
