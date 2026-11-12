@@ -281,60 +281,120 @@ async function cdpEvalJson(session: InspectSession, expression: string): Promise
   }
 }
 
+/** Locator expression: topmost element at a CSS point. */
+function pickLocate(cssX: number, cssY: number): string {
+  return 'document.elementFromPoint(' + cssX + ',' + cssY + ')';
+}
+
+/** Locator expression: element reached by walking child indices from the root. */
+function pathLocate(path: number[]): string {
+  return '(function(){var el=document.documentElement;var p=' + JSON.stringify(path) + ';for(var i=0;i<p.length;i++){if(!el)break;el=el.children[p[i]];}return el;})()';
+}
+
 /**
- * The in-page reader for ONE element — everything the panel shows, plus the
- * element's `path` (child indices from the document root) so the UI can sync the
- * DOM tree with a picked node. `elExpr` is JS that yields the element (a hit test
- * for picking, a path walk for a tree click).
+ * The in-page reader, as a function run ON the located element (`this`) via
+ * `Runtime.callFunctionOn`. Returns everything the panel shows — including the
+ * element's text and form value — plus its `path` (child indices from the root)
+ * so the UI can sync the DOM tree with a picked node.
  */
-function detailExpression(elExpr: string): string {
-  return `(function(){
-    var el = (${elExpr});
-    var base = { dpr: window.devicePixelRatio || 1, iw: window.innerWidth, ih: window.innerHeight };
-    if (!el || el.nodeType !== 1) return JSON.stringify(Object.assign({ found: false }, base));
-    function sel(e){
-      var s = e.tagName.toLowerCase();
-      if (e.id) s += '#' + e.id;
-      if (e.classList && e.classList.length) s += '.' + Array.prototype.slice.call(e.classList, 0, 3).join('.');
-      return s;
+const DETAIL_FN = `function(){
+  var el = this;
+  var base = { dpr: window.devicePixelRatio || 1, iw: window.innerWidth, ih: window.innerHeight };
+  if (!el || el.nodeType !== 1) return JSON.stringify(Object.assign({ found: false }, base));
+  function sel(e){
+    var s = e.tagName.toLowerCase();
+    if (e.id) s += '#' + e.id;
+    if (e.classList && e.classList.length) s += '.' + Array.prototype.slice.call(e.classList, 0, 3).join('.');
+    return s;
+  }
+  function pathOf(n){ var p=[]; while(n && n.parentElement){ p.unshift(Array.prototype.indexOf.call(n.parentElement.children, n)); n = n.parentElement; } return p; }
+  var crumb = [], p = el, depth = 0;
+  while (p && p.nodeType === 1 && depth < 8){ crumb.unshift(sel(p)); p = p.parentElement; depth++; }
+  var cs = window.getComputedStyle(el);
+  var want = ['display','position','color','background-color','font-size','font-weight','line-height','padding','margin','border','width','height','z-index','opacity'];
+  var computed = {};
+  want.forEach(function(k){ computed[k] = cs.getPropertyValue(k); });
+  var attrs = {};
+  for (var i = 0; i < el.attributes.length; i++){ attrs[el.attributes[i].name] = el.attributes[i].value; }
+  var num = function(v){ return parseFloat(v) || 0; };
+  var box = {
+    mt: num(cs.marginTop), mr: num(cs.marginRight), mb: num(cs.marginBottom), ml: num(cs.marginLeft),
+    pt: num(cs.paddingTop), pr: num(cs.paddingRight), pb: num(cs.paddingBottom), pl: num(cs.paddingLeft),
+    bt: num(cs.borderTopWidth), br: num(cs.borderRightWidth), bb: num(cs.borderBottomWidth), bl: num(cs.borderLeftWidth)
+  };
+  var r = el.getBoundingClientRect();
+  var outer = el.outerHTML || '';
+  if (outer.length > 500) outer = outer.slice(0, 500) + '\\u2026';
+  var text = '';
+  // innerText (visible text, excludes <style>/<script> and hidden nodes) is far
+  // more useful than textContent for a label; SVG etc. has no innerText → fall back.
+  try { text = (typeof el.innerText === 'string' ? el.innerText : (el.textContent || '')).trim().replace(/\\s+/g, ' '); } catch (e) {}
+  if (text.length > 300) text = text.slice(0, 300) + '\\u2026';
+  var value = null;
+  try { if ('value' in el && typeof el.value === 'string') value = el.value; } catch (e) {}
+  return JSON.stringify(Object.assign({
+    found: true, path: pathOf(el), tag: el.tagName.toLowerCase(), id: el.id || null,
+    classes: Array.prototype.slice.call(el.classList || []),
+    attrs: attrs, computed: computed, crumb: crumb, outer: outer, box: box,
+    rect: { x: r.x, y: r.y, w: r.width, h: r.height },
+    text: text, value: value
+  }, base));
+}`;
+
+/** Flatten an Accessibility.getPartialAXTree result to role / name / value / props. */
+function parseAx(axRes: any): any {
+  const nodes = axRes?.nodes ?? [];
+  const n = nodes.find((x: any) => !x.ignored) ?? nodes[0];
+  if (!n) return null;
+  const properties: Record<string, unknown> = {};
+  for (const p of n.properties ?? []) {
+    const val = p?.value?.value;
+    if (val !== undefined) properties[p.name] = val;
+  }
+  return {
+    role: n.role?.value ?? null,
+    name: n.name?.value ?? null,
+    value: n.value?.value ?? null,
+    ignored: !!n.ignored,
+    properties,
+  };
+}
+
+/**
+ * Resolve an element (by a locator expression), then read its details and its
+ * accessibility node. We evaluate to an object handle (not by value), run the
+ * detail reader on it, and query the AX tree by the same handle — then release
+ * it. Returns null when the locator matched no element.
+ */
+async function readElement(session: InspectSession, locate: string): Promise<{ detail: any; ax: any } | null> {
+  const loc = await cdpCall(session, 'Runtime.evaluate', { expression: locate, returnByValue: false });
+  const objectId = loc?.result?.objectId;
+  if (!objectId) return null;
+  try {
+    const det = await cdpCall(session, 'Runtime.callFunctionOn', {
+      objectId,
+      functionDeclaration: DETAIL_FN,
+      returnByValue: true,
+    });
+    let detail: any = null;
+    const v = det?.result?.value;
+    if (typeof v === 'string') {
+      try {
+        detail = JSON.parse(v);
+      } catch {
+        /* leave null */
+      }
     }
-    function pathOf(n){ var p=[]; while(n && n.parentElement){ p.unshift(Array.prototype.indexOf.call(n.parentElement.children, n)); n = n.parentElement; } return p; }
-    var crumb = [], p = el, depth = 0;
-    while (p && p.nodeType === 1 && depth < 8){ crumb.unshift(sel(p)); p = p.parentElement; depth++; }
-    var cs = window.getComputedStyle(el);
-    var want = ['display','position','color','background-color','font-size','font-weight','line-height','padding','margin','border','width','height','z-index','opacity'];
-    var computed = {};
-    want.forEach(function(k){ computed[k] = cs.getPropertyValue(k); });
-    var attrs = {};
-    for (var i = 0; i < el.attributes.length; i++){ attrs[el.attributes[i].name] = el.attributes[i].value; }
-    var num = function(v){ return parseFloat(v) || 0; };
-    var box = {
-      mt: num(cs.marginTop), mr: num(cs.marginRight), mb: num(cs.marginBottom), ml: num(cs.marginLeft),
-      pt: num(cs.paddingTop), pr: num(cs.paddingRight), pb: num(cs.paddingBottom), pl: num(cs.paddingLeft),
-      bt: num(cs.borderTopWidth), br: num(cs.borderRightWidth), bb: num(cs.borderBottomWidth), bl: num(cs.borderLeftWidth)
-    };
-    var r = el.getBoundingClientRect();
-    var outer = el.outerHTML || '';
-    if (outer.length > 500) outer = outer.slice(0, 500) + '\\u2026';
-    return JSON.stringify(Object.assign({
-      found: true, path: pathOf(el), tag: el.tagName.toLowerCase(), id: el.id || null,
-      classes: Array.prototype.slice.call(el.classList || []),
-      attrs: attrs, computed: computed, crumb: crumb, outer: outer, box: box,
-      rect: { x: r.x, y: r.y, w: r.width, h: r.height }
-    }, base));
-  })()`;
-}
-
-/** Topmost element at a CSS point. */
-function pickExpression(cssX: number, cssY: number): string {
-  return detailExpression('document.elementFromPoint(' + cssX + ',' + cssY + ')');
-}
-
-/** The element reached by walking child indices from the document root. */
-function nodeByPathExpression(path: number[]): string {
-  return detailExpression(
-    '(function(){var el=document.documentElement;var p=' + JSON.stringify(path) + ';for(var i=0;i<p.length;i++){if(!el)break;el=el.children[p[i]];}return el;})()'
-  );
+    let ax: any = null;
+    try {
+      ax = parseAx(await cdpCall(session, 'Accessibility.getPartialAXTree', { objectId, fetchRelatives: false }));
+    } catch {
+      // Accessibility data is optional — the rest of the panel still works.
+    }
+    return { detail, ax };
+  } finally {
+    cdpCall(session, 'Runtime.releaseObject', { objectId }).catch(() => {});
+  }
 }
 
 /**
@@ -463,6 +523,10 @@ export async function enableInspect(
       throw new NoWebviewError();
     }
 
+    // Accessibility domain for computed role/name (the DevTools "Accessibility"
+    // pane); optional — if it fails, the panel just omits a11y.
+    await cdpCall(session, 'Accessibility.enable').catch(() => {});
+
     // dpr + viewport size from the page (viewport feeds the CDP fallback below).
     let iw = 0;
     let ih = 0;
@@ -524,14 +588,14 @@ export async function enableInspect(
  * highlight rectangle in screen fractions (CSS px → physical px via the WebView
  * origin + dpr → fraction of the display), plus the node `path` for tree sync.
  */
-function finishDetail(session: InspectSession, data: any): any {
-  if (!data) return { found: false };
-  if (data.dpr) session.dpr = data.dpr;
-  if (!data.found) return { found: false };
+function finishDetail(session: InspectSession, detail: any, ax: any): any {
+  if (!detail) return { found: false };
+  if (detail.dpr) session.dpr = detail.dpr;
+  if (!detail.found) return { found: false };
 
   const wv = session.wv ?? { left: 0, top: 0, right: session.physW, bottom: session.physH };
   const dpr = session.dpr;
-  const r = data.rect;
+  const r = detail.rect;
   const toFrac = (physLeft: number, physTop: number, w: number, h: number) => ({
     left: physLeft / session.physW,
     top: physTop / session.physH,
@@ -542,18 +606,21 @@ function finishDetail(session: InspectSession, data: any): any {
   return {
     found: true,
     node: {
-      tag: data.tag,
-      id: data.id,
-      classes: data.classes,
-      attrs: data.attrs,
-      computed: data.computed,
-      crumb: data.crumb,
-      outer: data.outer,
+      tag: detail.tag,
+      id: detail.id,
+      classes: detail.classes,
+      attrs: detail.attrs,
+      computed: detail.computed,
+      crumb: detail.crumb,
+      outer: detail.outer,
+      text: detail.text || null,
+      value: detail.value ?? null,
+      a11y: ax,
     },
-    box: data.box,
+    box: detail.box,
     rect: { cssW: Math.round(r.w), cssH: Math.round(r.h) },
     highlight: toFrac(wv.left + r.x * dpr, wv.top + r.y * dpr, r.w * dpr, r.h * dpr),
-    path: data.path,
+    path: detail.path,
   };
 }
 
@@ -568,14 +635,18 @@ export async function inspectAt(serial: string, fx: number, fy: number): Promise
   const wv = session.wv ?? { left: 0, top: 0, right: session.physW, bottom: session.physH };
   const cssX = (fx * session.physW - wv.left) / session.dpr;
   const cssY = (fy * session.physH - wv.top) / session.dpr;
-  return finishDetail(session, await cdpEvalJson(session, pickExpression(cssX, cssY)));
+  const res = await readElement(session, pickLocate(cssX, cssY));
+  if (!res) return { found: false };
+  return finishDetail(session, res.detail, res.ax);
 }
 
 /** Details + highlight for the node reached by a child-index path (DOM-tree click). */
 export async function inspectNode(serial: string, path: number[]): Promise<any> {
   const session = sessions.get(serial);
   if (!session) throw new InspectNotEnabledError();
-  return finishDetail(session, await cdpEvalJson(session, nodeByPathExpression(path)));
+  const res = await readElement(session, pathLocate(path));
+  if (!res) return { found: false };
+  return finishDetail(session, res.detail, res.ax);
 }
 
 /** The whole page's element tree (capped), for the DOM-tree view. */

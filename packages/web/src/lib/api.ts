@@ -259,6 +259,18 @@ export interface InspectFraction {
   height: number;
 }
 
+/** Computed accessibility of a node (Chrome DevTools "Accessibility" pane). */
+export interface InspectA11y {
+  role: string | null;
+  /** The accessible name a screen reader would announce. */
+  name: string | null;
+  value: string | null;
+  /** True when the node is hidden from the accessibility tree. */
+  ignored: boolean;
+  /** AX properties (focusable, disabled, checked, level, …). */
+  properties: Record<string, unknown>;
+}
+
 /** One DOM node as read from the WebView via CDP. */
 export interface InspectNode {
   tag: string;
@@ -269,6 +281,10 @@ export interface InspectNode {
   /** Ancestor selectors, root → element. */
   crumb: string[];
   outer: string;
+  /** Trimmed text content (and `value` for form controls). */
+  text: string | null;
+  value: string | null;
+  a11y: InspectA11y | null;
 }
 
 export interface InspectResult {

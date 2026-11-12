@@ -7,19 +7,36 @@ the commit messages; here what counts is what you see in operation.
 Format: newest first. The whole farm has one version, because all parts deploy
 together.
 
-## Unreleased
+## v0.6.0 — 2026-11-12
 
-- Android control: a new "Inspector" tab reads the DOM of a debuggable WebView
-  on the phone, the way Chrome DevTools does — without leaving the farm. In
-  "Pick" mode a click on the preview selects the element under it, with its
-  styles, box model and attributes, and highlights it on the screen; or browse
-  the whole page as a DOM tree and click a node to reveal it (picking and the
-  tree stay in sync). "Control" mode keeps taps and swipes driving the phone, so
-  you can first navigate to the screen you want. Works for WebViews built as
+**Android**
+
+- New "Web DOM" tab: inspect the DOM of a debuggable WebView on the phone, the
+  way Chrome DevTools does — without leaving the farm. In "Pick" mode a click on
+  the preview selects the element under it; or browse the whole page as a DOM
+  tree with a filter box, copy the tree, and click a node to reveal it (picking
+  and the tree stay in sync). For the selected element you see its text, styles,
+  computed styles, box model, attributes and its accessibility (computed role and
+  name, like a screen reader sees). "Control" mode keeps taps and swipes driving
+  the phone, so you can first navigate to the screen you want — and when a
+  WebView appears it is picked up automatically. Works for WebViews built as
   debuggable (and for Chrome).
-- iOS preview now defaults to MJPEG, which stays smooth on all hardware. The
-  phone's native USB H.264 stream (higher frame rate where it works, but it can
-  stutter on some setups) is opt-in with IOS_VIDEO=1.
+
+**iPhone**
+
+- A faster live preview: the phone's native H.264 video over USB (CoreMediaIO),
+  higher frame rate where the hardware allows. MJPEG stays the default (smooth on
+  all hardware); turn on H.264 with IOS_VIDEO=1.
+- Navigate the screen's elements from the keyboard: arrow keys step through
+  elements in accessibility order, Enter/Space activates, Home/End jump to the
+  first/last, and the element's VoiceOver description is shown and read aloud.
+- VoiceOver shortcuts (Ctrl+Option+…) typed on your keyboard reach the phone;
+  phone audio works right after installing an app, and VoiceOver turns it on.
+- Steadier preview: WDA no longer freezes during the fast preview or after a USB
+  power glitch, the Mac is kept awake while the farm runs (WDA stopped dying
+  overnight), and gestures no longer wait for an animation to finish.
+- The action log no longer slows gestures down and doesn't pull the UI tree by
+  default; the iOS stream address without a host now takes the page's host.
 
 ## v0.5.5 — 2026-11-07
 

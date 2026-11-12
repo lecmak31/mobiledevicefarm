@@ -1,6 +1,6 @@
 import { normalizeOpenUrl } from '@mdf/shared';
 import { notifyError } from '../lib/notices.js';
-import { useState, useEffect, useRef, useCallback, type RefObject } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, type RefObject } from 'react';
 import { useT } from '../lib/i18n/index.js';
 import type { TranslationKey } from '../lib/i18n/index.js';
 import { useSettingsOptional } from '../lib/settings-context.js';
@@ -132,42 +132,62 @@ export default function DeviceControl() {
   const [inspectResult, setInspectResult] = useState<InspectResult | null>(null);
   const [inspectError, setInspectError] = useState<string | null>(null);
   const [inspectBusy, setInspectBusy] = useState(false);
+  /** Bumped on every successful (re)enable → makes the DOM tree refetch. */
+  const [inspectReload, setInspectReload] = useState(0);
   /** Picker vs control: ON = a click picks the element; OFF = taps drive the phone. */
   const [inspectPick, setInspectPick] = useState(true);
 
-  // Open a CDP session when the Inspect tab is entered; tear it down on leave or
-  // unmount (also covered server-side at session end). Enabling re-reads the
-  // debuggable WebView, so switching back picks up a page that changed meanwhile.
+  // (Re)open a CDP session against the current foreground WebView. Idempotent on
+  // the provider (it reconnects), so it doubles as recovery when the session died
+  // because the WebView navigated or was recreated under us.
+  const doEnableInspect = useCallback(async () => {
+    if (!serial) return;
+    setInspectBusy(true);
+    try {
+      const r = await deviceApi.webviewInspectEnable(serial);
+      setInspectEnabled(true);
+      setInspectStatus({ target: r.target, boundsSource: r.boundsSource, package: r.package });
+      setInspectError(null);
+      setInspectReload((k) => k + 1);
+    } catch (err: any) {
+      setInspectEnabled(false);
+      const code = err?.body?.code;
+      setInspectError(code === 'no_webview' || err?.status === 409 ? 'no_webview' : err?.message ?? 'error');
+      throw err;
+    } finally {
+      setInspectBusy(false);
+    }
+  }, [serial]);
+
+  // Auto-detect a WebView that appears AFTER the tab was opened: while the state
+  // is "no WebView" or the area couldn't be read (you're on a native screen, or
+  // the WebView is still backgrounded), retry enabling every few seconds. Stops
+  // itself the moment a real WebView is picked up.
   useEffect(() => {
     if (tab !== 'inspect' || !serial || !canControl) return;
-    let cancelled = false;
+    const needsRetry = inspectError === 'no_webview' || inspectStatus?.boundsSource === 'fullscreen';
+    if (!needsRetry) return;
+    const h = setInterval(() => {
+      doEnableInspect().catch(() => {});
+    }, 3000);
+    return () => clearInterval(h);
+  }, [tab, serial, canControl, inspectError, inspectStatus?.boundsSource, doEnableInspect]);
+
+  // Open a CDP session when the Inspect tab is entered; tear it down on leave or
+  // unmount (also covered server-side at session end).
+  useEffect(() => {
+    if (tab !== 'inspect' || !serial || !canControl) return;
     setInspectResult(null);
     setInspectError(null);
     setInspectStatus(null);
     setInspectEnabled(false);
-    setInspectBusy(true);
-    deviceApi
-      .webviewInspectEnable(serial)
-      .then((r) => {
-        if (cancelled) return;
-        setInspectEnabled(true);
-        setInspectStatus({ target: r.target, boundsSource: r.boundsSource, package: r.package });
-      })
-      .catch((err: any) => {
-        if (cancelled) return;
-        const code = err?.body?.code;
-        setInspectError(code === 'no_webview' || err?.status === 409 ? 'no_webview' : err?.message ?? 'error');
-      })
-      .finally(() => {
-        if (!cancelled) setInspectBusy(false);
-      });
+    doEnableInspect().catch(() => {});
     return () => {
-      cancelled = true;
       deviceApi.webviewInspectDisable(serial).catch(() => {});
       setInspectEnabled(false);
       setInspectResult(null);
     };
-  }, [tab, serial, canControl]);
+  }, [tab, serial, canControl, doEnableInspect]);
 
   const handleInspectPoint = useCallback(
     async (x: number, y: number) => {
@@ -872,10 +892,12 @@ export default function DeviceControl() {
                   audioEnabled={audioEnabled}
                   onAudioToggle={setAudioEnabled}
                   onOrientation={setOrientation}
-                  /* On the Inspect tab, with the picker on, a click picks the
-                     element under it (via CDP) instead of tapping the phone; the
-                     matched box is drawn over the preview. Picker off → normal control. */
-                  inspectMode={tab === 'inspect' && inspectPick}
+                  /* Pick (a click selects the element instead of tapping) only
+                     when a WebView is actually detected — in "no WebView" / "full
+                     screen" states taps must still drive the phone, so you can
+                     navigate to a screen that HAS a WebView (auto-detect then
+                     kicks in). Picker off → normal control too. */
+                  inspectMode={tab === 'inspect' && inspectPick && inspectEnabled && inspectStatus?.boundsSource !== 'fullscreen'}
                   onInspectPoint={handleInspectPoint}
                   inspectHighlight={tab === 'inspect' ? inspectResult?.highlight ?? null : null}
                   /* The tools panel must fit the tabs and keys — without this
@@ -1012,6 +1034,8 @@ export default function DeviceControl() {
                 pick={inspectPick}
                 onPickChange={setInspectPick}
                 onSelectPath={selectNodeByPath}
+                onReenable={doEnableInspect}
+                reloadKey={inspectReload}
               />
             )}
             {tab === 'sms' && <SmsTab serial={serial!} />}
@@ -1027,7 +1051,7 @@ export default function DeviceControl() {
  * preview. The pick itself happens in the parent (click on the left column); here
  * we only render what came back from CDP.
  */
-function InspectTab({ serial, status, enabled, result, error, busy, pick, onPickChange, onSelectPath }: {
+function InspectTab({ serial, status, enabled, result, error, busy, pick, onPickChange, onSelectPath, onReenable, reloadKey }: {
   serial: string;
   status: { target: { title: string; url: string }; boundsSource: InspectBoundsSource; package: string } | null;
   enabled: boolean;
@@ -1037,19 +1061,30 @@ function InspectTab({ serial, status, enabled, result, error, busy, pick, onPick
   pick: boolean;
   onPickChange: (v: boolean) => void;
   onSelectPath: (path: number[]) => void;
+  onReenable: () => Promise<void>;
+  reloadKey: number;
 }) {
   const t = useT();
   const [view, setView] = useState<'dom' | 'element'>('dom');
-  const [pane, setPane] = useState<'styles' | 'computed' | 'box'>('styles');
   const node = result?.found ? result.node : undefined;
 
   // No debuggable WebView on the device — the common, explainable case.
   if (error === 'no_webview') {
     return (
-      <div className="max-w-xl">
+      <div className="max-w-xl flex flex-col gap-2">
         <div className="bg-warn-surface border border-warn-border text-warn-content px-3 py-2 rounded-lg text-sm">
           <p className="font-medium">{t('inspect.noWebviewTitle')}</p>
           <p className="text-xs mt-1 leading-snug">{t('inspect.noWebviewHint')}</p>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-content-muted">
+          <button
+            onClick={() => { void onReenable().catch(() => {}); }}
+            disabled={busy}
+            className="border border-border-strong rounded-lg px-2 py-1 hover:bg-surface-raised disabled:opacity-50"
+          >
+            ↻ {t('inspect.reconnect')}
+          </button>
+          <span className="text-content-faint">{t('inspect.autodetecting')}</span>
         </div>
       </div>
     );
@@ -1087,18 +1122,28 @@ function InspectTab({ serial, status, enabled, result, error, busy, pick, onPick
           <span className="w-1.5 h-1.5 rounded-full bg-accent-content" aria-hidden="true" />
           {t('inspect.source')}
         </span>
-        {status?.package && (
-          <span className="text-xs text-content-muted font-mono truncate max-w-[14rem]" title={status.package}>{status.package}</span>
-        )}
         {status && status.boundsSource !== 'uiautomator' && (
           <span className="text-[11px] text-warn-content" title={t('inspect.boundsHintLong')}>
             {t(status.boundsSource === 'cdp' ? 'inspect.boundsEstimated' : 'inspect.boundsFullscreen')}
           </span>
         )}
+        <button
+          onClick={() => { void onReenable().catch(() => {}); }}
+          disabled={busy}
+          title={t('inspect.reconnectHint')}
+          className="ml-auto inline-flex items-center gap-1 border border-border-strong rounded-lg px-2 py-1 text-xs text-content-muted hover:bg-surface-raised disabled:opacity-50"
+        >
+          ↻ {t('inspect.reconnect')}
+        </button>
       </div>
 
+      {/* Package and URL on their own lines, in full — they identify the target
+          and a WebView package/URL is often too long for the status row. */}
+      {status?.package && (
+        <div className="text-xs text-content-muted font-mono break-all">{status.package}</div>
+      )}
       {status?.target?.url && (
-        <div className="text-xs text-content-faint font-mono truncate" title={status.target.url}>{status.target.url}</div>
+        <div className="text-xs text-content-faint font-mono break-all" title={status.target.url}>{status.target.url}</div>
       )}
 
       {/* View tabs — DOM tree first, element second. */}
@@ -1116,10 +1161,14 @@ function InspectTab({ serial, status, enabled, result, error, busy, pick, onPick
         ))}
       </div>
 
-      {view === 'dom' ? (
-        <DomTree serial={serial} enabled={enabled} selectedPath={result?.path ?? null} onSelectPath={onSelectPath} />
-      ) : !node ? (
-        <div className="text-content-muted text-sm bg-surface-raised rounded-lg px-3 py-6 text-center">
+      {/* Both views stay mounted — switching only toggles visibility, so the DOM
+          tree keeps its expand/scroll/selection state when you pop into Element. */}
+      <div hidden={view !== 'dom'}>
+        <DomTree serial={serial} enabled={enabled} selectedPath={result?.path ?? null} onSelectPath={onSelectPath} onReenable={onReenable} reloadKey={reloadKey} />
+      </div>
+      <div hidden={view !== 'element'} className="flex flex-col gap-3">
+        {!node ? (
+          <div className="text-content-muted text-sm bg-surface-raised rounded-lg px-3 py-6 text-center">
           {!pick
             ? t('inspect.controlHint')
             : error === 'no_element'
@@ -1151,40 +1200,68 @@ function InspectTab({ serial, status, enabled, result, error, busy, pick, onPick
             <span className="text-content-faint">&gt;</span>
           </div>
 
-          {/* Sub-tabs */}
-          <div className="flex gap-1 border-b border-border-subtle">
-            {([['styles', t('inspect.tabStyles')], ['computed', t('inspect.tabComputed')], ['box', t('inspect.tabBox')]] as const).map(([id, label]) => (
-              <button
-                key={id}
-                onClick={() => setPane(id)}
-                className={`px-3 py-1.5 text-xs font-medium border-b-2 -mb-px transition-colors ${
-                  pane === id ? 'border-accent-content text-content' : 'border-transparent text-content-muted hover:text-content'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {pane === 'styles' && (
-            <div className="space-y-3">
-              <KeyVals entries={STYLE_KEYS.filter((k) => node.computed[k]).map((k) => [k, node.computed[k]])} />
-              <div>
-                <p className="text-[10px] text-content-faint uppercase tracking-wider mb-1">{t('inspect.attributes')}</p>
-                {Object.keys(node.attrs).length === 0 ? (
-                  <p className="text-xs text-content-faint">{t('inspect.noAttributes')}</p>
-                ) : (
-                  <KeyVals entries={Object.entries(node.attrs)} />
-                )}
-              </div>
+          {(node.text || (node.value != null && node.value !== '')) && (
+            <div className="flex flex-col gap-0.5 text-xs">
+              {node.text && (
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider text-content-faint font-semibold mr-2">{t('inspect.text')}</span>
+                  <span className="text-content break-words">{node.text}</span>
+                </div>
+              )}
+              {node.value != null && node.value !== '' && (
+                <div>
+                  <span className="text-[10px] uppercase tracking-wider text-content-faint font-semibold mr-2">{t('inspect.a11yValue')}</span>
+                  <span className="font-mono text-content break-all">{node.value}</span>
+                </div>
+              )}
             </div>
           )}
 
-          {pane === 'computed' && <KeyVals entries={Object.entries(node.computed)} />}
-
-          {pane === 'box' && result && <BoxModel box={result.box} rect={result.rect} label={`${node.tag} ${result.rect?.cssW ?? '?'} × ${result.rect?.cssH ?? '?'}`} />}
+          {/* All sections at once — Style (+ attributes), Box, Computed, Accessibility.
+              auto-fit grid: side by side when wide, stacked when narrow. */}
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+            <section>
+              <p className="text-[10px] text-content-faint uppercase tracking-wider font-semibold mb-1.5">{t('inspect.tabStyles')}</p>
+              <KeyVals entries={STYLE_KEYS.filter((k) => node.computed[k]).map((k) => [k, node.computed[k]])} />
+              <p className="text-[10px] text-content-faint uppercase tracking-wider font-semibold mb-1.5 mt-3">{t('inspect.attributes')}</p>
+              {Object.keys(node.attrs).length === 0 ? (
+                <p className="text-xs text-content-faint">{t('inspect.noAttributes')}</p>
+              ) : (
+                <KeyVals entries={Object.entries(node.attrs)} />
+              )}
+            </section>
+            <section>
+              <p className="text-[10px] text-content-faint uppercase tracking-wider font-semibold mb-1.5">{t('inspect.tabBox')}</p>
+              {result && <BoxModel box={result.box} rect={result.rect} label={`${node.tag} ${result.rect?.cssW ?? '?'} × ${result.rect?.cssH ?? '?'}`} />}
+            </section>
+            <section>
+              <p className="text-[10px] text-content-faint uppercase tracking-wider font-semibold mb-1.5">{t('inspect.tabComputed')}</p>
+              <KeyVals entries={Object.entries(node.computed)} />
+            </section>
+            <section>
+              <p className="text-[10px] text-content-faint uppercase tracking-wider font-semibold mb-1.5">{t('inspect.a11y')}</p>
+              {node.a11y ? (
+                <div className="space-y-2">
+                  <KeyVals
+                    entries={[
+                      [t('inspect.a11yRole'), node.a11y.role ?? '—'],
+                      [t('inspect.a11yName'), node.a11y.name ?? '—'],
+                      ...(node.a11y.value ? ([[t('inspect.a11yValue'), node.a11y.value]] as [string, string][]) : []),
+                    ]}
+                  />
+                  {node.a11y.ignored && <p className="text-[11px] text-warn-content">{t('inspect.a11yIgnored')}</p>}
+                  {Object.keys(node.a11y.properties).length > 0 && (
+                    <KeyVals entries={Object.entries(node.a11y.properties).map(([k, v]) => [k, String(v)] as [string, string])} />
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-content-faint">{t('inspect.a11yNone')}</p>
+              )}
+            </section>
+          </div>
         </>
-      )}
+        )}
+      </div>
     </div>
   );
 }
@@ -1234,35 +1311,69 @@ function BoxModel({ box, rect, label }: { box?: Record<string, number>; rect?: {
  * selected on the preview is revealed here — its ancestors expand and it scrolls
  * into view — so picking and the tree stay in sync.
  */
-function DomTree({ serial, enabled, selectedPath, onSelectPath }: {
+function DomTree({ serial, enabled, selectedPath, onSelectPath, onReenable, reloadKey }: {
   serial: string;
   enabled: boolean;
   selectedPath: number[] | null;
   onSelectPath: (path: number[]) => void;
+  onReenable: () => Promise<void>;
+  reloadKey: number;
 }) {
   const t = useT();
   const [tree, setTree] = useState<InspectTree | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [copied, setCopied] = useState(false);
+  const [filter, setFilter] = useState('');
   const selRef = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(() => {
+  const load = useCallback(async () => {
     if (!enabled) return;
     setBusy(true);
     setErr(false);
-    deviceApi
-      .webviewInspectTree(serial)
-      .then((d) => setTree(d))
-      .catch(() => setErr(true))
-      .finally(() => setBusy(false));
-  }, [serial, enabled]);
+    try {
+      setTree(await deviceApi.webviewInspectTree(serial));
+    } catch {
+      // The CDP session may have died (the WebView navigated or was recreated).
+      // Reconnect to the current foreground WebView and try once more.
+      try {
+        await onReenable();
+        setTree(await deviceApi.webviewInspectTree(serial));
+      } catch {
+        setErr(true);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }, [serial, enabled, onReenable]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    void load();
+  }, [load, reloadKey]);
 
   const selKey = selectedPath ? selectedPath.join('/') : null;
+
+  // Filter: keys of nodes that match (by tag/#id/.class/text) and all their
+  // ancestors (so a match stays visible in context). null = no filter.
+  const { visibleKeys, matchKeys } = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    if (!q || !tree?.tree) return { visibleKeys: null as Set<string> | null, matchKeys: new Set<string>() };
+    const vis = new Set<string>();
+    const match = new Set<string>();
+    const walk = (n: InspectTreeNode): boolean => {
+      const key = n.path.join('/');
+      const hay = `<${n.tag}${n.id ? '#' + n.id : ''}${n.cls.length ? '.' + n.cls.join('.') : ''}> ${n.text ?? ''}`.toLowerCase();
+      const self = hay.includes(q);
+      let childHit = false;
+      for (const c of n.children ?? []) if (walk(c)) childHit = true;
+      if (self) match.add(key);
+      if (self || childHit) vis.add(key);
+      return self || childHit;
+    };
+    walk(tree.tree);
+    return { visibleKeys: vis, matchKeys: match };
+  }, [filter, tree]);
 
   // Reveal the selected node: expand its ancestors, then scroll it into view.
   useEffect(() => {
@@ -1286,6 +1397,25 @@ function DomTree({ serial, enabled, selectedPath, onSelectPath }: {
     });
   }, []);
 
+  // Copy the whole tree as indented text (what's on screen), one click.
+  const copy = useCallback(async () => {
+    if (!tree?.tree) return;
+    const lines: string[] = [];
+    const walk = (n: InspectTreeNode, depth: number) => {
+      const sel = '<' + n.tag + (n.id ? '#' + n.id : '') + (n.cls.length ? '.' + n.cls.join('.') : '') + '>';
+      lines.push('  '.repeat(depth) + sel + (n.text ? ' ' + n.text : '') + (typeof n.more === 'number' ? ' …' + n.more : ''));
+      for (const c of n.children ?? []) walk(c, depth + 1);
+    };
+    walk(tree.tree, 0);
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard unavailable (non-secure context) */
+    }
+  }, [tree]);
+
   if (!enabled) return null;
   if (busy && !tree) return <p className="text-content-muted text-sm">{t('inspect.treeLoading')}</p>;
   if (err || !tree?.tree) {
@@ -1300,18 +1430,31 @@ function DomTree({ serial, enabled, selectedPath, onSelectPath }: {
   return (
     <div className="flex flex-col gap-2 min-h-0">
       <div className="flex items-center gap-2 text-xs text-content-muted">
-        <button onClick={load} className="border border-border-strong rounded px-2 py-0.5 hover:bg-surface-raised">↻ {t('inspect.treeRefresh')}</button>
+        <input
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder={t('inspect.treeFilter')}
+          className="flex-1 min-w-0 border border-border-strong bg-surface rounded px-2 py-1 text-xs text-content focus:outline-none focus:ring-2 focus:ring-brand-red"
+        />
+        {filter && (
+          <button onClick={() => setFilter('')} title={t('tools.clear')} className="border border-border-strong rounded px-2 py-1 hover:bg-surface-raised">×</button>
+        )}
+        <button onClick={load} className="border border-border-strong rounded px-2 py-1 hover:bg-surface-raised">↻ {t('inspect.treeRefresh')}</button>
+        <button onClick={copy} className="border border-border-strong rounded px-2 py-1 hover:bg-surface-raised">⧉ {copied ? t('inspect.copied') : t('inspect.copyTree')}</button>
+      </div>
+      <div className="flex items-center gap-2 text-[11px] text-content-faint">
+        {visibleKeys && <span className="text-accent-content">{t('inspect.treeMatches', { n: String(matchKeys.size) })}</span>}
         {tree.truncated && <span className="text-warn-content">{t('inspect.treeTruncated')}</span>}
-        <span className="ml-auto text-content-faint">{t('inspect.treeCount', { n: String(tree.count) })}</span>
+        <span className="ml-auto">{t('inspect.treeCount', { n: String(tree.count) })}</span>
       </div>
       <div className="font-mono text-xs overflow-auto max-h-[60vh] bg-surface-raised rounded-lg p-2">
-        <TreeRow node={tree.tree} depth={0} selKey={selKey} selRef={selRef} collapsed={collapsed} onToggle={toggle} onSelect={onSelectPath} />
+        <TreeRow node={tree.tree} depth={0} selKey={selKey} selRef={selRef} collapsed={collapsed} onToggle={toggle} onSelect={onSelectPath} visibleKeys={visibleKeys} matchKeys={matchKeys} />
       </div>
     </div>
   );
 }
 
-function TreeRow({ node, depth, selKey, selRef, collapsed, onToggle, onSelect }: {
+function TreeRow({ node, depth, selKey, selRef, collapsed, onToggle, onSelect, visibleKeys, matchKeys }: {
   node: InspectTreeNode;
   depth: number;
   selKey: string | null;
@@ -1319,39 +1462,51 @@ function TreeRow({ node, depth, selKey, selRef, collapsed, onToggle, onSelect }:
   collapsed: Set<string>;
   onToggle: (key: string) => void;
   onSelect: (path: number[]) => void;
+  visibleKeys: Set<string> | null;
+  matchKeys: Set<string>;
 }) {
   const key = node.path.join('/');
+  // While filtering, hide anything that is neither a match nor an ancestor of one.
+  if (visibleKeys && !visibleKeys.has(key)) return null;
+  const filtering = visibleKeys !== null;
   const kids = node.children ?? [];
   const hasKids = kids.length > 0;
-  const isCollapsed = collapsed.has(key);
+  // When filtering, matched branches are forced open so hits are always visible.
+  const isCollapsed = !filtering && collapsed.has(key);
   const selected = key === selKey;
+  const isMatch = matchKeys.has(key);
+  // On selection the row flips to a solid accent background, so the syntax colors
+  // switch to white for contrast (otherwise the mid-tone colors vanish on it).
+  const tagCls = selected ? 'text-white font-semibold' : 'text-accent-content font-semibold';
+  const muteCls = selected ? 'text-white/85' : 'text-content-muted';
+  const faintCls = selected ? 'text-white/70' : 'text-content-faint';
   return (
     <div>
       <div
         ref={selected ? selRef : undefined}
         onClick={() => onSelect(node.path)}
-        className={`flex items-center gap-1 rounded px-1 py-0.5 cursor-pointer whitespace-nowrap ${selected ? 'bg-accent-surface' : 'hover:bg-surface'}`}
+        className={`flex items-center gap-1 rounded px-1 py-0.5 cursor-pointer whitespace-nowrap ${selected ? 'bg-brand-navy' : isMatch ? 'bg-accent-surface' : 'hover:bg-surface'}`}
         style={{ paddingLeft: depth * 14 + 4 }}
       >
         {hasKids ? (
-          <button onClick={(e) => { e.stopPropagation(); onToggle(key); }} className="w-3.5 text-content-faint" aria-label="toggle">
+          <button onClick={(e) => { e.stopPropagation(); onToggle(key); }} className={`w-3.5 ${faintCls}`} aria-label="toggle">
             {isCollapsed ? '▸' : '▾'}
           </button>
         ) : (
-          <span className="w-3.5 text-center text-content-faint">·</span>
+          <span className={`w-3.5 text-center ${faintCls}`}>·</span>
         )}
         <span>
-          <span className="text-content-faint">&lt;</span>
-          <span className="text-accent-content font-semibold">{node.tag}</span>
-          {node.id && <span className="text-content-muted"> #{node.id}</span>}
-          {node.cls.length > 0 && <span className="text-content-muted">.{node.cls.join('.')}</span>}
-          <span className="text-content-faint">&gt;</span>
-          {node.text && <span className="text-content-muted italic"> {node.text}</span>}
-          {typeof node.more === 'number' && <span className="text-content-faint"> …{node.more}</span>}
+          <span className={faintCls}>&lt;</span>
+          <span className={tagCls}>{node.tag}</span>
+          {node.id && <span className={muteCls}> #{node.id}</span>}
+          {node.cls.length > 0 && <span className={muteCls}>.{node.cls.join('.')}</span>}
+          <span className={faintCls}>&gt;</span>
+          {node.text && <span className={`${muteCls} italic`}> {node.text}</span>}
+          {typeof node.more === 'number' && <span className={faintCls}> …{node.more}</span>}
         </span>
       </div>
       {hasKids && !isCollapsed && kids.map((c, i) => (
-        <TreeRow key={i} node={c} depth={depth + 1} selKey={selKey} selRef={selRef} collapsed={collapsed} onToggle={onToggle} onSelect={onSelect} />
+        <TreeRow key={i} node={c} depth={depth + 1} selKey={selKey} selRef={selRef} collapsed={collapsed} onToggle={onToggle} onSelect={onSelect} visibleKeys={visibleKeys} matchKeys={matchKeys} />
       ))}
     </div>
   );
