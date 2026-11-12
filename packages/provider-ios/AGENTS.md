@@ -1,84 +1,94 @@
 # AGENTS.md — @mdf/provider-ios
 
-Provider **iOS**: odpowiednik androidowego, ale dla iPhone'ów/iPadów. **Osobny,
-niezależny moduł** — świadomie oddzielony od `@mdf/provider`, żeby ścieżka
-androidowa (scrcpy, sesje, zakładki) została nietknięta. Kontekst wspólny (Redis,
-sesje, RBAC, routing per-provider) jest w **głównym `AGENTS.md`**; ops/konfiguracja
-w **`README.md`** tej paczki; plan i realia platformy w **`docs/wsparcie-ios.md`**;
-fork WDA i protokół wejścia w **`packages/ios-agent`**.
+The **iOS** provider: the counterpart of the Android one, for iPhones/iPads. A
+**separate, independent module** — deliberately kept apart from `@mdf/provider`
+so the Android path (scrcpy, sessions, tabs) stays untouched. Shared context
+(Redis, sessions, RBAC, per-provider routing) is in the **root `AGENTS.md`**;
+ops/configuration in this package's **`README.md`**; the plan and platform
+realities in **`docs/wsparcie-ios.md`**; the WDA fork and input protocol in
+**`packages/ios-agent`**.
 
-## Zasada naczelna
+## Ground rule
 
-**Provider iOS musi chodzić na Macu z fizycznie podpiętymi telefonami** (USB +
-Xcode + go-ios) — nie da się go przenieść na zdalny serwer. Serwer (`@mdf/server`)
-zostaje zdalny. `mac-dev.local` to maszyna dev/weryfikacyjna; docelowo osobny Mac
-(patrz pamięć projektu / `docs/wsparcie-ios.md`). **Android nietknięty** — wszystkie
-zmiany integracyjne są addytywne z fallbackiem.
+**The iOS provider must run on a Mac with the phones physically attached** (USB +
+Xcode + go-ios) — it can't be moved to a remote server. The server (`@mdf/server`)
+stays remote. `mac-dev.local` is the dev/verification machine; the target is a
+dedicated Mac (see `docs/wsparcie-ios.md`). **Android untouched** — all
+integration changes are additive with a fallback.
 
-## Jak to działa (od telefonu do przeglądarki)
+## How it works (from the phone to the browser)
 
-1. **Odkrycie + rejestracja** — go-ios `list`/`info` → publikacja do wspólnego
-   Redis (`mdf:device:*`) z `platform:'ios'` i `apiBaseUrl`; telefon wpada do
-   **tej samej puli** co Androidy. Serwer routuje komendy po `apiBaseUrl`
-   (`device-subscriber.ts` → `providerBaseFor(serial)`, env fallback).
-2. **Podgląd — MJPEG (interim), nie WebCodecs.** WDA serwuje MJPEG (`:9100`,
-   podbite do 30 fps przez appium/settings), provider proxuje na
-   `/devices/:serial/mjpeg`, a `web/IosControl.tsx` pokazuje zwykłym
-   `<img src=streamUrl>`. Docelowy H.264/QVH jest **zablokowany** (libusb/macOS 26)
-   — MJPEG to świadomy interim, nie cel. **Nagrywanie** też idzie z MJPEG: `/record/start`
-   odpala `ffmpeg -f mjpeg -i <mjpeg> -c:v libx264` → MP4, `/record/stop` domyka
-   SIGINT-em i oddaje plik. Wymaga **ffmpeg** na Macu (`brew install ffmpeg`).
-3. **Wejście — chudy kanał FastInput, nie HTTP WDA.** Fork WDA
-   (`packages/ios-agent`, `FBFastInputServer`) daje binarny, trwały kanał — provider
-   gada z nim przez `iproxy` (`thin-input-client.ts`), żeby tap/swipe/tekst miały
-   niskie opóźnienie. WDA po HTTP służy tylko do **zdrowia, MJPEG i sesji**.
-4. **Sterowanie serwera** — osobny moduł `packages/server/src/routes/ios.ts`
-   (`/api/v1/ios/…`): sesje `acquire`/`release` + strażnik własności (jak przy
-   Androidzie: 404 gdy brak, admin omija, inaczej 403), forward do providera.
+1. **Discovery + registration** — go-ios `list`/`info` → publish to the shared
+   Redis (`mdf:device:*`) with `platform:'ios'` and `apiBaseUrl`; the phone lands
+   in **the same pool** as the Androids. The server routes commands by
+   `apiBaseUrl` (`device-subscriber.ts` → `providerBaseFor(serial)`, env fallback).
+2. **Preview — MJPEG by default.** WDA serves MJPEG (`:9100`, raised to 30 fps via
+   appium/settings), the provider proxies it at `/devices/:serial/mjpeg`, and
+   `web/IosControl.tsx` shows it in a plain `<img src=streamUrl>`. The phone's own
+   H.264 over USB (CoreMediaIO, like Vysor) is **opt-in** with `IOS_VIDEO=1`:
+   higher fps, but its frame pacing stutters on some setups (details in
+   `docs/ios-podglad-cmio.md`); the front falls back to MJPEG when it produces no
+   frames. **Recording** also uses MJPEG: `/record/start` runs
+   `ffmpeg -f mjpeg -i <mjpeg> -c:v libx264` → MP4, `/record/stop` finishes it with
+   SIGINT and returns the file. Needs **ffmpeg** on the Mac (`brew install ffmpeg`).
+3. **Input — WDA W3C `/actions`.** Taps and swipes go through WDA's `/actions`
+   (`wdaPointer`), which actuates reliably on iOS 18 and iOS 27 alike. The custom
+   thin FastInput channel from the fork (`packages/ios-agent`, `FBFastInputServer`,
+   via `iproxy` and `thin-input-client.ts`) is an unverified v0 that doesn't reach
+   the UI reliably — today it serves only as the second layer of the health check.
+4. **Server control** — a separate module `packages/server/src/routes/ios.ts`
+   (`/api/v1/ios/…`): `acquire`/`release` sessions + an ownership guard (as with
+   Android: 404 when missing, admin bypasses, otherwise 403), forwarded to the
+   provider.
 
-## HTTP API providera (`:27905`)
+## Provider HTTP API (`:27905`)
 
-- `POST /devices/:serial/{tap,swipe,input,button}` → chudy kanał FastInput
-- `GET  /devices/:serial/mjpeg` → proxy podglądu
-- `GET  /healthz` → nadzór (nadzorca farmy pyta co ~10 s)
+- `POST /devices/:serial/{tap,swipe,input,button}` → WDA
+- `GET  /devices/:serial/mjpeg` → preview proxy
+- `GET  /healthz` → supervision (the farm supervisor polls every ~10 s)
 
-## Cykl życia WDA + zero-touch
+## WDA lifecycle + zero-touch
 
-Provider **sam pilnuje** WDA per telefon (`pilnuj`/`zapewnijWorker`):
+The provider **supervises** WDA per phone by itself (`watchdog`/`ensureWorker`):
 
-- **Tunel go-ios userspace, BEZ roota** (`ENABLE_GO_IOS_AGENT=user`,
-  `ios tunnel start --userspace`) — obalone wcześniejsze założenie o RemoteXPC/root.
-- **Forwardy `iproxy`** — device-side porty stałe (WDA 8100, FastInput 8300,
-  MJPEG 9100), na hoście **trwały offset per udid** (`~/.mdf-ios-ports.json`), więc
-  podłączenie/odłączenie telefonu nie rusza portów pozostałych.
-- **Zdrowie dwuwarstwowe** — WDA `/status` **i** kanał FastInput; grace na rozruch
-  (`OKRES_ROZRUCHU`) + próg 2 kolejnych porażek, żeby nie ubić WDA w trakcie startu.
-- **Launcher** — `czyWdaZainstalowane` decyduje: jest runner → lekkie `ios runwda`
-  (~38 MB); **brak runnera → `xcodebuild test`** (build+install+run), potem kolejne
-  restarty idą runwda. **Auto-instalacja wymaga `WDA_TEAM`** (podpis). To jest
-  „zero-touch nowego telefonu": po fizycznym przygotowaniu (Developer Mode +
-  zaufany cert — jedyne kroki ręczne) provider sam wgrywa i uruchamia WDA.
+- **go-ios userspace tunnel, WITHOUT root** (`ENABLE_GO_IOS_AGENT=user`,
+  `ios tunnel start --userspace`) — disproves an earlier assumption about
+  RemoteXPC/root.
+- **`iproxy` forwards** — device-side ports are fixed (WDA 8100, FastInput 8300,
+  MJPEG 9100); on the host there's a **persistent per-udid offset**
+  (`~/.mdf-ios-ports.json`), so plugging/unplugging a phone doesn't shift the
+  others' ports.
+- **Two-layer health** — WDA `/status` **and** the FastInput channel; a boot grace
+  (`STARTUP_PERIOD`) + a threshold of 2 consecutive failures, so WDA isn't killed
+  while starting.
+- **Launcher** — `isWdaInstalled` decides: runner present → lightweight
+  `ios runwda` (~38 MB); **no runner → `xcodebuild test`** (build+install+run), and
+  later restarts use runwda. **Auto-install needs `WDA_TEAM`** (signing). This is
+  the "zero-touch new phone": after physical preparation (Developer Mode + trusted
+  cert — the only manual steps) the provider installs and starts WDA itself.
 
-## Pułapki
+## Pitfalls
 
-- **Przy pustym `WDA_TEAM` zero-touch się nie odpali** — provider zaloguje „brak WDA_TEAM"
-  i pominie instalację. Domyślny zespół to `ABCDE12345`; nadpisanie: `WDA_TEAM` w root `.env`
-  (gitignored) + `provider-ios` w `MDF_USLUGI`.
-- **`czyWdaZainstalowane` jest zachowawcze przy błędzie** (tunel/RSD) — zakłada, że
-  runner **jest**, by nie odpalać ciężkiego xcodebuild niepotrzebnie; nowy telefon
-  trafi tu w kolejnym cyklu z działającym tunelem.
-- **`ios apps` (i większość go-ios na iOS 17+) wymaga tunelu** — pętla życia stawia
-  go przed sprawdzeniem, ale to źródło fałszywych „braków WDA" przy hiccupie tunelu.
-- **Resztkowe WDA po `ios uninstall`** — proces device-side chwilę żyje i potrafi
-  zaspokoić `czekajNaWda` przed świeżą instalacją (artefakt testu, nie produkcji).
-- **Auto-Lock = Nigdy** na telefonie — inaczej WDA pada po uśpieniu ekranu.
-- **Pamięć/skala**: `runwda` ≈ 38 MB/telefon (vs ~103 MB `xcodebuild`); limitem
-  jest USB/hub i tunele, nie RAM (`docs/wsparcie-ios.md`, „Gęstość").
+- **With an empty `WDA_TEAM` zero-touch won't run** — the provider logs "WDA_TEAM
+  not set" and skips installation. There is no default team; set `WDA_TEAM` in the
+  root `.env` (gitignored) and add `provider-ios` to `MDF_SERVICES`.
+- **`isWdaInstalled` is conservative on error** (tunnel/RSD) — it assumes the
+  runner **is** there, so as not to start a heavy xcodebuild needlessly; a new
+  phone gets here in the next cycle with a working tunnel.
+- **`ios apps` (and most of go-ios on iOS 17+) needs the tunnel** — the lifecycle
+  loop brings it up before the check, but this is a source of false "WDA missing"
+  results during a tunnel hiccup.
+- **Leftover WDA after `ios uninstall`** — the device-side process lives on for a
+  moment and can satisfy `waitForWda` before a fresh install (a test artifact, not
+  production).
+- **Auto-Lock = Never** on the phone — otherwise WDA dies when the screen sleeps.
+- **Memory/scale**: `runwda` ≈ 38 MB/phone (vs ~103 MB for `xcodebuild`); the limit
+  is USB/hubs and tunnels, not RAM (`docs/wsparcie-ios.md`, "Gęstość").
 
-## Uruchomienie / testy
+## Running / tests
 
 ```bash
 pnpm --filter @mdf/provider-ios build && node packages/provider-ios/dist/index.js
-WDA_TEAM=<team> ENABLE_GO_IOS_AGENT=user node packages/provider-ios/dist/index.js  # ze zero-touch
-MDF_USLUGI="server provider-ios" ./ops/farm.sh restart                             # jako usługa farmy
+WDA_TEAM=<team> ENABLE_GO_IOS_AGENT=user node packages/provider-ios/dist/index.js  # with zero-touch
+MDF_SERVICES="server provider-ios" ./ops/farm.sh restart                           # as a farm service
 ```

@@ -161,7 +161,7 @@ Production mode (`./ops/farm.sh start prod`) runs the built artifact and needs
 neither Vite nor reloading.
 
 Project conventions (layout, naming, style) are in [AGENTS.md](AGENTS.md):
-identifiers in code in English, comments/UI/commits in Polish. Before
+code and comments in English, UI and commits in Polish. Before
 submitting a change, run `pnpm check` (tests) and `pnpm lint`.
 
 ## What is running

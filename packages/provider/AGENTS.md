@@ -1,51 +1,54 @@
 # AGENTS.md — @mdf/provider (Android)
 
-Provider **Androida**: jedna instancja na maszynę z telefonami, jedyne miejsce w
-systemie, które dotyka adb. Kontekst wspólny (model hub+provider, Redis, sesje,
-RBAC, cykl życia urządzenia) jest w **głównym `AGENTS.md`** — tu tylko specyfika
-tej paczki. iOS ma **osobny** provider (`packages/provider-ios`) — nie mieszać
-dróg; androidowej się nie rusza przy pracy nad iOS.
+The **Android** provider: one instance per machine with phones attached, the only
+place in the system that touches adb. Shared context (hub+provider model, Redis,
+sessions, RBAC, device lifecycle) is in the **root `AGENTS.md`** — here only this
+package's specifics. iOS has a **separate** provider (`packages/provider-ios`) —
+don't mix the paths; the Android one is not touched when working on iOS.
 
-## Mapa paczki
+## Package map
 
-- **`api.ts`** — ~50 tras HTTP (port `28003`, `PROVIDER_API_PORT`), do których
-  serwer forwarduje czynności. Nowa czynność = trasa tu + cienka trasa w serwerze.
-- **`worker.ts`** — jeden worker na urządzenie (leniwy start, heartbeat, własny
-  `wsPort` 28004+). Wejście dotykowe idzie WS do `handleInput`; tekst/klawisze
-  trasami `/input` i `/keyevent`.
-- **Obraz — scrcpy.** `scrcpy-server.jar` (`vendor/`, wgrywany na telefon), strumień
-  tnie `scrcpy-stream-parser.ts` (ramki `[type:u8][pts:u64be][dane]`), front dekoduje
-  WebCodecs. Adres, który provider ogłasza, wybiera **`adresy.ts`** (`EXTERNAL_HOST`
-  albo karty sieciowe). **Wymóg https poza localhostem** (WebCodecs) — `docs/https.md`.
-- **`recording/`** — dziennik akcji sesji (artefakt `kind:'actions'`) z tych samych
-  punktów wejścia; nazwę trafionego elementu bierze przez szew `ZrodloDrzewa`:
-  leniwy `dump-uiautomator.ts` albo szybki demon `dump-daemon.ts` (`packages/uidump`).
-  Redakcja pól hasła i całość — `docs/session-recording*.md`.
-- **Zdalne ADB** — osobne porty `28100+` (`REMOTE_DEBUG_PORT_BASE`).
+- **`api.ts`** — ~50 HTTP routes (port `28003`, `PROVIDER_API_PORT`) the server
+  forwards actions to. A new action = a route here + a thin route in the server.
+- **`worker.ts`** — one worker per device (lazy start, heartbeat, its own
+  `wsPort` 28004+). Touch input goes by WS to `handleInput`; text/keys via the
+  `/input` and `/keyevent` routes.
+- **Image — scrcpy.** `scrcpy-server.jar` (`vendor/`, pushed to the phone); the
+  stream is split by `scrcpy-stream-parser.ts` (frames `[type:u8][pts:u64be][data]`),
+  the front decodes with WebCodecs. The address the provider announces is chosen
+  by **`addresses.ts`** (`EXTERNAL_HOST` or the network interfaces). **https is
+  required outside localhost** (WebCodecs) — `docs/https.md`.
+- **`recording/`** — the session action log (artifact `kind:'actions'`) from the
+  same input points; it names the hit element through the `TreeSource` seam:
+  the lazy `dump-uiautomator.ts` or the fast `dump-daemon.ts` daemon
+  (`packages/uidump`). Password-field redaction and the rest —
+  `docs/session-recording*.md`.
+- **Remote ADB** — separate ports `28100+` (`REMOTE_DEBUG_PORT_BASE`).
 
-## Porty
+## Ports
 
-| co | port | env |
+| what | port | env |
 |---|---|---|
 | adb | 5037 | `ADB_PORT` |
 | HTTP API | 28003 | `PROVIDER_API_PORT` |
-| WS podglądu (per telefon) | 28004+ | `WS_BASE_PORT` |
-| zdalne ADB (per telefon) | 28100+ | `REMOTE_DEBUG_PORT_BASE` |
+| preview WS (per phone) | 28004+ | `WS_BASE_PORT` |
+| remote ADB (per phone) | 28100+ | `REMOTE_DEBUG_PORT_BASE` |
 
-## Testy / uruchomienie
+## Tests / running
 
 ```bash
-pnpm --filter @mdf/provider test -t "fragment nazwy przypadku"
-./ops/farm.sh restart provider          # w farmie (nadzorca pilnuje /healthz)
+pnpm --filter @mdf/provider test -t "part of the test name"
+./ops/farm.sh restart provider          # in the farm (the supervisor watches /healthz)
 ```
 
-## Pułapki
+## Pitfalls
 
-- **`any` na granicy z adbkit/scrcpy** jest świadomy — ostrzeżenie ESLint, nie błąd
-  do „naprawienia" przy okazji (tak samo reguły `react-hooks`).
-- **Demon `uidump`** sięga ukrytego API `UiAutomation` przez refleksję — zależny od
-  wersji Androida, wymaga sprawdzenia na sprzęcie; commitowany jest tylko
-  `vendor/mdf-uidump.jar`, `packages/uidump/build/` to gitignore.
-- **Zwolnienie/wygaśnięcie sesji zamyka strumień sterowania** (`rozlaczWidzow`,
-  WS 4001) — inaczej otwarte osobne okno sterowałoby oddanym telefonem.
-- `./ops/farm.sh` i `pnpm dev` walczą o te same porty — najpierw `farm.sh stop`.
+- **`any` at the adbkit/scrcpy boundary** is deliberate — an ESLint warning, not an
+  error to "fix" in passing (same for the `react-hooks` rules).
+- **The `uidump` daemon** reaches the hidden `UiAutomation` API via reflection —
+  Android-version dependent, needs checking on hardware; only
+  `vendor/mdf-uidump.jar` is committed, `packages/uidump/build/` is gitignored.
+- **Releasing/expiring a session closes the control stream** (`disconnectViewers`,
+  WS 4001) — otherwise a separate open window would keep controlling a phone that
+  was handed back.
+- `./ops/farm.sh` and `pnpm dev` fight over the same ports — `farm.sh stop` first.

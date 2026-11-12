@@ -163,7 +163,7 @@ Tryb produkcyjny (`./ops/farm.sh start prod`) uruchamia zbudowany artefakt
 i nie potrzebuje ani Vite, ani przeładowywania.
 
 Konwencje projektu (układ, nazewnictwo, styl) są w [AGENTS.md](AGENTS.md):
-identyfikatory w kodzie po angielsku, komentarze/interfejs/commity po polsku.
+kod i komentarze po angielsku, interfejs i commity po polsku.
 Przed zgłoszeniem zmiany uruchom `pnpm check` (testy) i `pnpm lint`.
 
 ## Co jest uruchomione
@@ -267,7 +267,7 @@ jak wypadnięty kabel, a naprawia się kliknięciem.
   je świadomie w Ustawieniach — czytają treść wiadomości / zapisują wpisywany
   tekst (dziennik akcji potrafi redagować pola haseł).
 - Farma jest pomyślana do sieci zaufanej (LAN/VPN). Podatności zgłaszaj zgodnie
-  z [SECURITY.md](SECURITY.md).
+  z [SECURITY.pl.md](SECURITY.pl.md).
 
 ## Dokumentacja
 

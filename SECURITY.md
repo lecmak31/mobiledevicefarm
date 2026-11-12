@@ -1,34 +1,39 @@
-# Polityka bezpieczeństwa
+# Security policy
 
-## Zgłaszanie podatności
+**English** · [Polski](SECURITY.pl.md)
 
-Jeśli znajdziesz podatność, zgłoś ją **prywatnie** — nie zakładaj publicznego
-issue z opisem exploita. Użyj prywatnego zgłoszenia bezpieczeństwa GitHuba
-(„Report a vulnerability" w zakładce **Security**) albo napisz do opiekuna
-projektu. Odpowiem w rozsądnym czasie i ustalę sposób naprawy, zanim szczegóły
-staną się publiczne.
+## Reporting a vulnerability
 
-## Założenie wdrożeniowe
+If you find a vulnerability, report it **privately** — don't open a public issue
+describing an exploit. Use GitHub's private security reporting ("Report a
+vulnerability" in the **Security** tab) or write to the project maintainer. I'll
+respond within a reasonable time and agree on a fix before the details become
+public.
 
-MobileDeviceFarm jest pomyślany do uruchamiania w **sieci zaufanej (LAN/VPN)**,
-nie na publicznym internecie. Przy tym założeniu zwróć uwagę na:
+## Deployment assumption
 
-- **`AUTH_SECRET`** — ustaw długi, losowy sekret (`ops/install.sh` robi to sam
-  przy pierwszym starcie); na produkcji serwer odmawia startu z wartością
-  domyślną. Zmiana sekretu unieważnia wszystkie sesje.
-- **TLS** — uruchamiaj za HTTPS i ustaw `COOKIE_SECURE=true` (zob.
-  [docs/https.md](docs/https.md)). Bez tego ciasteczko sesji może pójść po http.
-- **Konta i role** — zamknij otwartą rejestrację, gdy zespół ma już konta
-  (Ustawienia → Konta). Konto daje dostęp ADB do telefonów, więc to realna władza.
-- **Dane wrażliwe w artefaktach** — czytnik SMS/OTP oraz dziennik akcji są
-  domyślnie **wyłączone**; włączając je, wiedz, co zapisują (treść wiadomości,
-  wpisywany tekst — dziennik akcji potrafi redagować pola haseł).
-- **API providerów** (28003 Android, 27905 iOS) nie mają własnego logowania —
-  sprawdza je serwer. Od v0.5.3 odpowiadają tylko localhostowi; z sieci
-  dostępne są wyłącznie strumienie obrazu, chronione jednorazowym biletem.
-  Do v0.5.2 każdy w sieci mógł przez nie wykonać polecenie na telefonie.
+MobileDeviceFarm is meant to run on a **trusted network (LAN/VPN)**, not on the
+public internet. Under that assumption, pay attention to:
 
-## Wersje
+- **`AUTH_SECRET`** — set a long, random secret (`ops/install.sh` does this itself
+  on first start); in production the server refuses to start with the default
+  value. Changing the secret invalidates all sessions.
+- **TLS** — run behind HTTPS and set `COOKIE_SECURE=true` (see
+  [docs/en/https.md](docs/en/https.md)). Without it the session cookie may travel
+  over http.
+- **Accounts and roles** — close open sign-up once the team has its accounts
+  (Settings → Accounts). An account gives ADB access to the phones, so it's real
+  power.
+- **Sensitive data in artifacts** — the SMS/OTP reader and the action log are
+  **disabled** by default; when enabling them, know what they record (message
+  contents, typed text — the action log can redact password fields).
+- **Provider APIs** (28003 Android, 27905 iOS) have no login of their own — the
+  server checks access. Since v0.5.3 they answer only to localhost; from the
+  network only the image streams are reachable, protected by a one-time ticket.
+  Up to v0.5.2 anyone on the network could run a command on a phone through them.
 
-Farma ma jeden numer wersji dla całości. Poprawki bezpieczeństwa trafiają do
-najnowszej wersji na gałęzi głównej.
+## Supported versions
+
+The farm has one version number for the whole system. Only the latest version is
+supported: security fixes go into it (on the main branch), and older versions
+need to be updated.
