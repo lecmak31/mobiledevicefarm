@@ -1,6 +1,6 @@
 # MobileDeviceFarm
 
-[English](README.en.md) · **Polski**
+[English](README.md) · **Polski**
 
 Farma telefonów: podgląd ekranu i sterowanie z przeglądarki, przydział
 urządzeń do zespołów, rezerwacje, dziennik użycia i artefakty z sesji.

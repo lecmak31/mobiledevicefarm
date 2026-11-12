@@ -1,6 +1,6 @@
 # MobileDeviceFarm
 
-**English** · [Polski](README.md)
+**English** · [Polski](README.pl.md)
 
 A phone farm: screen mirroring and control from the browser, device assignment
 to teams, bookings, usage log and session artifacts.

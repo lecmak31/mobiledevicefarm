@@ -3,7 +3,7 @@
 Konkretny przewodnik, jak podłączyć iPhone'a do farmy. Projekt/uzasadnienie jest
 w [wsparcie-ios.md](wsparcie-ios.md) — tutaj tylko **co zrobić**.
 
-Najpierw postaw rdzeń farmy (serwer+web) wg `README.en.md` → „Install on a new
+Najpierw postaw rdzeń farmy (serwer+web) wg `README.md` → „Install on a new
 machine". iOS to **dodatkowy provider na Macu**.
 
 ## Wymagania
