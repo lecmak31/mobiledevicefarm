@@ -718,6 +718,7 @@ export const en = {
   'inspect.storageClear': 'Clear storage',
   'inspect.storageEmpty': '— empty —',
   'inspect.storageCookies': 'Cookies',
+  'inspect.storageEmptyVal': 'empty',
   'inspect.ready': 'Click an element on the preview to inspect it.',
   'inspect.noElement': 'No DOM element at that point.',
   'inspect.pickFailed': 'Could not read the element.',

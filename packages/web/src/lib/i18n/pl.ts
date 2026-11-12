@@ -716,6 +716,7 @@ export const pl: Record<keyof typeof en, string> = {
   'inspect.storageClear': 'Wyczyść storage',
   'inspect.storageEmpty': '— pusto —',
   'inspect.storageCookies': 'Cookies',
+  'inspect.storageEmptyVal': 'puste',
   'inspect.ready': 'Kliknij element na podglądzie, aby go zbadać.',
   'inspect.noElement': 'W tym miejscu nie ma elementu DOM.',
   'inspect.pickFailed': 'Nie udało się odczytać elementu.',

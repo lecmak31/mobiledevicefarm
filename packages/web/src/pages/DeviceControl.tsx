@@ -1608,6 +1608,21 @@ function ConsolePanel({ serial, active }: { serial: string; active: boolean }) {
   );
 }
 
+/** One storage entry: key on top, value in a distinct box below (wraps/scrolls
+ *  for long tokens), plus an optional meta line (cookie domain/flags). */
+function StorageRow({ name, value, meta }: { name: string; value: string; meta?: string }) {
+  const t = useT();
+  return (
+    <div className="border-b border-border-subtle last:border-0 py-1.5">
+      <div className="font-mono text-[11px] text-accent-content break-all">{name}</div>
+      <div className="font-mono text-xs text-content break-all bg-surface-raised rounded px-2 py-1 mt-0.5 max-h-28 overflow-auto">
+        {value === '' ? <span className="text-content-faint">({t('inspect.storageEmptyVal')})</span> : value}
+      </div>
+      {meta ? <div className="text-[10px] text-content-faint mt-0.5 break-all">{meta}</div> : null}
+    </div>
+  );
+}
+
 /** Application/storage panel: localStorage, sessionStorage and cookies, with a reset. */
 function StoragePanel({ serial, active }: { serial: string; active: boolean }) {
   const t = useT();
@@ -1628,35 +1643,40 @@ function StoragePanel({ serial, active }: { serial: string; active: boolean }) {
 
   if (!data) return <p className="text-content-muted text-sm">{busy ? t('common.loading') : '—'}</p>;
 
-  const kvBlock = (title: string, obj: Record<string, string>) => (
+  const sect = (title: string, count: number, body: React.ReactNode) => (
     <section>
-      <p className="text-[10px] text-content-faint uppercase tracking-wider font-semibold mb-1.5">{title} · {Object.keys(obj).length}</p>
-      {Object.keys(obj).length === 0 ? (
-        <p className="text-xs text-content-faint">{t('inspect.storageEmpty')}</p>
-      ) : (
-        <KeyVals entries={Object.entries(obj)} />
-      )}
+      <div className="flex items-baseline gap-2 mb-1.5">
+        <span className="text-[11px] text-content uppercase tracking-wider font-semibold">{title}</span>
+        <span className="text-[10px] text-content-faint tabular-nums">{count}</span>
+      </div>
+      {count === 0 ? <p className="text-xs text-content-faint">{t('inspect.storageEmpty')}</p> : body}
     </section>
   );
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2 text-xs text-content-muted">
         <button onClick={load} className="border border-border-strong rounded px-2 py-0.5 hover:bg-surface-raised">↻ {t('inspect.treeRefresh')}</button>
         <button onClick={clear} className="border border-danger-border text-danger-content rounded px-2 py-0.5 hover:bg-danger-surface">{t('inspect.storageClear')}</button>
       </div>
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
-        {kvBlock('localStorage', data.local)}
-        {kvBlock('sessionStorage', data.session)}
-        <section>
-          <p className="text-[10px] text-content-faint uppercase tracking-wider font-semibold mb-1.5">{t('inspect.storageCookies')} · {data.cookies.length}</p>
-          {data.cookies.length === 0 ? (
-            <p className="text-xs text-content-faint">{t('inspect.storageEmpty')}</p>
-          ) : (
-            <KeyVals entries={data.cookies.map((c) => [c.name, c.value])} />
-          )}
-        </section>
-      </div>
+      {sect('localStorage', Object.keys(data.local).length,
+        <div>{Object.entries(data.local).map(([k, v]) => <StorageRow key={k} name={k} value={v} />)}</div>)}
+      {sect('sessionStorage', Object.keys(data.session).length,
+        <div>{Object.entries(data.session).map(([k, v]) => <StorageRow key={k} name={k} value={v} />)}</div>)}
+      {sect(t('inspect.storageCookies'), data.cookies.length,
+        <div>{data.cookies.map((c, i) => (
+          <StorageRow
+            key={i}
+            name={c.name}
+            value={c.value}
+            meta={[
+              c.domain + (c.path && c.path !== '/' ? c.path : ''),
+              c.secure ? 'Secure' : null,
+              c.httpOnly ? 'HttpOnly' : null,
+              c.sameSite ? `SameSite=${c.sameSite}` : null,
+            ].filter(Boolean).join(' · ')}
+          />
+        ))}</div>)}
     </div>
   );
 }
