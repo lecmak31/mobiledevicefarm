@@ -57,8 +57,8 @@ to teams, bookings, usage log and session artifacts.
   Runs on Linux and macOS.
 - **iOS** — a separate provider; requires **macOS + Xcode + WebDriverAgent**
   (launched via `go-ios`). Controls physical iPhones. Setup:
-  [docs/ios-setup.md](docs/ios-setup.md) (step-by-step) · design:
-  [docs/wsparcie-ios.md](docs/wsparcie-ios.md) (both Polish).
+  [docs/en/ios-setup.md](docs/en/ios-setup.md) (step-by-step) · design:
+  [docs/en/wsparcie-ios.md](docs/en/wsparcie-ios.md).
 
 ## Architecture
 
@@ -125,7 +125,7 @@ then only a browser on the server itself will see the image.
 WebCodecs only in a secure context, so over plain `http://host:port` the phone
 image won't go anywhere beyond the farm machine itself. A certificate for an IP
 address is issued by `ops/cert.sh <ip>`, and new people get a single address —
-a page with the certificate and instructions. Full story: `docs/https.md`.
+a page with the certificate and instructions. Full story: `docs/en/https.md`.
 
 The firewall must also allow **28001** (UI and API), **28004 and up** (one port
 per phone — the image) and **28100 and up** if the team is to use remote ADB.
@@ -199,7 +199,7 @@ Deploying and rolling back:
 ./ops/rollback.sh           # back to the previous version in seconds
 ```
 
-Details, migration rules and restoring data (Polish): [docs/wersjonowanie.md](docs/wersjonowanie.md).
+Details, migration rules and restoring data: [docs/en/wersjonowanie.md](docs/en/wersjonowanie.md).
 
 The farm has **one version number** — packages deploy together, so separate
 numbers would always be equal. The number marks a deployment, not a contract;
@@ -272,15 +272,15 @@ to an unplugged cable, and it's fixed with one click.
 
 ## Documentation
 
-The docs are in Polish, under [`docs/`](docs/):
+English docs below; the Polish originals are in [`docs/`](docs/):
 
-- [docs/https.md](docs/https.md) — TLS, a certificate for an IP, preview from other devices
-- [docs/zdalny-debug-android.md](docs/zdalny-debug-android.md) — remote ADB for developers
-- [docs/devtools-webview.md](docs/devtools-webview.md) — DevTools tab: inspect a WebView (DOM, Console, Storage)
-- [docs/reset-hasla.md](docs/reset-hasla.md) — password reset (code + email, SMTP config)
-- [docs/session-recording.md](docs/session-recording.md) — session action log ([plan](docs/session-recording-plan.md))
-- iOS: [setup step-by-step](docs/ios-setup.md) · [design](docs/wsparcie-ios.md) · [sessions](docs/sesje-ios.md) · [audio/VoiceOver](docs/ios-audio-voiceover.md) · [moving to a dedicated Mac](docs/przeniesienie-ios.md)
-- [docs/dalszy-rozwoj.md](docs/dalszy-rozwoj.md) — ideas for further development
+- [docs/en/https.md](docs/en/https.md) — TLS, a certificate for an IP, preview from other devices
+- [docs/en/zdalny-debug-android.md](docs/en/zdalny-debug-android.md) — remote ADB for developers
+- [docs/en/devtools-webview.md](docs/en/devtools-webview.md) — DevTools tab: inspect a WebView (DOM, Console, Storage)
+- [docs/en/reset-hasla.md](docs/en/reset-hasla.md) — password reset (code + email, SMTP config)
+- [docs/en/session-recording.md](docs/en/session-recording.md) — session action log ([plan](docs/en/session-recording-plan.md))
+- iOS: [setup step-by-step](docs/en/ios-setup.md) · [design](docs/en/wsparcie-ios.md) · [sessions](docs/en/sesje-ios.md) · [audio/VoiceOver](docs/en/ios-audio-voiceover.md) · [moving to a dedicated Mac](docs/en/przeniesienie-ios.md)
+- [docs/en/dalszy-rozwoj.md](docs/en/dalszy-rozwoj.md) — ideas for further development
 
 ## Ports
 
