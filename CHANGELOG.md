@@ -7,7 +7,7 @@ the commit messages; here what counts is what you see in operation.
 Format: newest first. The whole farm has one version, because all parts deploy
 together.
 
-## Unreleased
+## v0.7.0 — 2026-11-12
 
 - The phone's DevTools tab (previously "Web DOM") grows into a small in-farm
   DevTools: alongside the DOM tree and element details it now has a **Console**

@@ -276,6 +276,7 @@ The docs are in Polish, under [`docs/`](docs/):
 
 - [docs/https.md](docs/https.md) — TLS, a certificate for an IP, preview from other devices
 - [docs/zdalny-debug-android.md](docs/zdalny-debug-android.md) — remote ADB for developers
+- [docs/devtools-webview.md](docs/devtools-webview.md) — DevTools tab: inspect a WebView (DOM, Console, Storage)
 - [docs/reset-hasla.md](docs/reset-hasla.md) — password reset (code + email, SMTP config)
 - [docs/session-recording.md](docs/session-recording.md) — session action log ([plan](docs/session-recording-plan.md))
 - iOS: [setup step-by-step](docs/ios-setup.md) · [design](docs/wsparcie-ios.md) · [sessions](docs/sesje-ios.md) · [audio/VoiceOver](docs/ios-audio-voiceover.md) · [moving to a dedicated Mac](docs/przeniesienie-ios.md)
