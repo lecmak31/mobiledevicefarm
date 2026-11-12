@@ -1,13 +1,13 @@
 import { normalizeOpenUrl } from '@mdf/shared';
 import { notifyError } from '../lib/notices.js';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, type RefObject } from 'react';
 import { useT } from '../lib/i18n/index.js';
 import type { TranslationKey } from '../lib/i18n/index.js';
 import { useSettingsOptional } from '../lib/settings-context.js';
 import RowAction from '../components/ui/RowAction.js';
 import ConfirmDialog from '../components/ui/ConfirmDialog.js';
 import { useParams, useNavigate } from 'react-router';
-import { deviceApi, feedbackApi, getToken} from '../lib/api.js';
+import { deviceApi, feedbackApi, getToken, type InspectResult, type InspectBoundsSource, type InspectTree, type InspectTreeNode } from '../lib/api.js';
 import { saveFailedRelease } from '../lib/release-failure.js';
 import { markSessionExpired } from '../lib/session-expired.js';
 import {
@@ -20,7 +20,7 @@ import { roleHasPermission } from '@mdf/shared';
 import ScreenViewer from '../components/device/ScreenViewer.js';
 import AccessibilityAudit from '../components/device/AccessibilityAudit.js';
 
-type Tab = 'tools' | 'info' | 'files' | 'apps' | 'a11y' | 'audit' | 'shell' | 'logcat' | 'debug' | 'sms';
+type Tab = 'tools' | 'info' | 'files' | 'apps' | 'a11y' | 'audit' | 'shell' | 'logcat' | 'debug' | 'inspect' | 'sms';
 
 /**
  * Device panel tabs.
@@ -38,6 +38,7 @@ const TABS: { id: Tab; labelKey: TranslationKey }[] = [
   { id: 'shell', labelKey: 'control.tabShell' },
   { id: 'logcat', labelKey: 'control.tabLogcat' },
   { id: 'debug', labelKey: 'control.tabDebug' },
+  { id: 'inspect', labelKey: 'control.tabInspect' },
   { id: 'sms', labelKey: 'control.tabSms' },
 ];
 
@@ -121,6 +122,92 @@ export default function DeviceControl() {
   const [sessionComment, setSessionComment] = useState('');
   /** Current phone orientation from the preview (reported by ScreenViewer). */
   const [orientation, setOrientation] = useState<'pion' | 'poziom' | null>(null);
+  /**
+   * WebView inspector (Chrome DevTools Protocol). Active only on the 'inspect'
+   * tab. The pick happens on the LEFT preview but the panel lives in the RIGHT
+   * tab, so the state is lifted here, next to `audioEnabled`.
+   */
+  const [inspectStatus, setInspectStatus] = useState<{ target: { title: string; url: string }; boundsSource: InspectBoundsSource; package: string } | null>(null);
+  const [inspectEnabled, setInspectEnabled] = useState(false);
+  const [inspectResult, setInspectResult] = useState<InspectResult | null>(null);
+  const [inspectError, setInspectError] = useState<string | null>(null);
+  const [inspectBusy, setInspectBusy] = useState(false);
+  /** Picker vs control: ON = a click picks the element; OFF = taps drive the phone. */
+  const [inspectPick, setInspectPick] = useState(true);
+
+  // Open a CDP session when the Inspect tab is entered; tear it down on leave or
+  // unmount (also covered server-side at session end). Enabling re-reads the
+  // debuggable WebView, so switching back picks up a page that changed meanwhile.
+  useEffect(() => {
+    if (tab !== 'inspect' || !serial || !canControl) return;
+    let cancelled = false;
+    setInspectResult(null);
+    setInspectError(null);
+    setInspectStatus(null);
+    setInspectEnabled(false);
+    setInspectBusy(true);
+    deviceApi
+      .webviewInspectEnable(serial)
+      .then((r) => {
+        if (cancelled) return;
+        setInspectEnabled(true);
+        setInspectStatus({ target: r.target, boundsSource: r.boundsSource, package: r.package });
+      })
+      .catch((err: any) => {
+        if (cancelled) return;
+        const code = err?.body?.code;
+        setInspectError(code === 'no_webview' || err?.status === 409 ? 'no_webview' : err?.message ?? 'error');
+      })
+      .finally(() => {
+        if (!cancelled) setInspectBusy(false);
+      });
+    return () => {
+      cancelled = true;
+      deviceApi.webviewInspectDisable(serial).catch(() => {});
+      setInspectEnabled(false);
+      setInspectResult(null);
+    };
+  }, [tab, serial, canControl]);
+
+  const handleInspectPoint = useCallback(
+    async (x: number, y: number) => {
+      if (!serial || !inspectEnabled) return;
+      setInspectBusy(true);
+      setInspectError(null);
+      try {
+        const r = await deviceApi.webviewInspectAt(serial, x, y);
+        if (r.found) setInspectResult(r);
+        else {
+          setInspectResult(null);
+          setInspectError('no_element');
+        }
+      } catch (err: any) {
+        setInspectError(err?.message ?? 'pick_failed');
+      } finally {
+        setInspectBusy(false);
+      }
+    },
+    [serial, inspectEnabled]
+  );
+
+  // Select a node from the DOM tree (by child-index path): fetch its details and
+  // highlight it on the preview — the counterpart of picking on the screen.
+  const selectNodeByPath = useCallback(
+    async (path: number[]) => {
+      if (!serial || !inspectEnabled) return;
+      setInspectBusy(true);
+      setInspectError(null);
+      try {
+        const r = await deviceApi.webviewInspectNode(serial, path);
+        if (r.found) setInspectResult(r);
+      } catch (err: any) {
+        setInspectError(err?.message ?? 'pick_failed');
+      } finally {
+        setInspectBusy(false);
+      }
+    },
+    [serial, inspectEnabled]
+  );
   /** When the session expires from inactivity (epoch ms) and how long is left. */
   const [expiryDeadline, setExpiryDeadline] = useState<number | null>(null);
   const [remainingSec, setRemainingSec] = useState<number | null>(null);
@@ -785,6 +872,12 @@ export default function DeviceControl() {
                   audioEnabled={audioEnabled}
                   onAudioToggle={setAudioEnabled}
                   onOrientation={setOrientation}
+                  /* On the Inspect tab, with the picker on, a click picks the
+                     element under it (via CDP) instead of tapping the phone; the
+                     matched box is drawn over the preview. Picker off → normal control. */
+                  inspectMode={tab === 'inspect' && inspectPick}
+                  onInspectPoint={handleInspectPoint}
+                  inspectHighlight={tab === 'inspect' ? inspectResult?.highlight ?? null : null}
                   /* The tools panel must fit the tabs and keys — without this
                      limit a large phone screen pushed them out of view. */
                   maxWidthShare={0.28}
@@ -908,10 +1001,358 @@ export default function DeviceControl() {
             {tab === 'shell' && <ShellTab serial={serial!} canControl={isMySession} />}
             {tab === 'logcat' && <LogcatTab serial={serial!} />}
             {tab === 'debug' && <DebugTab serial={serial!} />}
+            {tab === 'inspect' && (
+              <InspectTab
+                serial={serial!}
+                status={inspectStatus}
+                enabled={inspectEnabled}
+                result={inspectResult}
+                error={inspectError}
+                busy={inspectBusy}
+                pick={inspectPick}
+                onPickChange={setInspectPick}
+                onSelectPath={selectNodeByPath}
+              />
+            )}
             {tab === 'sms' && <SmsTab serial={serial!} />}
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * WebView inspector panel — the DevTools-style read of the element picked on the
+ * preview. The pick itself happens in the parent (click on the left column); here
+ * we only render what came back from CDP.
+ */
+function InspectTab({ serial, status, enabled, result, error, busy, pick, onPickChange, onSelectPath }: {
+  serial: string;
+  status: { target: { title: string; url: string }; boundsSource: InspectBoundsSource; package: string } | null;
+  enabled: boolean;
+  result: InspectResult | null;
+  error: string | null;
+  busy: boolean;
+  pick: boolean;
+  onPickChange: (v: boolean) => void;
+  onSelectPath: (path: number[]) => void;
+}) {
+  const t = useT();
+  const [view, setView] = useState<'dom' | 'element'>('dom');
+  const [pane, setPane] = useState<'styles' | 'computed' | 'box'>('styles');
+  const node = result?.found ? result.node : undefined;
+
+  // No debuggable WebView on the device — the common, explainable case.
+  if (error === 'no_webview') {
+    return (
+      <div className="max-w-xl">
+        <div className="bg-warn-surface border border-warn-border text-warn-content px-3 py-2 rounded-lg text-sm">
+          <p className="font-medium">{t('inspect.noWebviewTitle')}</p>
+          <p className="text-xs mt-1 leading-snug">{t('inspect.noWebviewHint')}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (busy && !enabled) {
+    return <p className="text-content-muted text-sm">{t('inspect.connecting')}</p>;
+  }
+
+  const STYLE_KEYS = ['display', 'position', 'color', 'background-color', 'font-size', 'font-weight', 'line-height', 'padding', 'margin', 'border'];
+
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      {/* Mode toggle (pick vs control) + connection status. */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <div className="inline-flex rounded-lg border border-border-strong overflow-hidden text-xs font-medium" role="group" aria-label={t('inspect.modeLabel')}>
+          <button
+            onClick={() => onPickChange(true)}
+            aria-pressed={pick}
+            title={t('inspect.modePickHint')}
+            className={`px-2.5 py-1 ${pick ? 'bg-brand-navy text-white' : 'bg-surface text-content-muted hover:bg-surface-raised'}`}
+          >
+            {t('inspect.modePick')}
+          </button>
+          <button
+            onClick={() => onPickChange(false)}
+            aria-pressed={!pick}
+            title={t('inspect.modeControlHint')}
+            className={`px-2.5 py-1 ${!pick ? 'bg-brand-navy text-white' : 'bg-surface text-content-muted hover:bg-surface-raised'}`}
+          >
+            {t('inspect.modeControl')}
+          </button>
+        </div>
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium bg-ok-surface text-ok-content">
+          <span className="w-1.5 h-1.5 rounded-full bg-accent-content" aria-hidden="true" />
+          {t('inspect.source')}
+        </span>
+        {status?.package && (
+          <span className="text-xs text-content-muted font-mono truncate max-w-[14rem]" title={status.package}>{status.package}</span>
+        )}
+        {status && status.boundsSource !== 'uiautomator' && (
+          <span className="text-[11px] text-warn-content" title={t('inspect.boundsHintLong')}>
+            {t(status.boundsSource === 'cdp' ? 'inspect.boundsEstimated' : 'inspect.boundsFullscreen')}
+          </span>
+        )}
+      </div>
+
+      {status?.target?.url && (
+        <div className="text-xs text-content-faint font-mono truncate" title={status.target.url}>{status.target.url}</div>
+      )}
+
+      {/* View tabs — DOM tree first, element second. */}
+      <div className="flex gap-1 border-b border-border-subtle">
+        {([['dom', t('inspect.viewTree')], ['element', t('inspect.viewElement')]] as const).map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => setView(id)}
+            className={`px-3 py-1.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+              view === id ? 'border-accent-content text-content' : 'border-transparent text-content-muted hover:text-content'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === 'dom' ? (
+        <DomTree serial={serial} enabled={enabled} selectedPath={result?.path ?? null} onSelectPath={onSelectPath} />
+      ) : !node ? (
+        <div className="text-content-muted text-sm bg-surface-raised rounded-lg px-3 py-6 text-center">
+          {!pick
+            ? t('inspect.controlHint')
+            : error === 'no_element'
+              ? t('inspect.noElement')
+              : error && error !== 'no_webview'
+                ? t('inspect.pickFailed')
+                : t('inspect.ready')}
+        </div>
+      ) : (
+        <>
+          <div className="overflow-x-auto whitespace-nowrap text-xs font-mono text-content-muted border-b border-border-subtle pb-2">
+            {node.crumb.map((c, i) => (
+              <span key={i}>
+                {i > 0 && <span className="opacity-40 px-1">›</span>}
+                <span className={i === node.crumb.length - 1 ? 'text-content font-semibold' : ''}>{c}</span>
+              </span>
+            ))}
+          </div>
+
+          <div className="overflow-x-auto font-mono text-[13px] bg-surface-raised rounded-lg px-3 py-2">
+            <span className="text-content-faint">&lt;</span>
+            <span className="text-accent-content font-semibold">{node.tag}</span>
+            {node.id && (
+              <> <span className="text-content-muted">id</span><span className="text-content-faint">=</span><span className="text-content">&quot;{node.id}&quot;</span></>
+            )}
+            {node.classes.length > 0 && (
+              <> <span className="text-content-muted">class</span><span className="text-content-faint">=</span><span className="text-content">&quot;{node.classes.join(' ')}&quot;</span></>
+            )}
+            <span className="text-content-faint">&gt;</span>
+          </div>
+
+          {/* Sub-tabs */}
+          <div className="flex gap-1 border-b border-border-subtle">
+            {([['styles', t('inspect.tabStyles')], ['computed', t('inspect.tabComputed')], ['box', t('inspect.tabBox')]] as const).map(([id, label]) => (
+              <button
+                key={id}
+                onClick={() => setPane(id)}
+                className={`px-3 py-1.5 text-xs font-medium border-b-2 -mb-px transition-colors ${
+                  pane === id ? 'border-accent-content text-content' : 'border-transparent text-content-muted hover:text-content'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {pane === 'styles' && (
+            <div className="space-y-3">
+              <KeyVals entries={STYLE_KEYS.filter((k) => node.computed[k]).map((k) => [k, node.computed[k]])} />
+              <div>
+                <p className="text-[10px] text-content-faint uppercase tracking-wider mb-1">{t('inspect.attributes')}</p>
+                {Object.keys(node.attrs).length === 0 ? (
+                  <p className="text-xs text-content-faint">{t('inspect.noAttributes')}</p>
+                ) : (
+                  <KeyVals entries={Object.entries(node.attrs)} />
+                )}
+              </div>
+            </div>
+          )}
+
+          {pane === 'computed' && <KeyVals entries={Object.entries(node.computed)} />}
+
+          {pane === 'box' && result && <BoxModel box={result.box} rect={result.rect} label={`${node.tag} ${result.rect?.cssW ?? '?'} × ${result.rect?.cssH ?? '?'}`} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** A two-column key/value list in a monospace grid — reused across the panes. */
+function KeyVals({ entries }: { entries: [string, string][] }) {
+  return (
+    <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 font-mono text-xs">
+      {entries.map(([k, v]) => (
+        <div key={k} className="contents">
+          <span className="text-content-muted">{k}</span>
+          <span className="text-content break-all">{v}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The classic nested margin → padding → content box-model diagram. */
+function BoxModel({ box, rect, label }: { box?: Record<string, number>; rect?: { cssW: number; cssH: number }; label: string }) {
+  const t = useT();
+  const b = box ?? {};
+  const v = (n?: number) => (n ? Math.round(n) : 0);
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-center">
+        <div className="text-center text-[10px] text-content-muted">
+          <div className="rounded-md border border-dashed border-warn-border bg-warn-surface px-5 pt-4 pb-2">
+            <span className="block text-left -mt-2 mb-1">margin · {v(b.mt)} {v(b.mr)} {v(b.mb)} {v(b.ml)}</span>
+            <div className="rounded-md border border-dashed border-ok-border bg-ok-surface px-5 pt-4 pb-2">
+              <span className="block text-left -mt-2 mb-1">padding · {v(b.pt)} {v(b.pr)} {v(b.pb)} {v(b.pl)}</span>
+              <div className="rounded-sm bg-accent-surface text-accent-content font-mono px-4 py-2 font-semibold">
+                {rect ? `${rect.cssW} × ${rect.cssH}` : '—'}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p className="text-center text-[11px] text-content-muted">{t('inspect.sizeLabel')}: <span className="font-mono text-content">{label}</span></p>
+    </div>
+  );
+}
+
+/**
+ * The page's DOM tree (Elements-style). Fetched once per enable; clicking a node
+ * selects it (highlight on the preview + details in the Element tab). A node
+ * selected on the preview is revealed here — its ancestors expand and it scrolls
+ * into view — so picking and the tree stay in sync.
+ */
+function DomTree({ serial, enabled, selectedPath, onSelectPath }: {
+  serial: string;
+  enabled: boolean;
+  selectedPath: number[] | null;
+  onSelectPath: (path: number[]) => void;
+}) {
+  const t = useT();
+  const [tree, setTree] = useState<InspectTree | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const selRef = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(() => {
+    if (!enabled) return;
+    setBusy(true);
+    setErr(false);
+    deviceApi
+      .webviewInspectTree(serial)
+      .then((d) => setTree(d))
+      .catch(() => setErr(true))
+      .finally(() => setBusy(false));
+  }, [serial, enabled]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const selKey = selectedPath ? selectedPath.join('/') : null;
+
+  // Reveal the selected node: expand its ancestors, then scroll it into view.
+  useEffect(() => {
+    if (!selectedPath) return;
+    setCollapsed((prev) => {
+      if (prev.size === 0) return prev;
+      const next = new Set(prev);
+      for (let i = 0; i < selectedPath.length; i++) next.delete(selectedPath.slice(0, i).join('/'));
+      return next;
+    });
+    const id = setTimeout(() => selRef.current?.scrollIntoView({ block: 'nearest' }), 0);
+    return () => clearTimeout(id);
+  }, [selKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggle = useCallback((key: string) => {
+    setCollapsed((prev) => {
+      const n = new Set(prev);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      return n;
+    });
+  }, []);
+
+  if (!enabled) return null;
+  if (busy && !tree) return <p className="text-content-muted text-sm">{t('inspect.treeLoading')}</p>;
+  if (err || !tree?.tree) {
+    return (
+      <div className="text-sm text-content-muted flex items-center gap-3">
+        {t('inspect.treeError')}
+        <button onClick={load} className="text-accent-content underline">{t('inspect.treeRefresh')}</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2 min-h-0">
+      <div className="flex items-center gap-2 text-xs text-content-muted">
+        <button onClick={load} className="border border-border-strong rounded px-2 py-0.5 hover:bg-surface-raised">↻ {t('inspect.treeRefresh')}</button>
+        {tree.truncated && <span className="text-warn-content">{t('inspect.treeTruncated')}</span>}
+        <span className="ml-auto text-content-faint">{t('inspect.treeCount', { n: String(tree.count) })}</span>
+      </div>
+      <div className="font-mono text-xs overflow-auto max-h-[60vh] bg-surface-raised rounded-lg p-2">
+        <TreeRow node={tree.tree} depth={0} selKey={selKey} selRef={selRef} collapsed={collapsed} onToggle={toggle} onSelect={onSelectPath} />
+      </div>
+    </div>
+  );
+}
+
+function TreeRow({ node, depth, selKey, selRef, collapsed, onToggle, onSelect }: {
+  node: InspectTreeNode;
+  depth: number;
+  selKey: string | null;
+  selRef: RefObject<HTMLDivElement | null>;
+  collapsed: Set<string>;
+  onToggle: (key: string) => void;
+  onSelect: (path: number[]) => void;
+}) {
+  const key = node.path.join('/');
+  const kids = node.children ?? [];
+  const hasKids = kids.length > 0;
+  const isCollapsed = collapsed.has(key);
+  const selected = key === selKey;
+  return (
+    <div>
+      <div
+        ref={selected ? selRef : undefined}
+        onClick={() => onSelect(node.path)}
+        className={`flex items-center gap-1 rounded px-1 py-0.5 cursor-pointer whitespace-nowrap ${selected ? 'bg-accent-surface' : 'hover:bg-surface'}`}
+        style={{ paddingLeft: depth * 14 + 4 }}
+      >
+        {hasKids ? (
+          <button onClick={(e) => { e.stopPropagation(); onToggle(key); }} className="w-3.5 text-content-faint" aria-label="toggle">
+            {isCollapsed ? '▸' : '▾'}
+          </button>
+        ) : (
+          <span className="w-3.5 text-center text-content-faint">·</span>
+        )}
+        <span>
+          <span className="text-content-faint">&lt;</span>
+          <span className="text-accent-content font-semibold">{node.tag}</span>
+          {node.id && <span className="text-content-muted"> #{node.id}</span>}
+          {node.cls.length > 0 && <span className="text-content-muted">.{node.cls.join('.')}</span>}
+          <span className="text-content-faint">&gt;</span>
+          {node.text && <span className="text-content-muted italic"> {node.text}</span>}
+          {typeof node.more === 'number' && <span className="text-content-faint"> …{node.more}</span>}
+        </span>
+      </div>
+      {hasKids && !isCollapsed && kids.map((c, i) => (
+        <TreeRow key={i} node={c} depth={depth + 1} selKey={selKey} selRef={selRef} collapsed={collapsed} onToggle={onToggle} onSelect={onSelect} />
+      ))}
     </div>
   );
 }

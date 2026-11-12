@@ -1,0 +1,617 @@
+import net from 'node:net';
+import { execSync } from 'node:child_process';
+import WebSocket from 'ws';
+import pino from 'pino';
+import { executeShell } from './shell.js';
+import { lazyDumpCommand, readUiTree } from './ui-tree.js';
+import {
+  startDaemon,
+  stopDaemon,
+  isDaemonRunning,
+  daemonDumpTree,
+  daemonOwned,
+  daemonKept,
+} from '../recording/dump-daemon.js';
+import type { DeviceTracker } from '../tracker.js';
+
+const logger = pino({
+  level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
+  transport:
+    process.env.NODE_ENV !== 'production'
+      ? { target: 'pino-pretty', options: { colorize: true } }
+      : undefined,
+});
+
+/**
+ * WebView inspector (Android, Chrome DevTools Protocol).
+ *
+ * A debuggable WebView/Chrome on the phone exposes an abstract unix socket
+ * (`@webview_devtools_remote_<pid>` / `@chrome_devtools_remote`). We bridge it to
+ * a host TCP port with `adb forward … localabstract:`, speak CDP to the page
+ * target, and pick the element under a point with one `Runtime.evaluate`
+ * (`document.elementFromPoint`) — the whole DevTools "inspect" read in a single
+ * round-trip, done IN the page so scroll and devicePixelRatio already agree.
+ *
+ * The browser never sees CDP: it sends a screen fraction (0..1, the same
+ * convention as touch) and gets back the node plus a highlight rect, also as
+ * fractions, ready to draw over the scrcpy canvas.
+ */
+
+export class NoWebviewError extends Error {
+  readonly code = 'no_webview';
+  constructor() {
+    super('No debuggable WebView/Chrome found on this device');
+    this.name = 'NoWebviewError';
+  }
+}
+
+export class InspectNotEnabledError extends Error {
+  readonly code = 'inspect_not_enabled';
+  constructor() {
+    super('WebView inspector is not enabled for this device');
+    this.name = 'InspectNotEnabledError';
+  }
+}
+
+interface Rect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * How the WebView's on-screen rectangle was found:
+ *  - 'uiautomator': exact node bounds from the UI tree (pixel-accurate),
+ *  - 'cdp': estimated from the page's viewport size + system-bar insets,
+ *  - 'fullscreen': nothing worked, the whole display is assumed (least accurate).
+ */
+export type BoundsSource = 'uiautomator' | 'cdp' | 'fullscreen';
+
+interface InspectSession {
+  serial: string;
+  /** adb-forwarded host TCP port → device localabstract socket. */
+  port: number;
+  socket: string;
+  pkg: string;
+  ws: WebSocket;
+  target: { title: string; url: string };
+  /** WebView rectangle on the device screen (physical px); null = assume fullscreen. */
+  wv: Rect | null;
+  /** How `wv` was obtained — drives the accuracy hint in the UI. */
+  boundsSource: BoundsSource;
+  /** Physical screen px — scrcpy/touch/uiautomator coordinate space. */
+  physW: number;
+  physH: number;
+  dpr: number;
+  openedAt: number;
+  nextId: number;
+  pending: Map<number, { resolve: (v: any) => void; reject: (e: any) => void; timer: NodeJS.Timeout }>;
+}
+
+const sessions = new Map<string, InspectSession>();
+
+function findFreePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.listen(0, () => {
+      const addr = server.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 0;
+      server.close(() => resolve(port));
+    });
+    server.on('error', reject);
+  });
+}
+
+/** The foreground app's package — the WebView we want is almost always its own. */
+async function foregroundPackage(tracker: DeviceTracker, serial: string): Promise<string | null> {
+  const extract = (s: string): string | null => {
+    const m = s.match(/\bu\d+\s+([A-Za-z][A-Za-z0-9_.]+)\//);
+    return m ? m[1] : null;
+  };
+  try {
+    const a = await executeShell(tracker, serial, 'dumpsys activity activities | grep mResumedActivity');
+    const p = extract(a);
+    if (p) return p;
+  } catch {
+    /* fall through to focused window */
+  }
+  try {
+    return extract(await executeShell(tracker, serial, 'dumpsys window | grep mCurrentFocus'));
+  } catch {
+    return null;
+  }
+}
+
+/** Effective display size in px (the space scrcpy/touch/uiautomator use). */
+async function screenSize(tracker: DeviceTracker, serial: string): Promise<{ w: number; h: number }> {
+  const out = await executeShell(tracker, serial, 'wm size');
+  // "Physical size: 1080x2340" and optionally "Override size: 720x1560" — the
+  // override, when set, is what input and the UI tree are scaled to.
+  const all = [...out.matchAll(/size:\s*(\d+)x(\d+)/g)];
+  const last = all[all.length - 1];
+  if (!last) return { w: 1080, h: 1920 };
+  return { w: Number(last[1]), h: Number(last[2]) };
+}
+
+/**
+ * Debuggable devtools sockets on the device, with the owning package.
+ *
+ * `/proc/net/unix` lists abstract sockets with a leading `@`. WebView names carry
+ * the host pid (`webview_devtools_remote_<pid>`), Chrome a fixed name, Stetho the
+ * package. We resolve the pid ones to a package via `ps` so we can match the
+ * foreground app.
+ */
+async function listDevtoolsSockets(
+  tracker: DeviceTracker,
+  serial: string
+): Promise<{ socket: string; pkg: string | null }[]> {
+  const unix = await executeShell(tracker, serial, 'cat /proc/net/unix');
+  const names = new Set<string>();
+  for (const line of unix.split('\n')) {
+    const tok = line.trim().split(/\s+/).pop() ?? '';
+    if (tok.startsWith('@') && tok.includes('devtools_remote')) names.add(tok.slice(1));
+  }
+  if (names.size === 0) return [];
+
+  // pid → package, for the webview_devtools_remote_<pid> sockets.
+  let psOut = '';
+  try {
+    psOut = await executeShell(tracker, serial, 'ps -A -o PID,NAME 2>/dev/null || ps');
+  } catch {
+    /* best effort */
+  }
+  const pidPkg = new Map<string, string>();
+  for (const line of psOut.split('\n')) {
+    const parts = line.trim().split(/\s+/);
+    // "PID NAME" or legacy ps columns — take the first numeric and the last token.
+    const pid = parts.find((p) => /^\d+$/.test(p));
+    const name = parts[parts.length - 1];
+    if (pid && name && name.includes('.')) pidPkg.set(pid, name);
+  }
+
+  const out: { socket: string; pkg: string | null }[] = [];
+  for (const socket of names) {
+    let pkg: string | null = null;
+    const wv = socket.match(/^webview_devtools_remote_(\d+)$/);
+    const stetho = socket.match(/^stetho_(.+)_devtools_remote$/);
+    if (socket === 'chrome_devtools_remote') pkg = 'com.android.chrome';
+    else if (wv) pkg = pidPkg.get(wv[1]) ?? null;
+    else if (stetho) pkg = stetho[1];
+    out.push({ socket, pkg });
+  }
+  return out;
+}
+
+/**
+ * The UI tree XML, preferring the uidump daemon (UiAutomation `getWindows()`,
+ * aimed at the foreground package) over a lazy `uiautomator dump`. On Compose /
+ * hardware-accelerated apps the lazy dump often returns an EMPTY tree, where the
+ * daemon still produces nodes — the same reason the accessibility audit uses it.
+ * Returns '' when neither yields a tree (then the caller falls back to CDP).
+ */
+async function uiTreeXml(tracker: DeviceTracker, serial: string, pkg: string | null): Promise<string> {
+  const wasBefore = daemonOwned(serial);
+  const hasDaemon = await startDaemon(serial).catch(() => false);
+  try {
+    return await readUiTree(
+      {
+        daemonRunning: () => isDaemonRunning(serial),
+        daemonDump: (target) => daemonDumpTree(serial, target),
+        lazyDump: () => executeShell(tracker, serial, lazyDumpCommand('/data/local/tmp/mdf-inspect.xml')),
+      },
+      pkg
+    );
+  } catch {
+    return '';
+  } finally {
+    // Leave a daemon that was already up (recording / action log); stop only ours.
+    if (!wasBefore && hasDaemon && !daemonKept(serial)) stopDaemon(serial);
+  }
+}
+
+/** Largest `*WebView` node rectangle (physical px) in the tree; null if none. */
+function parseWebviewBounds(xml: string): Rect | null {
+  if (!xml) return null;
+  // Any class ending in `WebView` (standard `android.webkit.WebView` or a custom
+  // subclass). `bounds` always follows `class` in a uiautomator node. Largest
+  // wins, for nested/overlapping WebViews.
+  const re = /class="[^"]*WebView"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g;
+  let best: Rect | null = null;
+  let bestArea = 0;
+  for (const m of xml.matchAll(re)) {
+    const r = { left: +m[1], top: +m[2], right: +m[3], bottom: +m[4] };
+    const area = (r.right - r.left) * (r.bottom - r.top);
+    if (area > bestArea) {
+      bestArea = area;
+      best = r;
+    }
+  }
+  return best;
+}
+
+/**
+ * Status-bar (top) and navigation-bar (bottom) inset heights in px, from
+ * `dumpsys window`. Used to place the WebView rectangle when the UI tree gives no
+ * bounds: the web content fills the screen minus these bars.
+ */
+async function systemBars(tracker: DeviceTracker, serial: string): Promise<{ status: number; nav: number }> {
+  try {
+    const out = await executeShell(
+      tracker,
+      serial,
+      "dumpsys window windows | grep -E 'type=statusBars|type=navigationBars' | head -4"
+    );
+    const s = out.match(/type=statusBars[^}]*?\btop=(\d+)/);
+    const n = out.match(/type=navigationBars[^}]*?\bbottom=(\d+)/);
+    return { status: s ? +s[1] : 0, nav: n ? +n[1] : 0 };
+  } catch {
+    return { status: 0, nav: 0 };
+  }
+}
+
+function cdpCall(session: InspectSession, method: string, params: Record<string, unknown> = {}): Promise<any> {
+  const id = session.nextId++;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      session.pending.delete(id);
+      reject(new Error(`CDP ${method} timed out`));
+    }, 5000);
+    session.pending.set(id, { resolve, reject, timer });
+    session.ws.send(JSON.stringify({ id, method, params }));
+  });
+}
+
+/** Runtime.evaluate returning a JSON string the page built; parsed here. */
+async function cdpEvalJson(session: InspectSession, expression: string): Promise<any> {
+  const res = await cdpCall(session, 'Runtime.evaluate', {
+    expression,
+    returnByValue: true,
+    awaitPromise: false,
+  });
+  if (res.exceptionDetails) {
+    throw new Error(res.exceptionDetails.exception?.description ?? 'evaluate failed');
+  }
+  const value = res.result?.value;
+  if (typeof value !== 'string') return value ?? null;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The in-page reader for ONE element — everything the panel shows, plus the
+ * element's `path` (child indices from the document root) so the UI can sync the
+ * DOM tree with a picked node. `elExpr` is JS that yields the element (a hit test
+ * for picking, a path walk for a tree click).
+ */
+function detailExpression(elExpr: string): string {
+  return `(function(){
+    var el = (${elExpr});
+    var base = { dpr: window.devicePixelRatio || 1, iw: window.innerWidth, ih: window.innerHeight };
+    if (!el || el.nodeType !== 1) return JSON.stringify(Object.assign({ found: false }, base));
+    function sel(e){
+      var s = e.tagName.toLowerCase();
+      if (e.id) s += '#' + e.id;
+      if (e.classList && e.classList.length) s += '.' + Array.prototype.slice.call(e.classList, 0, 3).join('.');
+      return s;
+    }
+    function pathOf(n){ var p=[]; while(n && n.parentElement){ p.unshift(Array.prototype.indexOf.call(n.parentElement.children, n)); n = n.parentElement; } return p; }
+    var crumb = [], p = el, depth = 0;
+    while (p && p.nodeType === 1 && depth < 8){ crumb.unshift(sel(p)); p = p.parentElement; depth++; }
+    var cs = window.getComputedStyle(el);
+    var want = ['display','position','color','background-color','font-size','font-weight','line-height','padding','margin','border','width','height','z-index','opacity'];
+    var computed = {};
+    want.forEach(function(k){ computed[k] = cs.getPropertyValue(k); });
+    var attrs = {};
+    for (var i = 0; i < el.attributes.length; i++){ attrs[el.attributes[i].name] = el.attributes[i].value; }
+    var num = function(v){ return parseFloat(v) || 0; };
+    var box = {
+      mt: num(cs.marginTop), mr: num(cs.marginRight), mb: num(cs.marginBottom), ml: num(cs.marginLeft),
+      pt: num(cs.paddingTop), pr: num(cs.paddingRight), pb: num(cs.paddingBottom), pl: num(cs.paddingLeft),
+      bt: num(cs.borderTopWidth), br: num(cs.borderRightWidth), bb: num(cs.borderBottomWidth), bl: num(cs.borderLeftWidth)
+    };
+    var r = el.getBoundingClientRect();
+    var outer = el.outerHTML || '';
+    if (outer.length > 500) outer = outer.slice(0, 500) + '\\u2026';
+    return JSON.stringify(Object.assign({
+      found: true, path: pathOf(el), tag: el.tagName.toLowerCase(), id: el.id || null,
+      classes: Array.prototype.slice.call(el.classList || []),
+      attrs: attrs, computed: computed, crumb: crumb, outer: outer, box: box,
+      rect: { x: r.x, y: r.y, w: r.width, h: r.height }
+    }, base));
+  })()`;
+}
+
+/** Topmost element at a CSS point. */
+function pickExpression(cssX: number, cssY: number): string {
+  return detailExpression('document.elementFromPoint(' + cssX + ',' + cssY + ')');
+}
+
+/** The element reached by walking child indices from the document root. */
+function nodeByPathExpression(path: number[]): string {
+  return detailExpression(
+    '(function(){var el=document.documentElement;var p=' + JSON.stringify(path) + ';for(var i=0;i<p.length;i++){if(!el)break;el=el.children[p[i]];}return el;})()'
+  );
+}
+
+/**
+ * Serialize the whole element tree (tag / id / classes / short text + `path`),
+ * capped at `max` nodes so a huge SPA can't blow up the payload. A subtree cut by
+ * the cap is flagged with `more` (its real child count) so the UI can show it was
+ * truncated.
+ */
+function treeExpression(max: number): string {
+  return `(function(){
+    var MAX=${max}, count=0, truncated=false;
+    function ser(el, path){
+      if(count>=MAX){ truncated=true; return null; }
+      count++;
+      var node={ tag: el.tagName.toLowerCase(), id: el.id||null,
+        cls: el.classList ? Array.prototype.slice.call(el.classList, 0, 4) : [], path: path };
+      var kids=el.children;
+      if(kids.length===0){ var tx=(el.textContent||'').trim().replace(/\\s+/g,' '); if(tx) node.text = tx.length>40 ? tx.slice(0,40)+'\\u2026' : tx; }
+      var ch=[];
+      for(var i=0;i<kids.length;i++){ var c=ser(kids[i], path.concat(i)); if(c) ch.push(c); }
+      if(ch.length) node.children=ch; else if(kids.length) node.more=kids.length;
+      return node;
+    }
+    var root=ser(document.documentElement, []);
+    return JSON.stringify({ tree: root, truncated: truncated, count: count });
+  })()`;
+}
+
+async function openCdp(wsUrl: string, session: InspectSession): Promise<void> {
+  const ws = new WebSocket(wsUrl, { perMessageDeflate: false });
+  session.ws = ws;
+  ws.on('message', (data: WebSocket.RawData) => {
+    let msg: any;
+    try {
+      msg = JSON.parse(data.toString());
+    } catch {
+      return;
+    }
+    if (msg.id != null && session.pending.has(msg.id)) {
+      const p = session.pending.get(msg.id)!;
+      session.pending.delete(msg.id);
+      clearTimeout(p.timer);
+      if (msg.error) p.reject(new Error(msg.error.message ?? 'CDP error'));
+      else p.resolve(msg.result);
+    }
+  });
+  ws.on('close', () => {
+    // The page navigated/closed — drop the session so the UI re-enables cleanly.
+    if (sessions.get(session.serial) === session) sessions.delete(session.serial);
+  });
+  await new Promise<void>((resolve, reject) => {
+    ws.once('open', () => resolve());
+    ws.once('error', (e) => reject(e));
+  });
+}
+
+interface CdpTarget {
+  type: string;
+  title: string;
+  url: string;
+  webSocketDebuggerUrl?: string;
+}
+
+/**
+ * Enable the inspector: find a debuggable WebView, forward it, connect CDP, and
+ * read the WebView's on-screen bounds (for mapping taps). Idempotent — a second
+ * enable rebuilds the session (the page may have changed).
+ */
+export async function enableInspect(
+  tracker: DeviceTracker,
+  serial: string
+): Promise<{ target: { title: string; url: string }; boundsSource: BoundsSource; package: string }> {
+  await disableInspect(serial);
+
+  const fg = await foregroundPackage(tracker, serial);
+  const found = await listDevtoolsSockets(tracker, serial);
+  if (found.length === 0) throw new NoWebviewError();
+
+  // Prefer the foreground app's socket; then any WebView; then whatever's there.
+  const chosen =
+    found.find((s) => s.pkg && s.pkg === fg) ??
+    found.find((s) => s.socket.startsWith('webview_devtools_remote_')) ??
+    found[0];
+
+  const port = await findFreePort();
+  execSync(`adb -s ${serial} forward tcp:${port} localabstract:${chosen.socket}`, { stdio: 'pipe' });
+
+  try {
+    let targets: CdpTarget[];
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/json`, { signal: AbortSignal.timeout(4000) });
+      targets = (await res.json()) as CdpTarget[];
+    } catch (e) {
+      // The socket exists but its DevTools HTTP endpoint didn't answer — the app
+      // is backgrounded/closing, or another client holds the single DevTools slot.
+      // That's "nothing to inspect", not a 500.
+      logger.debug({ serial, socket: chosen.socket, err: String(e) }, 'DevTools /json unreachable');
+      throw new NoWebviewError();
+    }
+    const page =
+      targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl && t.url && t.url !== 'about:blank') ??
+      targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+    if (!page?.webSocketDebuggerUrl) throw new NoWebviewError();
+
+    const size = await screenSize(tracker, serial);
+    const session: InspectSession = {
+      serial,
+      port,
+      socket: chosen.socket,
+      pkg: chosen.pkg ?? fg ?? 'unknown',
+      ws: null as unknown as WebSocket,
+      target: { title: page.title ?? '', url: page.url ?? '' },
+      wv: null,
+      boundsSource: 'fullscreen',
+      physW: size.w,
+      physH: size.h,
+      dpr: 1,
+      openedAt: Date.now(),
+      nextId: 1,
+      pending: new Map(),
+    };
+    try {
+      await openCdp(page.webSocketDebuggerUrl, session);
+    } catch (e) {
+      logger.debug({ serial, err: String(e) }, 'CDP connect failed');
+      throw new NoWebviewError();
+    }
+
+    // dpr + viewport size from the page (viewport feeds the CDP fallback below).
+    let iw = 0;
+    let ih = 0;
+    try {
+      const meta = await cdpEvalJson(session, 'JSON.stringify({dpr:window.devicePixelRatio||1,iw:innerWidth,ih:innerHeight})');
+      if (meta?.dpr) session.dpr = meta.dpr;
+      if (meta?.iw) iw = meta.iw;
+      if (meta?.ih) ih = meta.ih;
+    } catch {
+      /* dpr stays 1, iw/ih stay 0 → fullscreen fallback */
+    }
+
+    // WebView rectangle: exact node bounds first; then estimate from the page
+    // viewport + system-bar insets (Compose/WebView apps give an empty UI tree);
+    // last resort, assume the whole display.
+    const fromTree = parseWebviewBounds(await uiTreeXml(tracker, serial, fg));
+    if (fromTree) {
+      session.wv = fromTree;
+      session.boundsSource = 'uiautomator';
+    } else if (iw > 0 && ih > 0) {
+      const bars = await systemBars(tracker, serial);
+      const wvW = Math.round(iw * session.dpr);
+      const wvH = Math.round(ih * session.dpr);
+      // Full-width when the viewport spans the display; otherwise centre it. The
+      // content sits just above the nav bar, so bottom-anchoring recovers the top
+      // offset (status bar + any native app bar) on its own.
+      const left = size.w - wvW <= 2 ? 0 : Math.max(0, Math.round((size.w - wvW) / 2));
+      const top = Math.max(0, Math.round(size.h - bars.nav - wvH));
+      session.wv = { left, top, right: left + wvW, bottom: top + wvH };
+      session.boundsSource = 'cdp';
+    } else {
+      session.wv = null;
+      session.boundsSource = 'fullscreen';
+    }
+
+    sessions.set(serial, session);
+    logger.info(
+      { serial, socket: chosen.socket, pkg: session.pkg, boundsSource: session.boundsSource, dpr: session.dpr },
+      'WebView inspector enabled'
+    );
+    return { target: session.target, boundsSource: session.boundsSource, package: session.pkg };
+  } catch (err) {
+    try {
+      execSync(`adb -s ${serial} forward --remove tcp:${port}`, { stdio: 'pipe' });
+    } catch {
+      /* already gone */
+    }
+    throw err;
+  }
+}
+
+/**
+ * The element under a screen fraction (0..1). Returns the node info plus a
+ * highlight rectangle, also as screen fractions, so the browser draws it over the
+ * scrcpy canvas without knowing any pixel scale.
+ */
+/**
+ * Shape a raw element read into the panel response: node info, box model, and a
+ * highlight rectangle in screen fractions (CSS px → physical px via the WebView
+ * origin + dpr → fraction of the display), plus the node `path` for tree sync.
+ */
+function finishDetail(session: InspectSession, data: any): any {
+  if (!data) return { found: false };
+  if (data.dpr) session.dpr = data.dpr;
+  if (!data.found) return { found: false };
+
+  const wv = session.wv ?? { left: 0, top: 0, right: session.physW, bottom: session.physH };
+  const dpr = session.dpr;
+  const r = data.rect;
+  const toFrac = (physLeft: number, physTop: number, w: number, h: number) => ({
+    left: physLeft / session.physW,
+    top: physTop / session.physH,
+    width: w / session.physW,
+    height: h / session.physH,
+  });
+
+  return {
+    found: true,
+    node: {
+      tag: data.tag,
+      id: data.id,
+      classes: data.classes,
+      attrs: data.attrs,
+      computed: data.computed,
+      crumb: data.crumb,
+      outer: data.outer,
+    },
+    box: data.box,
+    rect: { cssW: Math.round(r.w), cssH: Math.round(r.h) },
+    highlight: toFrac(wv.left + r.x * dpr, wv.top + r.y * dpr, r.w * dpr, r.h * dpr),
+    path: data.path,
+  };
+}
+
+/**
+ * The element under a screen fraction (0..1). Returns the node info plus a
+ * highlight rectangle, also as screen fractions, so the browser draws it over the
+ * scrcpy canvas without knowing any pixel scale.
+ */
+export async function inspectAt(serial: string, fx: number, fy: number): Promise<any> {
+  const session = sessions.get(serial);
+  if (!session) throw new InspectNotEnabledError();
+  const wv = session.wv ?? { left: 0, top: 0, right: session.physW, bottom: session.physH };
+  const cssX = (fx * session.physW - wv.left) / session.dpr;
+  const cssY = (fy * session.physH - wv.top) / session.dpr;
+  return finishDetail(session, await cdpEvalJson(session, pickExpression(cssX, cssY)));
+}
+
+/** Details + highlight for the node reached by a child-index path (DOM-tree click). */
+export async function inspectNode(serial: string, path: number[]): Promise<any> {
+  const session = sessions.get(serial);
+  if (!session) throw new InspectNotEnabledError();
+  return finishDetail(session, await cdpEvalJson(session, nodeByPathExpression(path)));
+}
+
+/** The whole page's element tree (capped), for the DOM-tree view. */
+export async function inspectTree(serial: string): Promise<any> {
+  const session = sessions.get(serial);
+  if (!session) throw new InspectNotEnabledError();
+  const data = await cdpEvalJson(session, treeExpression(4000));
+  return data ?? { tree: null, truncated: false, count: 0 };
+}
+
+/** Status for the UI (whether a live session exists and against what). */
+export function inspectStatus(serial: string): { enabled: boolean; target?: { title: string; url: string }; boundsSource?: BoundsSource; package?: string } {
+  const s = sessions.get(serial);
+  if (!s) return { enabled: false };
+  return { enabled: true, target: s.target, boundsSource: s.boundsSource, package: s.pkg };
+}
+
+/** Tear down: close CDP, drop the forward. Safe to call when nothing is enabled. */
+export async function disableInspect(serial: string): Promise<void> {
+  const session = sessions.get(serial);
+  if (!session) return;
+  sessions.delete(serial);
+  for (const p of session.pending.values()) {
+    clearTimeout(p.timer);
+    p.reject(new Error('inspector disabled'));
+  }
+  session.pending.clear();
+  try {
+    session.ws?.close();
+  } catch {
+    /* ignore */
+  }
+  try {
+    execSync(`adb -s ${serial} forward --remove tcp:${session.port}`, { stdio: 'pipe' });
+  } catch {
+    /* already gone */
+  }
+  logger.info({ serial }, 'WebView inspector disabled');
+}

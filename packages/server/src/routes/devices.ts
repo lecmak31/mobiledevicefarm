@@ -1723,6 +1723,81 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     }
   );
 
+  // POST /api/v1/devices/:serial/inspect/enable — WebView DevTools inspector
+  fastify.post<{ Params: { serial: string } }>(
+    '/:serial/inspect/enable',
+    { preHandler: requirePermission('device:control') },
+    async (request, reply) => {
+      const res = await fetch(
+        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/enable`,
+        { method: 'POST' }
+      );
+      return reply.status(res.status).send(await res.json());
+    }
+  );
+
+  // POST /api/v1/devices/:serial/inspect/at — element under a screen fraction
+  fastify.post<{ Params: { serial: string } }>(
+    '/:serial/inspect/at',
+    { preHandler: requirePermission('device:control') },
+    async (request, reply) => {
+      const { x, y } = (request.body ?? {}) as { x?: number; y?: number };
+      const res = await fetch(
+        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/at`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ x, y }),
+        }
+      );
+      return reply.status(res.status).send(await res.json());
+    }
+  );
+
+  // POST /api/v1/devices/:serial/inspect/tree — the page's DOM tree
+  fastify.post<{ Params: { serial: string } }>(
+    '/:serial/inspect/tree',
+    { preHandler: requirePermission('device:control') },
+    async (request, reply) => {
+      const res = await fetch(
+        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/tree`,
+        { method: 'POST' }
+      );
+      return reply.status(res.status).send(await res.json());
+    }
+  );
+
+  // POST /api/v1/devices/:serial/inspect/node — details for a node by path
+  fastify.post<{ Params: { serial: string } }>(
+    '/:serial/inspect/node',
+    { preHandler: requirePermission('device:control') },
+    async (request, reply) => {
+      const { path } = (request.body ?? {}) as { path?: number[] };
+      const res = await fetch(
+        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/node`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ path }),
+        }
+      );
+      return reply.status(res.status).send(await res.json());
+    }
+  );
+
+  // POST /api/v1/devices/:serial/inspect/disable
+  fastify.post<{ Params: { serial: string } }>(
+    '/:serial/inspect/disable',
+    { preHandler: requirePermission('device:control') },
+    async (request, reply) => {
+      const res = await fetch(
+        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/disable`,
+        { method: 'POST' }
+      );
+      return reply.status(res.status).send(await res.json());
+    }
+  );
+
   // POST /api/v1/devices/:serial/reboot
   fastify.post<{ Params: { serial: string } }>(
     '/:serial/reboot',

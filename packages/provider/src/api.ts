@@ -20,6 +20,16 @@ import {
   getRemoteDebugStatus,
   NoAuthorizedKeysError,
 } from './android/remote-debug.js';
+import {
+  enableInspect,
+  inspectAt,
+  inspectNode,
+  inspectTree,
+  inspectStatus,
+  disableInspect,
+  NoWebviewError,
+  InspectNotEnabledError,
+} from './android/webview-inspect.js';
 import { listThirdPartyPackages, cleanupDevice } from './android/cleanup.js';
 import { readPresentation, forgetPresentation } from './android/screen-presentation.js';
 import { collectHealth } from './android/health.js';
@@ -504,6 +514,90 @@ export async function startProviderApi(options: ProviderApiOptions) {
     '/devices/:serial/remote-debug/disable',
     async (request, reply) => {
       await stopRemoteDebug(request.params.serial);
+      return reply.send({ enabled: false });
+    }
+  );
+
+  // POST /devices/:serial/inspect/enable — open a CDP session to a debuggable WebView
+  app.post<{ Params: { serial: string } }>(
+    '/devices/:serial/inspect/enable',
+    async (request, reply) => {
+      try {
+        const result = await enableInspect(tracker, request.params.serial);
+        return reply.send({ enabled: true, ...result });
+      } catch (err) {
+        if (err instanceof NoWebviewError) {
+          return reply.status(409).send({ error: err.message, code: err.code });
+        }
+        throw err;
+      }
+    }
+  );
+
+  // POST /devices/:serial/inspect/at — element under a screen fraction (0..1)
+  app.post<{ Params: { serial: string } }>(
+    '/devices/:serial/inspect/at',
+    async (request, reply) => {
+      const { x, y } = (request.body ?? {}) as { x?: number; y?: number };
+      if (typeof x !== 'number' || typeof y !== 'number') {
+        return reply.status(400).send({ error: 'x and y (0..1 fractions) are required' });
+      }
+      try {
+        return reply.send(await inspectAt(request.params.serial, x, y));
+      } catch (err) {
+        if (err instanceof InspectNotEnabledError) {
+          return reply.status(409).send({ error: err.message, code: err.code });
+        }
+        throw err;
+      }
+    }
+  );
+
+  // POST /devices/:serial/inspect/tree — the whole page's element tree (capped)
+  app.post<{ Params: { serial: string } }>(
+    '/devices/:serial/inspect/tree',
+    async (request, reply) => {
+      try {
+        return reply.send(await inspectTree(request.params.serial));
+      } catch (err) {
+        if (err instanceof InspectNotEnabledError) {
+          return reply.status(409).send({ error: err.message, code: err.code });
+        }
+        throw err;
+      }
+    }
+  );
+
+  // POST /devices/:serial/inspect/node — details for a node by child-index path
+  app.post<{ Params: { serial: string } }>(
+    '/devices/:serial/inspect/node',
+    async (request, reply) => {
+      const { path } = (request.body ?? {}) as { path?: number[] };
+      if (!Array.isArray(path) || !path.every((n) => Number.isInteger(n))) {
+        return reply.status(400).send({ error: 'path (array of child indices) is required' });
+      }
+      try {
+        return reply.send(await inspectNode(request.params.serial, path));
+      } catch (err) {
+        if (err instanceof InspectNotEnabledError) {
+          return reply.status(409).send({ error: err.message, code: err.code });
+        }
+        throw err;
+      }
+    }
+  );
+
+  // GET /devices/:serial/inspect/status
+  app.get<{ Params: { serial: string } }>(
+    '/devices/:serial/inspect/status',
+    async (request, reply) => reply.send(inspectStatus(request.params.serial))
+  );
+
+  // POST /devices/:serial/inspect/disable
+  app.post<{ Params: { serial: string } }>(
+    '/devices/:serial/inspect/disable',
+    async (request, reply) => {
+      await disableInspect(request.params.serial);
       return reply.send({ enabled: false });
     }
   );

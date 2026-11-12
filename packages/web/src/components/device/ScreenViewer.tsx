@@ -1,6 +1,6 @@
 import { notifyError } from '../../lib/notices.js';
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { getToken, deviceApi } from '../../lib/api.js';
+import { getToken, deviceApi, type InspectFraction } from '../../lib/api.js';
 import { useT } from '../../lib/i18n/index.js';
 import type { TranslationKey } from '../../lib/i18n/index.js';
 import { planAudioPlayback } from './audio-schedule.js';
@@ -67,6 +67,15 @@ interface ScreenViewerProps {
   maxWidthShare?: number;
   /** Orientation from the real frame size — 'pion' (portrait) or 'poziom' (landscape). */
   onOrientation?: (orientation: 'pion' | 'poziom') => void;
+  /**
+   * WebView inspector mode. While on, a click on the screen does NOT tap the phone
+   * — it reports the point (screen fraction 0..1) to pick the element under it, and
+   * `inspectHighlight` paints the matched element's box over the preview. Scroll
+   * still passes through, so you can reach off-screen elements before picking.
+   */
+  inspectMode?: boolean;
+  onInspectPoint?: (x: number, y: number) => void;
+  inspectHighlight?: InspectFraction | null;
 }
 
 /**
@@ -88,6 +97,9 @@ export default function ScreenViewer({
   onAudioToggle,
   maxWidthShare = 1,
   onOrientation,
+  inspectMode = false,
+  onInspectPoint,
+  inspectHighlight,
 }: ScreenViewerProps) {
   const t = useT();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -650,6 +662,16 @@ export default function ScreenViewer({
       const x = (e.clientX - rect.left) / rect.width;
       const y = (e.clientY - rect.top) / rect.height;
 
+      // Inspector mode: a click PICKS the element under it instead of tapping the
+      // phone. Only the initial press matters; move/up are swallowed so a drag
+      // can't turn into a swipe on the app.
+      if (inspectMode) {
+        if (action === 'down') {
+          onInspectPoint?.(Math.max(0, Math.min(1, x)), Math.max(0, Math.min(1, y)));
+        }
+        return;
+      }
+
       // Alt/Option + mouse = pinch simulation
       if (e.pointerType === 'mouse' && e.altKey) {
         if (action === 'down') {
@@ -707,7 +729,7 @@ export default function ScreenViewer({
 
       sendRawTouch(action, x, y, pointerId);
     },
-    [sendRawTouch]
+    [sendRawTouch, inspectMode, onInspectPoint]
   );
 
   /**
@@ -890,6 +912,24 @@ export default function ScreenViewer({
           imageWidth={screenSize.width}
           imageHeight={screenSize.height}
         />
+
+        {/* WebView inspector highlight — the matched element's box, in screen
+            fractions, drawn over the canvas (the canvas fills the frame, so
+            percentages line up 1:1). */}
+        {inspectMode && inspectHighlight && (
+          <div
+            className="pointer-events-none absolute z-10"
+            style={{
+              left: `${inspectHighlight.left * 100}%`,
+              top: `${inspectHighlight.top * 100}%`,
+              width: `${inspectHighlight.width * 100}%`,
+              height: `${inspectHighlight.height * 100}%`,
+              background: 'rgba(14,110,102,0.28)',
+              outline: '1.5px solid #0E6E66',
+              boxShadow: '0 0 0 1px rgba(255,255,255,0.35)',
+            }}
+          />
+        )}
 
         {/*
           The overlay shows the real status from the decoder state machine.

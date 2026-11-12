@@ -50,6 +50,22 @@ export async function stopRemoteDebug(serial: string): Promise<void> {
 }
 
 /**
+ * Closes the WebView DevTools inspector at session end — drops the CDP
+ * connection and the `adb forward` to the debuggable WebView, so the next holder
+ * of the phone doesn't inherit an open channel into the previous app.
+ */
+export async function stopInspect(serial: string): Promise<void> {
+  try {
+    await fetch(`${env.PROVIDER_API_URL}/devices/${serial}/inspect/disable`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    // Provider unreachable — the session is closed in the DB regardless.
+  }
+}
+
+/**
  * Device teardown after a session.
  *
  * A session ends in four ways: release by the user, forced release by an admin,
@@ -102,6 +118,7 @@ export async function teardownDevice(options: {
   // previous developer has no shell to a phone already taken by someone else.
   await disconnectViewers(serial);
   await stopRemoteDebug(serial);
+  await stopInspect(serial);
 
   // We close the log and action log BEFORE cleanup: uninstalling apps itself
   // generates entries there's no reason to append to the tester's work trail.

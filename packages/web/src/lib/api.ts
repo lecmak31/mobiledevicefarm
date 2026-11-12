@@ -244,6 +244,65 @@ export interface Presentation {
   )[];
 }
 
+/**
+ * How the WebView's on-screen rectangle was located — drives the accuracy hint.
+ * 'uiautomator' = exact node bounds; 'cdp' = estimated from viewport + insets;
+ * 'fullscreen' = whole display assumed (least accurate).
+ */
+export type InspectBoundsSource = 'uiautomator' | 'cdp' | 'fullscreen';
+
+/** A rectangle expressed as fractions (0..1) of the screen — ready to draw over the preview. */
+export interface InspectFraction {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** One DOM node as read from the WebView via CDP. */
+export interface InspectNode {
+  tag: string;
+  id: string | null;
+  classes: string[];
+  attrs: Record<string, string>;
+  computed: Record<string, string>;
+  /** Ancestor selectors, root → element. */
+  crumb: string[];
+  outer: string;
+}
+
+export interface InspectResult {
+  found: boolean;
+  node?: InspectNode;
+  /** CSS-pixel paddings/margins/borders of the element (mt/mr/…, pt/…, bt/…). */
+  box?: Record<string, number>;
+  /** Element size in CSS px. */
+  rect?: { cssW: number; cssH: number };
+  highlight?: InspectFraction;
+  /** Child-index path from the document root — lets the DOM tree select this node. */
+  path?: number[];
+}
+
+/** One node in the serialized DOM tree. */
+export interface InspectTreeNode {
+  tag: string;
+  id: string | null;
+  cls: string[];
+  text?: string;
+  /** Child-index path from the document root. */
+  path: number[];
+  children?: InspectTreeNode[];
+  /** Set when the subtree was cut by the node cap: the real child count. */
+  more?: number;
+}
+
+export interface InspectTree {
+  tree: InspectTreeNode | null;
+  /** The node cap was hit — the tree is partial. */
+  truncated: boolean;
+  count: number;
+}
+
 export const deviceApi = {
   list: (params?: Record<string, string>) => {
     const qs = params ? '?' + new URLSearchParams(params).toString() : '';
@@ -367,6 +426,30 @@ export const deviceApi = {
     }>(`/devices/${serial}/a11y-audit/scale`, { method: 'POST' }),
   dumpAccessibilityTree: (serial: string) =>
     request<{ xml: string }>(`/devices/${serial}/accessibility/dump`),
+  /**
+   * WebView inspector (Chrome DevTools Protocol). `enable` opens a CDP session to
+   * a debuggable WebView (409 code:'no_webview' when none is debuggable); `at`
+   * reads the element under a screen fraction; `disable` tears it down.
+   */
+  webviewInspectEnable: (serial: string) =>
+    request<{ enabled: boolean; target: { title: string; url: string }; boundsSource: InspectBoundsSource; package: string }>(
+      `/devices/${serial}/inspect/enable`,
+      { method: 'POST' }
+    ),
+  webviewInspectAt: (serial: string, x: number, y: number) =>
+    request<InspectResult>(`/devices/${serial}/inspect/at`, {
+      method: 'POST',
+      body: JSON.stringify({ x, y }),
+    }),
+  webviewInspectTree: (serial: string) =>
+    request<InspectTree>(`/devices/${serial}/inspect/tree`, { method: 'POST' }),
+  webviewInspectNode: (serial: string, path: number[]) =>
+    request<InspectResult>(`/devices/${serial}/inspect/node`, {
+      method: 'POST',
+      body: JSON.stringify({ path }),
+    }),
+  webviewInspectDisable: (serial: string) =>
+    request<{ enabled: boolean }>(`/devices/${serial}/inspect/disable`, { method: 'POST' }),
   getClipboard: (serial: string) =>
     request<{ text: string }>(`/devices/${serial}/clipboard`),
   /** Recent SMS messages (OTP reading). 403 code:'feature_disabled' when disabled in settings. */
