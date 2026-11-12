@@ -10,6 +10,7 @@ import {
   passwordPolicyError,
 } from '../services/auth.service.js';
 import { writeAuditLog } from '../services/audit.service.js';
+import { releaseSessionsForUser } from '../services/session-teardown.service.js';
 import { getSetting } from '../services/settings.service.js';
 import { emailEnabled, sendMail } from '../services/mailer.js';
 import { authenticate, getClientIp } from '../middleware/auth.js';
@@ -490,6 +491,10 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
           ipAddress: getClientIp(request),
           userAgent: request.headers['user-agent'],
         });
+        // Give back any phone this person was still holding, so logging out
+        // doesn't leave a device "busy by me" until the idle timeout. Awaited so
+        // an immediate re-login finds the device free, not stuck.
+        await releaseSessionsForUser(payload.sub).catch(() => {});
       }
     } catch {
       // Ignore — token might be expired

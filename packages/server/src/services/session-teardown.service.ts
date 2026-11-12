@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { devices } from '../db/schema.js';
+import { devices, deviceSessions } from '../db/schema.js';
 import { iosProviderPost, runIosCleanup } from './ios-cleanup.service.js';
 import { restoreIosAccessibility } from './ios-accessibility.service.js';
 import { finishLogcatCapture, finishActionCapture, finishIosCrashCapture } from './artifact.service.js';
@@ -140,4 +140,50 @@ export async function teardownDevice(options: {
   ).catch(() => null);
 
   return { cleanup, restoredAccessibility };
+}
+
+/**
+ * Release every device a user is still holding.
+ *
+ * Called on logout: leaving the phone screen without pressing Release (or just
+ * logging out) left the session `active`, so the device stayed "busy by me" —
+ * on an immediate re-login the person saw their own phone as taken and, since a
+ * busy device isn't takeable from the list, couldn't get back in. Logging out
+ * ends the work, so the phones go back to the pool: each runs the full teardown
+ * (cleanup, accessibility restore), its session ends and it returns online.
+ */
+export async function releaseSessionsForUser(userId: string): Promise<void> {
+  const rows = await db
+    .select({ session: deviceSessions, device: devices })
+    .from(deviceSessions)
+    .innerJoin(devices, eq(deviceSessions.deviceId, devices.id))
+    .where(and(eq(deviceSessions.userId, userId), eq(deviceSessions.status, 'active')));
+
+  for (const { session, device } of rows) {
+    try {
+      await teardownDevice({
+        serial: device.serial,
+        sessionId: session.id,
+        deviceId: device.id,
+        providerId: device.providerId,
+        metadata: session.metadata,
+        platform: device.platform,
+      });
+    } catch {
+      // Best effort — a failed cleanup must not keep the session (and the device) stuck.
+    }
+    const now = new Date();
+    await db
+      .update(deviceSessions)
+      .set({
+        status: 'ended',
+        endedAt: now,
+        durationSecs: Math.floor((now.getTime() - session.startedAt.getTime()) / 1000),
+      })
+      .where(eq(deviceSessions.id, session.id));
+    await db
+      .update(devices)
+      .set({ status: 'online', updatedAt: now })
+      .where(eq(devices.id, device.id));
+  }
 }
