@@ -7,6 +7,16 @@ the commit messages; here what counts is what you see in operation.
 Format: newest first. The whole farm has one version, because all parts deploy
 together.
 
+## Unreleased
+
+- The phone's DevTools tab (previously "Web DOM") grows into a small in-farm
+  DevTools: alongside the DOM tree and element details it now has a **Console**
+  and a **Storage** panel. Console shows the WebView's console messages and
+  uncaught errors and lets you run a line of JavaScript in the page; Storage
+  shows localStorage, sessionStorage and cookies, with one click to clear them —
+  handy to reset a WebView between tests. For deep debugging, chrome://inspect
+  over the remote-ADB bridge still gives the full native DevTools.
+
 ## v0.6.0 — 2026-11-12
 
 **Android**
