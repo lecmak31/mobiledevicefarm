@@ -7,6 +7,17 @@ the commit messages; here what counts is what you see in operation.
 Format: newest first. The whole farm has one version, because all parts deploy
 together.
 
+## Unreleased
+
+- Logging out now gives back every phone you were still holding. Before, a
+  phone you left without pressing Release stayed "busy" after logout, and on
+  logging back in you could not get to your own device until the idle timeout.
+- The DevTools Storage panel is easier to read: each key sits above its value
+  in a separate box (long tokens wrap or scroll), empty values are marked, and
+  cookies show their domain and flags (Secure, HttpOnly, SameSite).
+- The web panel has a proper browser-tab icon again (the favicon file was
+  missing), plus an icon for adding the farm to a phone's home screen.
+
 ## v0.7.0 — 2026-11-12
 
 - The phone's DevTools tab (previously "Web DOM") grows into a small in-farm
