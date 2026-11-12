@@ -7,7 +7,7 @@ import { useSettingsOptional } from '../lib/settings-context.js';
 import RowAction from '../components/ui/RowAction.js';
 import ConfirmDialog from '../components/ui/ConfirmDialog.js';
 import { useParams, useNavigate } from 'react-router';
-import { deviceApi, feedbackApi, getToken, type InspectResult, type InspectBoundsSource, type InspectTree, type InspectTreeNode } from '../lib/api.js';
+import { deviceApi, feedbackApi, getToken, type InspectResult, type InspectBoundsSource, type InspectTree, type InspectTreeNode, type InspectConsoleEntry, type InspectStorage } from '../lib/api.js';
 import { saveFailedRelease } from '../lib/release-failure.js';
 import { markSessionExpired } from '../lib/session-expired.js';
 import {
@@ -1065,7 +1065,7 @@ function InspectTab({ serial, status, enabled, result, error, busy, pick, onPick
   reloadKey: number;
 }) {
   const t = useT();
-  const [view, setView] = useState<'dom' | 'element'>('dom');
+  const [view, setView] = useState<'dom' | 'element' | 'console' | 'storage'>('dom');
   const node = result?.found ? result.node : undefined;
 
   // No debuggable WebView on the device — the common, explainable case.
@@ -1146,9 +1146,9 @@ function InspectTab({ serial, status, enabled, result, error, busy, pick, onPick
         <div className="text-xs text-content-faint font-mono break-all" title={status.target.url}>{status.target.url}</div>
       )}
 
-      {/* View tabs — DOM tree first, element second. */}
-      <div className="flex gap-1 border-b border-border-subtle">
-        {([['dom', t('inspect.viewTree')], ['element', t('inspect.viewElement')]] as const).map(([id, label]) => (
+      {/* View tabs — DOM tree, element, console, storage. */}
+      <div className="flex gap-1 border-b border-border-subtle flex-wrap">
+        {([['dom', t('inspect.viewTree')], ['element', t('inspect.viewElement')], ['console', t('inspect.viewConsole')], ['storage', t('inspect.viewStorage')]] as const).map(([id, label]) => (
           <button
             key={id}
             onClick={() => setView(id)}
@@ -1165,6 +1165,12 @@ function InspectTab({ serial, status, enabled, result, error, busy, pick, onPick
           tree keeps its expand/scroll/selection state when you pop into Element. */}
       <div hidden={view !== 'dom'}>
         <DomTree serial={serial} enabled={enabled} selectedPath={result?.path ?? null} onSelectPath={onSelectPath} onReenable={onReenable} reloadKey={reloadKey} />
+      </div>
+      <div hidden={view !== 'console'}>
+        <ConsolePanel serial={serial} active={view === 'console'} />
+      </div>
+      <div hidden={view !== 'storage'}>
+        <StoragePanel serial={serial} active={view === 'storage'} />
       </div>
       <div hidden={view !== 'element'} className="flex flex-col gap-3">
         {!node ? (
@@ -1508,6 +1514,149 @@ function TreeRow({ node, depth, selKey, selRef, collapsed, onToggle, onSelect, v
       {hasKids && !isCollapsed && kids.map((c, i) => (
         <TreeRow key={i} node={c} depth={depth + 1} selKey={selKey} selRef={selRef} collapsed={collapsed} onToggle={onToggle} onSelect={onSelect} visibleKeys={visibleKeys} matchKeys={matchKeys} />
       ))}
+    </div>
+  );
+}
+
+/**
+ * Console panel: the WebView's console / exception / log stream (polled while
+ * visible) plus a REPL that runs JS in the page. Captures only from when the
+ * inspector connected — reload the page to catch startup logs.
+ */
+function ConsolePanel({ serial, active }: { serial: string; active: boolean }) {
+  const t = useT();
+  const [entries, setEntries] = useState<InspectConsoleEntry[]>([]);
+  const [input, setInput] = useState('');
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!active) return;
+    let stop = false;
+    const tick = () =>
+      deviceApi
+        .webviewConsole(serial)
+        .then((d) => { if (!stop) setEntries(d.entries); })
+        .catch(() => {});
+    tick();
+    const h = setInterval(tick, 1500);
+    return () => { stop = true; clearInterval(h); };
+  }, [serial, active]);
+
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest' }); }, [entries.length]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const expr = input.trim();
+    if (!expr) return;
+    setInput('');
+    try {
+      const r = await deviceApi.webviewConsoleEval(serial, expr);
+      setEntries((prev) => [
+        ...prev,
+        { level: 'input', text: expr, time: Date.now() },
+        { level: r.isError ? 'error' : 'result', text: r.result, time: Date.now() },
+      ]);
+    } catch {
+      setEntries((prev) => [...prev, { level: 'error', text: t('inspect.pickFailed'), time: Date.now() }]);
+    }
+  }
+
+  const color = (lvl: string) =>
+    lvl === 'error'
+      ? 'text-danger-content'
+      : lvl === 'warn' || lvl === 'warning'
+        ? 'text-warn-content'
+        : lvl === 'input'
+          ? 'text-accent-content'
+          : lvl === 'result'
+            ? 'text-content'
+            : 'text-content-muted';
+
+  const clear = () => deviceApi.webviewConsoleClear(serial).then(() => setEntries([])).catch(() => {});
+
+  return (
+    <div className="flex flex-col gap-2 min-h-0">
+      <div className="flex items-center gap-2 text-xs text-content-muted">
+        <button onClick={clear} className="border border-border-strong rounded px-2 py-0.5 hover:bg-surface-raised">{t('inspect.consoleClear')}</button>
+        <span className="ml-auto text-content-faint">{entries.length}</span>
+      </div>
+      <div className="font-mono text-xs overflow-auto max-h-[52vh] bg-surface-raised rounded-lg p-2 space-y-0.5">
+        {entries.length === 0 ? (
+          <p className="text-content-faint">{t('inspect.consoleEmpty')}</p>
+        ) : (
+          entries.map((e, i) => (
+            <div key={i} className={`whitespace-pre-wrap break-words ${color(e.level)}`}>
+              {e.level === 'input' ? '› ' : e.level === 'result' ? '‹ ' : ''}
+              {e.text}
+            </div>
+          ))
+        )}
+        <div ref={endRef} />
+      </div>
+      <form onSubmit={submit} className="flex gap-2">
+        <input
+          value={input}
+          onChange={(ev) => setInput(ev.target.value)}
+          placeholder={t('inspect.consolePlaceholder')}
+          autoCapitalize="off"
+          spellCheck={false}
+          className="flex-1 min-w-0 font-mono border border-border-strong bg-surface rounded px-2 py-1 text-xs text-content focus:outline-none focus:ring-2 focus:ring-brand-red"
+        />
+        <button type="submit" className="bg-brand-navy text-white rounded px-3 py-1 text-xs font-medium">{t('inspect.consoleRun')}</button>
+      </form>
+    </div>
+  );
+}
+
+/** Application/storage panel: localStorage, sessionStorage and cookies, with a reset. */
+function StoragePanel({ serial, active }: { serial: string; active: boolean }) {
+  const t = useT();
+  const [data, setData] = useState<InspectStorage | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    setBusy(true);
+    deviceApi.webviewStorage(serial).then(setData).catch(() => {}).finally(() => setBusy(false));
+  }, [serial]);
+
+  useEffect(() => { if (active) load(); }, [active, load]);
+
+  const clear = async () => {
+    await deviceApi.webviewStorageClear(serial).catch(() => {});
+    load();
+  };
+
+  if (!data) return <p className="text-content-muted text-sm">{busy ? t('common.loading') : '—'}</p>;
+
+  const kvBlock = (title: string, obj: Record<string, string>) => (
+    <section>
+      <p className="text-[10px] text-content-faint uppercase tracking-wider font-semibold mb-1.5">{title} · {Object.keys(obj).length}</p>
+      {Object.keys(obj).length === 0 ? (
+        <p className="text-xs text-content-faint">{t('inspect.storageEmpty')}</p>
+      ) : (
+        <KeyVals entries={Object.entries(obj)} />
+      )}
+    </section>
+  );
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2 text-xs text-content-muted">
+        <button onClick={load} className="border border-border-strong rounded px-2 py-0.5 hover:bg-surface-raised">↻ {t('inspect.treeRefresh')}</button>
+        <button onClick={clear} className="border border-danger-border text-danger-content rounded px-2 py-0.5 hover:bg-danger-surface">{t('inspect.storageClear')}</button>
+      </div>
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
+        {kvBlock('localStorage', data.local)}
+        {kvBlock('sessionStorage', data.session)}
+        <section>
+          <p className="text-[10px] text-content-faint uppercase tracking-wider font-semibold mb-1.5">{t('inspect.storageCookies')} · {data.cookies.length}</p>
+          {data.cookies.length === 0 ? (
+            <p className="text-xs text-content-faint">{t('inspect.storageEmpty')}</p>
+          ) : (
+            <KeyVals entries={data.cookies.map((c) => [c.name, c.value])} />
+          )}
+        </section>
+      </div>
     </div>
   );
 }

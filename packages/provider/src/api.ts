@@ -25,6 +25,11 @@ import {
   inspectAt,
   inspectNode,
   inspectTree,
+  inspectConsole,
+  inspectConsoleEval,
+  inspectConsoleClear,
+  inspectStorage,
+  inspectStorageClear,
   inspectStatus,
   disableInspect,
   NoWebviewError,
@@ -585,6 +590,54 @@ export async function startProviderApi(options: ProviderApiOptions) {
         throw err;
       }
     }
+  );
+
+  // Console + storage share the "not enabled → 409" shape.
+  const inspectGuard = async (reply: FastifyReply, fn: () => Promise<unknown> | unknown) => {
+    try {
+      return reply.send(await fn());
+    } catch (err) {
+      if (err instanceof InspectNotEnabledError) {
+        return reply.status(409).send({ error: err.message, code: err.code });
+      }
+      throw err;
+    }
+  };
+
+  // POST /devices/:serial/inspect/console — buffered console/exception/log entries
+  app.post<{ Params: { serial: string } }>(
+    '/devices/:serial/inspect/console',
+    async (request, reply) => inspectGuard(reply, () => inspectConsole(request.params.serial))
+  );
+
+  // POST /devices/:serial/inspect/console/eval — run an expression (Console REPL)
+  app.post<{ Params: { serial: string } }>(
+    '/devices/:serial/inspect/console/eval',
+    async (request, reply) => {
+      const { expression } = (request.body ?? {}) as { expression?: string };
+      if (typeof expression !== 'string' || !expression.trim()) {
+        return reply.status(400).send({ error: 'expression is required' });
+      }
+      return inspectGuard(reply, () => inspectConsoleEval(request.params.serial, expression));
+    }
+  );
+
+  // POST /devices/:serial/inspect/console/clear
+  app.post<{ Params: { serial: string } }>(
+    '/devices/:serial/inspect/console/clear',
+    async (request, reply) => inspectGuard(reply, () => inspectConsoleClear(request.params.serial))
+  );
+
+  // POST /devices/:serial/inspect/storage — localStorage/sessionStorage/cookies
+  app.post<{ Params: { serial: string } }>(
+    '/devices/:serial/inspect/storage',
+    async (request, reply) => inspectGuard(reply, () => inspectStorage(request.params.serial))
+  );
+
+  // POST /devices/:serial/inspect/storage/clear
+  app.post<{ Params: { serial: string } }>(
+    '/devices/:serial/inspect/storage/clear',
+    async (request, reply) => inspectGuard(reply, () => inspectStorageClear(request.params.serial))
   );
 
   // GET /devices/:serial/inspect/status

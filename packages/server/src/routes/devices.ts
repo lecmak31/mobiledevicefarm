@@ -1798,6 +1798,25 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     }
   );
 
+  // Console + storage panels: thin proxies to the provider (JSON through).
+  for (const sub of ['console', 'console/eval', 'console/clear', 'storage', 'storage/clear'] as const) {
+    fastify.post<{ Params: { serial: string } }>(
+      `/:serial/inspect/${sub}`,
+      { preHandler: requirePermission('device:control') },
+      async (request, reply) => {
+        const res = await fetch(
+          `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/${sub}`,
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(request.body ?? {}),
+          }
+        );
+        return reply.status(res.status).send(await res.json());
+      }
+    );
+  }
+
   // POST /api/v1/devices/:serial/reboot
   fastify.post<{ Params: { serial: string } }>(
     '/:serial/reboot',

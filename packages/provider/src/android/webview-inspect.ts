@@ -68,6 +68,14 @@ interface Rect {
  */
 export type BoundsSource = 'uiautomator' | 'cdp' | 'fullscreen';
 
+/** One Console-panel line: a console.* call, an uncaught exception or a log entry. */
+interface ConsoleEntry {
+  level: string;
+  text: string;
+  time: number;
+  url?: string;
+}
+
 interface InspectSession {
   serial: string;
   /** adb-forwarded host TCP port → device localabstract socket. */
@@ -87,6 +95,8 @@ interface InspectSession {
   openedAt: number;
   nextId: number;
   pending: Map<number, { resolve: (v: any) => void; reject: (e: any) => void; timer: NodeJS.Timeout }>;
+  /** Ring buffer of console/exception/log entries for the Console panel. */
+  console: ConsoleEntry[];
 }
 
 const sessions = new Map<string, InspectSession>();
@@ -423,6 +433,39 @@ function treeExpression(max: number): string {
   })()`;
 }
 
+/** A console/eval RemoteObject → a short display string. */
+function previewArg(a: any): string {
+  if (!a) return '';
+  if (a.type === 'string') return a.value ?? '';
+  if (a.value !== undefined) return typeof a.value === 'object' ? JSON.stringify(a.value) : String(a.value);
+  if (a.unserializableValue) return String(a.unserializableValue);
+  if (a.preview && Array.isArray(a.preview.properties)) {
+    const props = a.preview.properties.map((p: any) => `${p.name}: ${p.value}`).join(', ');
+    return `${a.preview.description ?? a.description ?? ''} {${props}${a.preview.overflow ? ', …' : ''}}`;
+  }
+  return a.description ?? a.className ?? a.type ?? '';
+}
+
+function pushConsole(session: InspectSession, level: string, text: string, url?: string): void {
+  session.console.push({ level, text, time: Date.now(), url });
+  if (session.console.length > 300) session.console.shift();
+}
+
+/** Buffer console API calls, uncaught exceptions and browser log entries. */
+function onCdpEvent(session: InspectSession, msg: any): void {
+  const p = msg.params ?? {};
+  if (msg.method === 'Runtime.consoleAPICalled') {
+    pushConsole(session, p.type ?? 'log', (p.args ?? []).map(previewArg).join(' '), p.stackTrace?.callFrames?.[0]?.url);
+  } else if (msg.method === 'Runtime.exceptionThrown') {
+    const d = p.exceptionDetails ?? {};
+    pushConsole(session, 'error', d.exception?.description ?? d.text ?? 'Uncaught exception', d.url);
+  } else if (msg.method === 'Log.entryAdded') {
+    const e = p.entry ?? {};
+    const lvl = e.level === 'warning' ? 'warn' : e.level === 'error' ? 'error' : 'info';
+    pushConsole(session, lvl, e.text ?? '', e.url);
+  }
+}
+
 async function openCdp(wsUrl: string, session: InspectSession): Promise<void> {
   const ws = new WebSocket(wsUrl, { perMessageDeflate: false });
   session.ws = ws;
@@ -433,12 +476,20 @@ async function openCdp(wsUrl: string, session: InspectSession): Promise<void> {
     } catch {
       return;
     }
-    if (msg.id != null && session.pending.has(msg.id)) {
-      const p = session.pending.get(msg.id)!;
-      session.pending.delete(msg.id);
-      clearTimeout(p.timer);
-      if (msg.error) p.reject(new Error(msg.error.message ?? 'CDP error'));
-      else p.resolve(msg.result);
+    if (msg.id != null) {
+      const p = session.pending.get(msg.id);
+      if (p) {
+        session.pending.delete(msg.id);
+        clearTimeout(p.timer);
+        if (msg.error) p.reject(new Error(msg.error.message ?? 'CDP error'));
+        else p.resolve(msg.result);
+      }
+    } else if (msg.method) {
+      try {
+        onCdpEvent(session, msg);
+      } catch {
+        /* ignore malformed events */
+      }
     }
   });
   ws.on('close', () => {
@@ -515,6 +566,7 @@ export async function enableInspect(
       openedAt: Date.now(),
       nextId: 1,
       pending: new Map(),
+      console: [],
     };
     try {
       await openCdp(page.webSocketDebuggerUrl, session);
@@ -526,6 +578,10 @@ export async function enableInspect(
     // Accessibility domain for computed role/name (the DevTools "Accessibility"
     // pane); optional — if it fails, the panel just omits a11y.
     await cdpCall(session, 'Accessibility.enable').catch(() => {});
+    // Runtime + Log: console.* calls, uncaught exceptions and browser log entries
+    // start streaming in (buffered for the Console panel) only from here on.
+    await cdpCall(session, 'Runtime.enable').catch(() => {});
+    await cdpCall(session, 'Log.enable').catch(() => {});
 
     // dpr + viewport size from the page (viewport feeds the CDP fallback below).
     let iw = 0;
@@ -655,6 +711,79 @@ export async function inspectTree(serial: string): Promise<any> {
   if (!session) throw new InspectNotEnabledError();
   const data = await cdpEvalJson(session, treeExpression(4000));
   return data ?? { tree: null, truncated: false, count: 0 };
+}
+
+/** The buffered console/exception/log entries (Console panel polls this). */
+export function inspectConsole(serial: string): { entries: ConsoleEntry[] } {
+  const session = sessions.get(serial);
+  if (!session) throw new InspectNotEnabledError();
+  return { entries: session.console.slice(-300) };
+}
+
+/** Run an expression in the page (Console REPL) and return a formatted result. */
+export async function inspectConsoleEval(serial: string, expression: string): Promise<any> {
+  const session = sessions.get(serial);
+  if (!session) throw new InspectNotEnabledError();
+  const res = await cdpCall(session, 'Runtime.evaluate', {
+    expression,
+    returnByValue: false,
+    generatePreview: true,
+    userGesture: true,
+    awaitPromise: true,
+  });
+  if (res.exceptionDetails) {
+    return { isError: true, result: res.exceptionDetails.exception?.description ?? res.exceptionDetails.text ?? 'Error' };
+  }
+  return { isError: false, result: previewArg(res.result) };
+}
+
+/** Clear the buffered console entries. */
+export function inspectConsoleClear(serial: string): { ok: boolean } {
+  const session = sessions.get(serial);
+  if (!session) throw new InspectNotEnabledError();
+  session.console = [];
+  return { ok: true };
+}
+
+/** localStorage, sessionStorage and cookies of the page (Application/storage panel). */
+export async function inspectStorage(serial: string): Promise<any> {
+  const session = sessions.get(serial);
+  if (!session) throw new InspectNotEnabledError();
+  let local: Record<string, string> = {};
+  let sess: Record<string, string> = {};
+  try {
+    const data = await cdpEvalJson(session, 'JSON.stringify({l:Object.assign({},localStorage),s:Object.assign({},sessionStorage)})');
+    local = data?.l ?? {};
+    sess = data?.s ?? {};
+  } catch {
+    // Storage can be blocked (e.g. third-party context) — leave empty.
+  }
+  let cookies: any[] = [];
+  try {
+    const res = await cdpCall(session, 'Storage.getCookies', {});
+    cookies = (res?.cookies ?? []).map((c: any) => ({
+      name: c.name,
+      value: c.value,
+      domain: c.domain,
+      path: c.path,
+      expires: c.expires,
+      httpOnly: c.httpOnly,
+      secure: c.secure,
+      sameSite: c.sameSite,
+    }));
+  } catch {
+    /* cookies optional */
+  }
+  return { local, session: sess, cookies };
+}
+
+/** Clear localStorage, sessionStorage and cookies (reset between tests). */
+export async function inspectStorageClear(serial: string): Promise<any> {
+  const session = sessions.get(serial);
+  if (!session) throw new InspectNotEnabledError();
+  await cdpEvalJson(session, 'try{localStorage.clear();sessionStorage.clear();}catch(e){}; "ok"').catch(() => {});
+  await cdpCall(session, 'Storage.clearCookies', {}).catch(() => {});
+  return { ok: true };
 }
 
 /** Status for the UI (whether a live session exists and against what). */

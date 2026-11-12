@@ -319,6 +319,31 @@ export interface InspectTree {
   count: number;
 }
 
+/** One line in the Console panel. */
+export interface InspectConsoleEntry {
+  level: string;
+  text: string;
+  time: number;
+  url?: string;
+}
+
+export interface InspectCookie {
+  name: string;
+  value: string;
+  domain: string;
+  path: string;
+  expires?: number;
+  httpOnly?: boolean;
+  secure?: boolean;
+  sameSite?: string;
+}
+
+export interface InspectStorage {
+  local: Record<string, string>;
+  session: Record<string, string>;
+  cookies: InspectCookie[];
+}
+
 export const deviceApi = {
   list: (params?: Record<string, string>) => {
     const qs = params ? '?' + new URLSearchParams(params).toString() : '';
@@ -466,6 +491,19 @@ export const deviceApi = {
     }),
   webviewInspectDisable: (serial: string) =>
     request<{ enabled: boolean }>(`/devices/${serial}/inspect/disable`, { method: 'POST' }),
+  webviewConsole: (serial: string) =>
+    request<{ entries: InspectConsoleEntry[] }>(`/devices/${serial}/inspect/console`, { method: 'POST' }),
+  webviewConsoleEval: (serial: string, expression: string) =>
+    request<{ isError: boolean; result: string }>(`/devices/${serial}/inspect/console/eval`, {
+      method: 'POST',
+      body: JSON.stringify({ expression }),
+    }),
+  webviewConsoleClear: (serial: string) =>
+    request<{ ok: boolean }>(`/devices/${serial}/inspect/console/clear`, { method: 'POST' }),
+  webviewStorage: (serial: string) =>
+    request<InspectStorage>(`/devices/${serial}/inspect/storage`, { method: 'POST' }),
+  webviewStorageClear: (serial: string) =>
+    request<{ ok: boolean }>(`/devices/${serial}/inspect/storage/clear`, { method: 'POST' }),
   getClipboard: (serial: string) =>
     request<{ text: string }>(`/devices/${serial}/clipboard`),
   /** Recent SMS messages (OTP reading). 403 code:'feature_disabled' when disabled in settings. */
