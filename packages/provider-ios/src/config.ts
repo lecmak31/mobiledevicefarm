@@ -112,11 +112,14 @@ export const config = {
    */
   AUDIO_ENABLED: process.env.IOS_AUDIO_ENABLED !== 'false',
   /**
-   * Fast preview: the phone's own H.264 over USB (CoreMediaIO, like Vysor) instead
-   * of WDA MJPEG screenshots (~14 fps → ~60 fps). Needs the native helper (built by
-   * `pnpm build` on macOS); without it the MJPEG preview stays. `IOS_VIDEO=0` = off.
+   * Preview path. MJPEG (WDA screenshots, evenly paced) is the DEFAULT — smooth and
+   * robust. The phone's own H.264 over USB (CoreMediaIO, like Vysor; ~14 fps → ~60
+   * fps) is an opt-in via `IOS_VIDEO=1`: higher fps where it works, but on some
+   * setups its frame pacing stutters visibly, so it isn't the default. Needs the
+   * native helper (built by `pnpm build` on macOS); the front falls back to MJPEG
+   * if it isn't producing frames.
    */
-  VIDEO_ENABLED: process.env.IOS_VIDEO !== '0',
+  VIDEO_ENABLED: process.env.IOS_VIDEO === '1',
   /**
    * One WS audio port for the whole iOS provider (udid in the
    * `/devices/:udid/audio` path), since one process serves all phones —

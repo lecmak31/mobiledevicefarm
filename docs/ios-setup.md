@@ -79,6 +79,9 @@ Gotowe — urządzenie pojawi się na liście, podgląd i sterowanie działają.
 - **Sterowanie (tap/swipe/press) idzie przez WDA** (`/actions`) — pewne na iOS 18
   i iOS 27. (Eksperymentalny „FastInput" na 8300 jest niezweryfikowany; nieużywany
   do wejścia.)
-- **Podgląd**: MJPEG z WDA (`:9100` → host), front `<img>`.
+- **Podgląd**: domyślnie **MJPEG** z WDA (równo tempowany, płynny; front `<img>`).
+  Natywny **H.264** przez USB (CoreMediaIO, wyższe fps) jest opcjonalny — włącz
+  `IOS_VIDEO=1` w `.env`. Na części sprzętu H.264 przycina „na klatkach", dlatego
+  nie jest domyślny; front i tak spada na MJPEG, gdy natywny nie daje klatek.
 - **Gęstość**: ~10 telefonów na jednego Maca (każdy: tunel go-ios + WDA + porty).
 - Firmowy/płatny team i stały Mac: zob. [przeniesienie-ios.md](przeniesienie-ios.md).
