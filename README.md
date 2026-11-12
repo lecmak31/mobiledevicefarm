@@ -1,301 +1,304 @@
 # MobileDeviceFarm
 
-[English](README.en.md) · **Polski**
+**English** · [Polski](README.md)
 
-Farma telefonów: podgląd ekranu i sterowanie z przeglądarki, przydział
-urządzeń do zespołów, rezerwacje, dziennik użycia i artefakty z sesji.
+A phone farm: screen mirroring and control from the browser, device assignment
+to teams, bookings, usage log and session artifacts.
 
-![Podgląd i sterowanie telefonem z Androidem z przeglądarki](docs/img/demo.gif)
+![Live preview and control of an Android phone from the browser](docs/img/demo.gif)
 
-<sub>Nagranie w lepszej jakości: [docs/img/demo.mp4](docs/img/demo.mp4)</sub>
+<sub>Higher quality recording: [docs/img/demo.mp4](docs/img/demo.mp4)</sub>
 
-## Co potrafi
+## What it does
 
-- **Podgląd ekranu i sterowanie z przeglądarki** — Android przez `scrcpy`
-  (H.264/WebCodecs), iOS przez WebDriverAgent (MJPEG). Dotyk, klawiatura,
-  przyciski sprzętowe, obrót, schowek.
-- **Flota i dostęp** — lista urządzeń z filtrami, pulpit ze stanem floty, pule
-  urządzeń, zespoły, konta i role (RBAC), tokeny API do skryptów.
-- **Rezerwacje** urządzeń w czasie i limit długości sesji.
-- **Artefakty sesji** — logcat, wywrotki (crash/ANR) oraz dziennik akcji
-  („co kliknięto", z rozpoznaniem elementu z drzewa UI).
-- **Zdalny ADB dla developerów** — `adb connect` do urządzenia farmy (shell,
-  instalacja, JDWP/debugger z IDE) bez fizycznego kabla.
-- **Audyt dostępności** ekranu (Android i iOS) oraz **czytnik SMS/OTP** (opcja).
-- **Reset hasła** przy logowaniu — kodem od administratora albo wysyłką na e-mail.
-- **Dziennik audytu**, alerty stanu (bateria, temperatura, offline) i
-  diagnostyka połączeń USB.
+- **Screen mirroring and control from the browser** — Android via `scrcpy`
+  (H.264/WebCodecs), iOS via WebDriverAgent (MJPEG). Touch, keyboard, hardware
+  buttons, rotation, clipboard.
+- **Fleet and access** — device list with filters, a dashboard with fleet
+  status, device pools, teams, accounts and roles (RBAC), API tokens for scripts.
+- **Bookings** of devices over time, with a session length limit.
+- **Session artifacts** — logcat, crashes (crash/ANR) and an action log
+  ("what was tapped", with the element resolved from the UI tree).
+- **Remote ADB for developers** — `adb connect` to a farm device (shell,
+  install, JDWP/IDE debugger) with no physical cable.
+- **Accessibility audit** of the screen (Android and iOS) and an **SMS/OTP
+  reader** (optional).
+- **Password reset** at login — by an admin-issued code or by email.
+- **Audit log**, health alerts (battery, temperature, offline) and USB
+  connection diagnostics.
 
-## Zrzuty ekranu
+## Screenshots
 
-Zrzuty pokazują interfejs po angielsku; język przełącza się w nagłówku (PL/EN).
-
-### Farma
-
-| | |
-|---|---|
-| ![Lista urządzeń](docs/img/devices.webp) **Urządzenia** — filtry statusu, platformy i systemu | ![Pulpit](docs/img/dashboard.webp) **Pulpit** — kondycja floty, wykorzystanie, alerty |
-| ![Rezerwacje](docs/img/bookings.webp) **Rezerwacje** — termin na osi czasu | ![Artefakty sesji](docs/img/artifacts.webp) **Artefakty** — logcat i wywrotki z każdej sesji |
-
-### Telefon z Androidem
+### Farm
 
 | | |
 |---|---|
-| ![Narzędzia](docs/img/android-tools.webp) **Narzędzia** — klawisze, adres, tekst, zrzut, nagrywanie ekranu, schowek | ![Urządzenie](docs/img/android-device.webp) **Urządzenie** — bateria, pamięć, sieć |
-| ![Dostępność](docs/img/android-accessibility.webp) **Dostępność** — TalkBack, rozmiar czcionki i ekranu, korekcja kolorów | ![Powłoka](docs/img/android-shell.webp) **Powłoka** — `adb shell` z przeglądarki |
-| ![Logcat](docs/img/android-logcat.webp) **Logcat** — log na żywo z podświetleniem poziomów | ![Zdalne debugowanie](docs/img/android-remote-debug.webp) **Zdalne debugowanie** — `adb connect`, przekierowanie portów |
+| ![Device list](docs/img/devices.webp) **Devices** — status, platform and OS filters | ![Dashboard](docs/img/dashboard.webp) **Dashboard** — fleet health, usage, alerts |
+| ![Bookings](docs/img/bookings.webp) **Bookings** — reserve a device on a timeline | ![Session artifacts](docs/img/artifacts.webp) **Artifacts** — logcat and crashes from each session |
+
+### Android phone
+
+| | |
+|---|---|
+| ![Tools](docs/img/android-tools.webp) **Tools** — keys, URL, text, screenshot, screen recording, clipboard | ![Device](docs/img/android-device.webp) **Device** — battery, memory, storage, network |
+| ![Accessibility](docs/img/android-accessibility.webp) **Accessibility** — TalkBack, font and display size, colour correction | ![Shell](docs/img/android-shell.webp) **Shell** — `adb shell` from the browser |
+| ![Logcat](docs/img/android-logcat.webp) **Logcat** — live log with levels highlighted | ![Remote debug](docs/img/android-remote-debug.webp) **Remote debug** — `adb connect`, port forwarding |
 
 ### iPhone
 
 | | |
 |---|---|
-| ![Narzędzia iOS](docs/img/ios-tools.webp) **Narzędzia** — przyciski, Centrum sterowania, zrzut, nagrywanie | ![Urządzenie iOS](docs/img/ios-device.webp) **Urządzenie** — bateria, pamięć, sprzęt |
-| ![Logi iOS](docs/img/ios-logs.webp) **Logi** — syslog na żywo | ![Logowanie](docs/img/login.webp) **Logowanie** |
+| ![iOS tools](docs/img/ios-tools.webp) **Tools** — buttons, Control Center, screenshot, recording | ![iOS device](docs/img/ios-device.webp) **Device** — battery, storage, hardware |
+| ![iOS logs](docs/img/ios-logs.webp) **Logs** — live syslog | ![Login](docs/img/login.webp) **Sign in** |
 
-## Wsparcie platform
+## Platform support
 
-- **Android** — pełne, „z kabla": provider używa `adb` + `scrcpy`. Działa na
-  Linux i macOS.
-- **iOS** — osobny provider; wymaga **macOS + Xcode + WebDriverAgent**
-  (uruchamiany przez `go-ios`). Steruje fizycznymi iPhone'ami. Instalacja:
-  [docs/ios-setup.md](docs/ios-setup.md) (krok po kroku) · projekt:
-  [docs/wsparcie-ios.md](docs/wsparcie-ios.md).
+- **Android** — full, "over the cable": the provider uses `adb` + `scrcpy`.
+  Runs on Linux and macOS.
+- **iOS** — a separate provider; requires **macOS + Xcode + WebDriverAgent**
+  (launched via `go-ios`). Controls physical iPhones. Setup:
+  [docs/ios-setup.md](docs/ios-setup.md) (step-by-step) · design:
+  [docs/wsparcie-ios.md](docs/wsparcie-ios.md) (both Polish).
 
-## Architektura
+## Architecture
 
-Monorepo (pnpm + Turbo, TypeScript/ESM). Interfejs serwuje serwer, więc na co
-dzień to jeden port i jedna usługa.
+Monorepo (pnpm + Turbo, TypeScript/ESM). The server also serves the UI, so
+day to day it is one port and one service.
 
-| Pakiet | Rola | Stack |
+| Package | Role | Stack |
 |---|---|---|
-| `server` | API + host interfejsu, auth/RBAC, baza | Fastify, PostgreSQL (Drizzle), Redis, JWT (argon2) |
-| `web` | interfejs | React, Vite, Tailwind |
-| `provider` | obsługa telefonów Android | `adb`, `scrcpy` |
-| `provider-ios` | obsługa iPhone'ów | `go-ios`, WebDriverAgent (macOS) |
-| `agent` | aplikacja on-device (restart `adbd`) | Android instrumentation |
-| `uidump` | szybki zrzut drzewa UI | UiAutomation |
-| `shared` | wspólne schematy i narzędzia | TypeScript |
-| `e2e` | scenariusze end-to-end | — |
+| `server` | API + UI host, auth/RBAC, database | Fastify, PostgreSQL (Drizzle), Redis, JWT (argon2) |
+| `web` | the UI | React, Vite, Tailwind |
+| `provider` | Android phone handling | `adb`, `scrcpy` |
+| `provider-ios` | iPhone handling | `go-ios`, WebDriverAgent (macOS) |
+| `agent` | on-device app (restarts `adbd`) | Android instrumentation |
+| `uidump` | fast UI tree dump | UiAutomation |
+| `shared` | shared schemas and helpers | TypeScript |
+| `e2e` | end-to-end scenarios | — |
 
-## Instalacja na nowej maszynie
+## Install on a new machine
 
 ```bash
-git clone <adres-repozytorium> mobiledevicefarm
+git clone <repository-url> mobiledevicefarm
 cd mobiledevicefarm
 ./ops/install.sh
 ```
 
-Skrypt sprawdza wymagania, podnosi Postgresa i Redisa, tworzy `.env`
-z wylosowanym sekretem i hasłem administratora, buduje aplikację, wykonuje
-migracje i uruchamia farmę pod nadzorem. Powtórne uruchomienie jest bezpieczne:
-istniejącego `.env` nie rusza, bazy nie czyści — a aktualizacja to
+The script checks requirements, brings up Postgres and Redis, creates `.env`
+with a random secret and admin password, builds the app, runs migrations and
+starts the farm under a supervisor. Re-running is safe: it does not touch an
+existing `.env`, does not wipe the database — and updating is
 `git pull && ./ops/install.sh`.
 
-Potrzebne na maszynie: **Node** (wersja w `.nvmrc`), **pnpm**, **adb**
-(Android platform-tools) i **Docker** (Postgres + Redis). Telefony wpięte
-kablem USB z włączonym debugowaniem.
+Required on the machine: **Node** (version in `.nvmrc`), **pnpm**, **adb**
+(Android platform-tools) and **Docker** (Postgres + Redis). Phones plugged in
+over USB with debugging enabled.
 
-Po instalacji aplikacja stoi pod `http://localhost:28001` — interfejs podaje
-serwer, więc jest jeden port i jedna usługa mniej do pilnowania.
+After install the app runs at `http://localhost:28001` — the server serves the
+UI, so there is one port and one less service to watch.
 
-### Dostęp z innych komputerów
+### Access from other computers
 
-Zwykle nie trzeba nic ustawiać. Obraz telefonu i most ADB łączą się **wprost
-do providera**, z pominięciem serwera, a adres tego połączenia provider
-wykrywa sam — bierze adres swojej karty sieciowej, pomijając mostki Dockera,
-tunele i adresy z nieudanego DHCP. Co wybrał i z czego miał do wyboru, pisze
-w dzienniku przy starcie:
+Usually nothing needs configuring. The phone image and the ADB bridge connect
+**directly to the provider**, bypassing the server, and the provider detects
+that connection's address itself — it takes its own network interface address,
+skipping Docker bridges, tunnels and addresses from a failed DHCP. What it
+picked and from what, it writes to the log at startup:
 
 ```
-Adres providera widziany przez przeglądarki
-  externalHost: "10.0.0.5"  zrodlo: "wykryty"  kandydaci: ["eth0=10.0.0.5"]
+Provider address as seen by browsers
+  externalHost: "10.0.0.5"  source: "detected"  candidates: ["eth0=10.0.0.5"]
 ```
 
-Wpis w `.env` jest potrzebny tylko tam, gdzie z interfejsów sieciowych prawdy
-nie widać — za NAT-em, przy wejściu po nazwie z DNS albo przez VPN, albo gdy
-maszyna ma kilka kart i wykryta jest nie ta:
+An entry in `.env` is only needed where the truth can't be read from the
+interfaces — behind NAT, when people enter by a DNS name or over a VPN, or when
+the machine has several cards and the wrong one is detected:
 
 ```bash
-EXTERNAL_HOST=farma.local
+EXTERNAL_HOST=farm.local
 ```
 
-Maszyna bez sieci zostaje przy `127.0.0.1` i mówi o tym ostrzeżeniem — wtedy
-obraz zobaczy tylko przeglądarka na samym serwerze.
+A machine with no network stays on `127.0.0.1` and says so with a warning —
+then only a browser on the server itself will see the image.
 
-**Podgląd ekranu z innych urządzeń wymaga https.** Przeglądarki udostępniają
-WebCodecs wyłącznie w bezpiecznym kontekście, więc po zwykłym `http://adres:port`
-obraz telefonu nie ruszy nigdzie poza samą maszyną farmy. Certyfikat na adres IP
-wystawia `ops/cert.sh <ip>`, a nowym osobom wysyła się jeden adres — stronę
-z certyfikatem i instrukcją. Całość: `docs/https.md`.
+**Screen preview from other devices requires https.** Browsers expose
+WebCodecs only in a secure context, so over plain `http://host:port` the phone
+image won't go anywhere beyond the farm machine itself. A certificate for an IP
+address is issued by `ops/cert.sh <ip>`, and new people get a single address —
+a page with the certificate and instructions. Full story: `docs/https.md`.
 
-Do tego zapora musi przepuścić **28001** (interfejs i API), **28004 i wyżej**
-(po jednym porcie na telefon — obraz) oraz **28100 i wyżej**, jeśli zespół ma
-korzystać ze zdalnego ADB.
+The firewall must also allow **28001** (UI and API), **28004 and up** (one port
+per phone — the image) and **28100 and up** if the team is to use remote ADB.
 
-## Codzienna obsługa
+## Day-to-day operation
 
 ```bash
-./ops/farm.sh status              # stan usług i ich zdrowie
-./ops/farm.sh logs provider       # logi
-./ops/farm.sh restart             # po zmianie konfiguracji lub kodu
-./ops/farm.sh stop                # przed pracą z 'pnpm dev'
+./ops/farm.sh status              # service state and health
+./ops/farm.sh logs provider       # logs
+./ops/farm.sh restart             # after a config or code change
+./ops/farm.sh stop                # before working with 'pnpm dev'
 ```
 
-Nadzorca pyta o `/healthz` co 10 s i podnosi usługę, która przestała
-odpowiadać — także taką, która żyje jako proces, ale nie obsługuje już
-telefonów. Po restarcie maszyny trzeba raz wywołać `./ops/farm.sh start`.
+The supervisor polls `/healthz` every 10 s and restarts a service that stopped
+responding — including one that lives as a process but no longer serves phones.
+After a machine reboot you have to call `./ops/farm.sh start` once.
 
-`restart` bez argumentów przeładowuje też samego nadzorcę, bo to długo
-działający proces i nie zobaczyłby zmian w `ops/farm.sh`. Z nazwą usługi
-(`restart server`) przeładowuje tylko ją. W trybie `prod` przed restartem
-trzeba jeszcze przebudować program: `./ops/install.sh`.
+`restart` with no arguments reloads the supervisor itself too, because it is a
+long-running process and wouldn't see changes in `ops/farm.sh`. With a service
+name (`restart server`) it reloads only that one. In `prod` mode you also have
+to rebuild first: `./ops/install.sh`.
 
-## Praca nad kodem
+## Working on the code
 
 ```bash
-./ops/farm.sh stop                # dwa tryby pokłócą się o porty
-pnpm dev                          # przeładowanie po zmianie pliku, interfejs na 28000
-pnpm check                        # testy jednostkowe wszystkich paczek
-pnpm e2e                          # scenariusze na działającej farmie
+./ops/farm.sh stop                # the two modes would fight over ports
+pnpm dev                          # reload on file change, UI on 28000
+pnpm check                        # unit tests of all packages
+pnpm e2e                          # scenarios against a running farm
 ```
 
-Tryb produkcyjny (`./ops/farm.sh start prod`) uruchamia zbudowany artefakt
-i nie potrzebuje ani Vite, ani przeładowywania.
+Production mode (`./ops/farm.sh start prod`) runs the built artifact and needs
+neither Vite nor reloading.
 
-Konwencje projektu (układ, nazewnictwo, styl) są w [AGENTS.md](AGENTS.md):
-identyfikatory w kodzie po angielsku, komentarze/interfejs/commity po polsku.
-Przed zgłoszeniem zmiany uruchom `pnpm check` (testy) i `pnpm lint`.
+Project conventions (layout, naming, style) are in [AGENTS.md](AGENTS.md):
+identifiers in code in English, comments/UI/commits in Polish. Before
+submitting a change, run `pnpm check` (tests) and `pnpm lint`.
 
-## Co jest uruchomione
+## What is running
 
 ```bash
 curl -s http://localhost:28001/healthz
 ```
 
-Odpowiedź niesie wersję, skrót commita i czas zbudowania — bez tego nie da się
-stwierdzić, czy na maszynie działa to, co się właśnie wgrało.
+The response carries the version, commit hash and build time — without it you
+can't tell whether the machine runs what you just deployed.
 
-## Wydanie nowej wersji
+## Releasing a new version
 
 ```bash
-node ops/changelog.mjs draft   # szkic „## Unreleased” w CHANGELOG.md z listy commitów
-# przepisz go po angielsku na opis skutków, potem: git commit -am "docs: changelog"
-./ops/release.sh minor         # albo patch / major
+node ops/changelog.mjs draft   # an "## Unreleased" draft in CHANGELOG.md from the commit list
+# rewrite it (in English) into a description of the effects, then: git commit -am "docs: changelog"
+./ops/release.sh minor         # or patch / major
 git push && git push origin v0.6.0
 ```
 
-Opis zmian powstaje **przed** wydaniem: `release.sh` bez przepisanego wpisu
-w [CHANGELOG.md](CHANGELOG.md) nie wyda wersji (sam wstawi szkic, jeśli go nie
-ma). Listę commitów da się wygenerować, ale odpowiedź na pytanie „czego się
-spodziewać po aktualizacji" pisze człowiek. Skrypt podbija numer, nadaje wpisowi
-wersję i datę, commituje i nadaje tag, którego opisem jest ten wpis
-(`git show v0.6.0`). Wypchnięty tag GitHub zamienia w Release z tym samym opisem.
+The description is written **before** the release: without a rewritten entry
+`release.sh` refuses (and inserts the draft if there is none). The tag's message
+is that entry (`git show v0.6.0`), and a pushed tag becomes a GitHub Release
+with the same text.
 
-Wdrożenie i powrót do poprzedniej wersji:
+The script bumps the number, inserts a draft entry into
+[CHANGELOG.md](CHANGELOG.md) (a raw commit list as a starting point), commits
+and tags. The draft has to be rewritten: a commit list can be generated, but
+the answer to "what to expect from the update" is written by a human.
+
+Deploying and rolling back:
 
 ```bash
-./ops/deploy.sh v0.5.0      # buduje obok, kopia bazy, migracje, przełączenie; sam wraca, gdy coś nie działa
-./ops/rollback.sh           # powrót do poprzedniej wersji w kilka sekund
+./ops/deploy.sh v0.5.0      # builds aside, backs up the DB, migrates, switches; reverts on its own if unhealthy
+./ops/rollback.sh           # back to the previous version in seconds
 ```
 
-Szczegóły, zasady migracji i przywracanie danych: [docs/wersjonowanie.md](docs/wersjonowanie.md).
+Details, migration rules and restoring data (Polish): [docs/wersjonowanie.md](docs/wersjonowanie.md).
 
-Farma ma **jeden numer wersji** — paczki wdrażają się razem, więc osobne
-numery zawsze byłyby równe. Numer jest znacznikiem wdrożenia, nie kontraktem;
-kontrakt niesie `/api/v1` i ten zostaje niezależnie od wersji.
+The farm has **one version number** — packages deploy together, so separate
+numbers would always be equal. The number marks a deployment, not a contract;
+the contract is carried by `/api/v1` and stays independent of the version.
 
-Provider zgłasza swoją wersję serwerowi. Gdy się rozjadą — bo ktoś
-zaktualizował jedną maszynę z telefonami, a zapomniał o drugiej — farma sama
-zgłosi to jako ostrzeżenie na pulpicie.
+The provider reports its version to the server. When they diverge — because
+someone updated one phone machine and forgot another — the farm flags it as a
+warning on the dashboard.
 
-## Problemy z połączeniem telefonów
+## Phone connection problems
 
-Farma zapisuje każdą zmianę stanu połączenia i zlicza objawy:
+The farm records every connection state change and counts the symptoms:
 
 ```bash
 curl -s "http://localhost:28001/api/v1/audit/connection-summary?days=7" \
   -H "Authorization: Bearer <token>"
 ```
 
-Rozkład odpowiada na pytanie, którego nie da się rozstrzygnąć na oko:
+The distribution answers a question you can't settle by eye:
 
-| przejście | co znaczy | co pomaga |
+| transition | what it means | what helps |
 |---|---|---|
-| `device → offline` | telefon jest na magistrali, ale zawiesił transport | farma sama próbuje `adb reconnect` |
-| `device → removed` | telefon zniknął z magistrali USB | kabel, hub, port — oprogramowanie nie pomoże |
-| `device → unauthorized` | brak zgody na debugowanie | trzeba ją potwierdzić na telefonie |
-| `offline → authorizing` | trwa uzgadnianie klucza RSA | poczekać, to stan przejściowy |
-| `device → adb-tracker-lost` | padł demon adb, czyli wszystkie telefony naraz | provider odzyskuje się sam po 5 s |
+| `device → offline` | the phone is on the bus but the transport hung | the farm tries `adb reconnect` itself |
+| `device → removed` | the phone fell off the USB bus | cable, hub, port — software won't help |
+| `device → unauthorized` | debugging not approved | confirm it on the phone |
+| `offline → authorizing` | the RSA key handshake is in progress | wait, it's transient |
+| `device → adb-tracker-lost` | the adb daemon died, i.e. all phones at once | the provider recovers itself after 5 s |
 
-Pojedyncze zdarzenia widać w Dzienniku pod czynnością `device.connection`.
+Individual events show up in the Audit log under the `device.connection` action.
 
-**Agent na telefonie** ([packages/agent](packages/agent/README.md)) naprawia
-przypadek, w którym komputer jest bezradny: gdy adb przestaje działać, host nie
-ma czym wysłać polecenia naprawy. Agent widzi ciszę po pliku dotykanym przez
-farmę i sam restartuje `adbd`.
+**The on-device agent** ([packages/agent](packages/agent/README.md)) fixes the
+case where the computer is helpless: when adb stops working, the host has no way
+to send a repair command. The agent watches for silence on a file the farm
+touches and restarts `adbd` itself.
 
-**Czego agent nie robi.** Nie potwierdza sam okna „Zezwolić na debugowanie
-USB?". Wymagałoby to usługi dostępności, czyli usługi z prawem odczytu
-każdego ekranu telefonu — stała cena na każdym urządzeniu za oszczędzenie
-jednego podejścia do szafy raz na aktualizację systemu. Do tego agent nie
-odróżnia po swojej stronie „czekam na okno" od „wyszedł kabel", więc
-odwoływanie autoryzacji na wszelki wypadek potrafiłoby zostawić telefon bez
-klucza i bez zdalnego sposobu na jego przywrócenie. Zamiast tego farma mówi
-wprost, czego brakuje: ostrzeżenie „czeka na potwierdzenie debugowania"
-kieruje pod ekran telefonu, a nie pod szafę.
+**What the agent does not do.** It does not confirm the "Allow USB debugging?"
+dialog by itself. That would need an accessibility service — a service with the
+right to read every screen of the phone — a standing cost on every device to
+save one trip to the rack once per OS update. The agent also can't tell "waiting
+for the dialog" from "the cable came out" on its side, so revoking authorization
+just in case could leave a phone without a key and with no remote way to restore
+it. Instead the farm says plainly what's missing: a "waiting for debugging
+approval" warning points at the phone's screen, not at the rack.
 
-**Klucz adb hosta trzymaj przy maszynie.** Okno zgody wraca przede wszystkim
-wtedy, gdy zmieni się klucz komputera (`~/.android/adbkey`) — po przeinstalowaniu
-systemu albo przeniesieniu farmy na inną maszynę każdy telefon zapyta od nowa.
-Zachowanie tej pary plików przy migracji jest tańsze niż obejście każdego
-urządzenia.
+**Keep the host adb key with the machine.** The approval dialog comes back
+mainly when the computer's key (`~/.android/adbkey`) changes — after an OS
+reinstall or moving the farm to another machine, every phone will ask again.
+Preserving that pair of files on migration is cheaper than walking round every
+device.
 
-**Ustawienie macOS, bez którego telefony znikają bez powodu.** Na Apple Silicon
-system pyta o zgodę przy każdej ponownej enumeracji USB, a przy zablokowanym
-ekranie blokuje po cichu — telefon przepada mimo wpiętego kabla. Dla maszyny
-z farmą: Ustawienia systemowe → Prywatność i ochrona → „Zezwalaj akcesoriom
-na połączenie" → **Zawsze**. Z perspektywy farmy blokada wygląda identycznie
-jak wypadnięty kabel, a naprawia się kliknięciem.
+**A macOS setting without which phones vanish for no reason.** On Apple Silicon
+the system asks for consent on every USB re-enumeration, and with the screen
+locked it blocks silently — the phone disappears despite a plugged-in cable. For
+a farm machine: System Settings → Privacy & Security → "Allow accessories to
+connect" → **Always**. From the farm's point of view the block looks identical
+to an unplugged cable, and it's fixed with one click.
 
-## Bezpieczeństwo
+## Security
 
-- **`AUTH_SECRET`** podpisuje tokeny JWT — `ops/install.sh` losuje go przy
-  pierwszym uruchomieniu, a na produkcji serwer odmawia startu z wartością
-  domyślną. Trzymaj go w tajemnicy; zmiana unieważnia wszystkie sesje.
-- **Za TLS-em ustaw `COOKIE_SECURE=true`** — wtedy ciasteczko sesji nie leci po http.
-- **Czytnik SMS/OTP** i **dziennik akcji** są domyślnie wyłączone i włącza się
-  je świadomie w Ustawieniach — czytają treść wiadomości / zapisują wpisywany
-  tekst (dziennik akcji potrafi redagować pola haseł).
-- Farma jest pomyślana do sieci zaufanej (LAN/VPN). Podatności zgłaszaj zgodnie
-  z [SECURITY.md](SECURITY.md).
+- **`AUTH_SECRET`** signs JWT tokens — `ops/install.sh` randomizes it on first
+  run, and in production the server refuses to start with the default value.
+  Keep it secret; changing it invalidates all sessions.
+- **Behind TLS set `COOKIE_SECURE=true`** — then the session cookie won't go
+  over http.
+- **The SMS/OTP reader** and the **action log** are off by default and are
+  enabled deliberately in Settings — they read message contents / record typed
+  text (the action log can redact password fields).
+- The farm is meant for a trusted network (LAN/VPN). Report vulnerabilities as
+  described in [SECURITY.md](SECURITY.md).
 
-## Dokumentacja
+## Documentation
 
-- [docs/https.md](docs/https.md) — TLS, certyfikat na adres IP, podgląd z innych urządzeń
-- [docs/zdalny-debug-android.md](docs/zdalny-debug-android.md) — zdalny ADB dla developerów
-- [docs/devtools-webview.md](docs/devtools-webview.md) — zakładka DevTools: inspekcja WebView (DOM, Console, Storage)
-- [docs/reset-hasla.md](docs/reset-hasla.md) — reset hasła (kod + e-mail, konfiguracja SMTP)
-- [docs/session-recording.md](docs/session-recording.md) — dziennik akcji sesji ([plan](docs/session-recording-plan.md))
-- iOS: [instalacja krok po kroku](docs/ios-setup.md) · [projekt](docs/wsparcie-ios.md) · [sesje](docs/sesje-ios.md) · [audio/VoiceOver](docs/ios-audio-voiceover.md) · [przeniesienie na dedykowany Mac](docs/przeniesienie-ios.md)
-- [docs/dalszy-rozwoj.md](docs/dalszy-rozwoj.md) — pomysły na dalszy rozwój
+The docs are in Polish, under [`docs/`](docs/):
 
-## Porty
+- [docs/https.md](docs/https.md) — TLS, a certificate for an IP, preview from other devices
+- [docs/zdalny-debug-android.md](docs/zdalny-debug-android.md) — remote ADB for developers
+- [docs/devtools-webview.md](docs/devtools-webview.md) — DevTools tab: inspect a WebView (DOM, Console, Storage)
+- [docs/reset-hasla.md](docs/reset-hasla.md) — password reset (code + email, SMTP config)
+- [docs/session-recording.md](docs/session-recording.md) — session action log ([plan](docs/session-recording-plan.md))
+- iOS: [setup step-by-step](docs/ios-setup.md) · [design](docs/wsparcie-ios.md) · [sessions](docs/sesje-ios.md) · [audio/VoiceOver](docs/ios-audio-voiceover.md) · [moving to a dedicated Mac](docs/przeniesienie-ios.md)
+- [docs/dalszy-rozwoj.md](docs/dalszy-rozwoj.md) — ideas for further development
 
-| port | do czego |
+## Ports
+
+| port | for |
 |---|---|
-| 28001 | serwer: API i interfejs |
-| 28002 | dokumentacja API (Swagger) |
-| 28003 | provider (obsługa telefonów); tylko z localhosta — woła go serwer |
-| 27905 | provider iOS; tylko z localhosta, poza podglądem z biletem |
-| 28004+ | strumienie obrazu, jeden port na telefon |
-| 28100+ | zdalne ADB, jeden port na telefon |
-| 28000 | interfejs w trybie deweloperskim (Vite) |
-| 28099 | strona z certyfikatem, po http; wstaje tylko z TLS-em |
+| 28001 | server: API and UI |
+| 28002 | API docs (Swagger) |
+| 28003 | provider (phone handling); localhost only — the server calls it |
+| 27905 | iOS provider; localhost only, except the ticketed preview |
+| 28004+ | image streams, one port per phone |
+| 28100+ | remote ADB, one port per phone |
+| 28000 | UI in development mode (Vite) |
+| 28099 | certificate page, over http; comes up only with TLS |
 
-## Licencja
+## License
 
 [MIT](LICENSE) © 2026 lecmak31.
 
-Oprogramowanie firm trzecich (scrcpy, adb, go-ios, WebDriverAgent, FFmpeg i in.)
-zachowuje własne licencje — zob.
+Third-party components (scrcpy, adb, go-ios, WebDriverAgent, FFmpeg and others)
+keep their own licenses — see
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
