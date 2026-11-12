@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>MobileDeviceFarm</title>
+  <rect width="64" height="64" rx="14" fill="#0E6E66"/>
+  <!-- back phone -->
+  <rect x="9" y="14" width="22" height="38" rx="5" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="3.5"/>
+  <!-- front phone -->
+  <rect x="27" y="9" width="27" height="46" rx="6" fill="#0E6E66" stroke="#FFFFFF" stroke-width="4"/>
+  <rect x="36" y="14.5" width="9" height="2.5" rx="1.25" fill="#FFFFFF"/>
+  <circle cx="40.5" cy="47.5" r="2.6" fill="#FFFFFF"/>
+</svg>
