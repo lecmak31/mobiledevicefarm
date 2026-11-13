@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, KeyboardEvent as ReactKeyboardEvent, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { ApiError, deviceApi, iosApi, feedbackApi } from '../lib/api.js';
+import { markSessionExpired } from '../lib/session-expired.js';
 import { useT } from '../lib/i18n/index.js';
 import { useSettingsOptional } from '../lib/settings-context.js';
 import { useNavGuard } from '../lib/nav-guard.js';
@@ -538,9 +539,10 @@ export default function IosControl() {
   // view where control returns 403.
   useEffect(() => {
     if (sessionActive && !sessionTakenOver && remaining != null && remaining <= 0) {
+      markSessionExpired(serial!);
       navigate('/');
     }
-  }, [remaining, sessionActive, sessionTakenOver, navigate]);
+  }, [remaining, sessionActive, sessionTakenOver, navigate, serial]);
 
   const confirmExit = useCallback(() => {
     const to = exitTo;

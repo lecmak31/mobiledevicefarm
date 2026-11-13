@@ -233,7 +233,10 @@ export async function buildApp() {
       await cleanStaleSessions();
       await markOfflineDevices();
       await tickBookings();
-      setInterval(cleanStaleSessions, 5 * 60 * 1000); // every 5 min
+      // Every 15 s: the operator's screen counts down to the second and leaves at
+      // zero, so a 5-minute sweep left the phone held (and the countdown at 0:00)
+      // for up to five more minutes. The query is one indexed select.
+      setInterval(cleanStaleSessions, 15_000);
       setInterval(markOfflineDevices, 5_000); // every 5s
 
     /**

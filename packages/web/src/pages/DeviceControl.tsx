@@ -432,6 +432,39 @@ export default function DeviceControl() {
     return () => clearInterval(h);
   }, [expiryDeadline]);
 
+  // Idle expiry: at zero the server releases the phone (its sweep runs every
+  // 15 s), so return to the list instead of sitting on a dead "0:00" dialog. One
+  // fresh read first — activity in the last poll gap (e.g. touches) may already
+  // have moved the deadline on the server.
+  const expiredCheckRef = useRef(false);
+  useEffect(() => {
+    if (!mySessionRef.current || sessionTakenOver || remainingSec == null || remainingSec > 0) return;
+    if (expiredCheckRef.current) return;
+    expiredCheckRef.current = true;
+    void (async () => {
+      try {
+        const data = await deviceApi.get(serial!);
+        const last = data.activeSession?.lastActivityAt;
+        const stillMine = data.activeSession?.id === mySessionRef.current;
+        if (stillMine && last) {
+          const deadline = new Date(last).getTime() + (data.sessionTimeoutMins ?? timeoutMinRef.current) * 60_000;
+          if (deadline > Date.now() + 1000) {
+            setExpiryDeadline(deadline);
+            return;
+          }
+        }
+      } catch {
+        /* no connectivity — leave anyway, the server releases on its own */
+      } finally {
+        expiredCheckRef.current = false;
+      }
+      if (releasedRef.current) return;
+      releasedRef.current = true;
+      markSessionExpired(serial!);
+      navigate('/');
+    })();
+  }, [remainingSec, sessionTakenOver, serial, navigate]);
+
   // Grace countdown: the preview is down AND the server confirms offline. Removed
   // = won't return → short buffer (15 s); offline = may reboot → longer (60 s).
   // At zero we end the session and return to the list. An operator's reboot takes
