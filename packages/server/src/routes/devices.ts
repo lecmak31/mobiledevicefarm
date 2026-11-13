@@ -27,7 +27,7 @@ import {
   listVisibilityCondition,
   isAdminRole,
 } from '../services/device-access.js';
-import { issueStreamTicket } from '../services/stream-ticket.service.js';
+import { issueStreamTicket, issueDevtoolsTicket } from '../services/stream-ticket.service.js';
 import { audioStreamUrlFor, videoStreamUrlFor } from '../messaging/device-subscriber.js';
 import { touchSessionActivity, touchSessionActivityBySerial } from '../services/session-timeout.service.js';
 import {
@@ -1792,6 +1792,71 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const res = await fetch(
         `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/disable`,
+        { method: 'POST' }
+      );
+      return reply.status(res.status).send(await res.json());
+    }
+  );
+
+  // POST /api/v1/devices/:serial/inspect/devtools — full Chrome DevTools for the
+  // page in the phone's WebView. The provider readies the target (taking over from
+  // the inspector); we hand the holder a one-time DevTools ticket for the stream
+  // port, plus the Chromium revision so the browser loads a matching frontend.
+  fastify.post<{ Params: { serial: string } }>(
+    '/:serial/inspect/devtools',
+    { preHandler: requirePermission('device:control') },
+    async (request, reply) => {
+      const [device] = await db
+        .select()
+        .from(devices)
+        .where(eq(devices.serial, request.params.serial))
+        .limit(1);
+      if (!device) {
+        return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
+      }
+      // DevTools runs arbitrary JS in the page and reads its storage — only the
+      // session holder, with no admin bypass (same rule as the preview ticket).
+      const [session] = await db
+        .select({ userId: deviceSessions.userId })
+        .from(deviceSessions)
+        .where(and(eq(deviceSessions.deviceId, device.id), eq(deviceSessions.status, 'active')))
+        .limit(1);
+      if (!session || session.userId !== request.user!.sub) {
+        return reply.status(403).send({ error: 'DevTools wymaga przejęcia urządzenia', code: 'session_required' });
+      }
+      if (!device.streamUrl) {
+        return reply.status(409).send({ error: 'Device has no stream port', code: 'no_stream' });
+      }
+
+      const res = await fetch(
+        `${env.PROVIDER_API_URL}/devices/${device.serial}/inspect/devtools/prepare`,
+        { method: 'POST' }
+      );
+      const body = (await res.json()) as {
+        target?: { title: string; url: string };
+        package?: string | null;
+        revision?: string | null;
+      };
+      if (!res.ok) return reply.status(res.status).send(body);
+
+      const ticket = await issueDevtoolsTicket(device.serial);
+      return reply.send({
+        ticket,
+        streamUrl: device.streamUrl,
+        revision: body.revision ?? null,
+        target: body.target,
+        package: body.package ?? null,
+      });
+    }
+  );
+
+  // POST /api/v1/devices/:serial/inspect/devtools/close
+  fastify.post<{ Params: { serial: string } }>(
+    '/:serial/inspect/devtools/close',
+    { preHandler: requirePermission('device:control') },
+    async (request, reply) => {
+      const res = await fetch(
+        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/devtools/close`,
         { method: 'POST' }
       );
       return reply.status(res.status).send(await res.json());

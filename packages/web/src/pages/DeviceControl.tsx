@@ -9,6 +9,7 @@ import ConfirmDialog from '../components/ui/ConfirmDialog.js';
 import { useParams, useNavigate } from 'react-router';
 import { deviceApi, feedbackApi, getToken, type InspectResult, type InspectBoundsSource, type InspectTree, type InspectTreeNode, type InspectConsoleEntry, type InspectStorage } from '../lib/api.js';
 import { saveFailedRelease } from '../lib/release-failure.js';
+import { devtoolsUrls } from '../lib/devtools-url.js';
 import { markSessionExpired } from '../lib/session-expired.js';
 import {
   SimulationWindow,
@@ -152,7 +153,11 @@ export default function DeviceControl() {
     } catch (err: any) {
       setInspectEnabled(false);
       const code = err?.body?.code;
-      setInspectError(code === 'no_webview' || err?.status === 409 ? 'no_webview' : err?.message ?? 'error');
+      setInspectError(
+        code === 'devtools_open' ? 'devtools_open'
+          : code === 'no_webview' || err?.status === 409 ? 'no_webview'
+          : err?.message ?? 'error'
+      );
       throw err;
     } finally {
       setInspectBusy(false);
@@ -165,7 +170,10 @@ export default function DeviceControl() {
   // itself the moment a real WebView is picked up.
   useEffect(() => {
     if (tab !== 'inspect' || !serial || !canControl) return;
-    const needsRetry = inspectError === 'no_webview' || inspectStatus?.boundsSource === 'fullscreen';
+    // 'devtools_open' too: the inspector comes back by itself once the full
+    // DevTools window is closed and the WebView's single slot frees up.
+    const needsRetry =
+      inspectError === 'no_webview' || inspectError === 'devtools_open' || inspectStatus?.boundsSource === 'fullscreen';
     if (!needsRetry) return;
     const h = setInterval(() => {
       doEnableInspect().catch(() => {});
@@ -1068,6 +1076,11 @@ export default function DeviceControl() {
                 onPickChange={setInspectPick}
                 onSelectPath={selectNodeByPath}
                 onReenable={doEnableInspect}
+                onDevtoolsOpened={() => {
+                  setInspectEnabled(false);
+                  setInspectResult(null);
+                  setInspectError('devtools_open');
+                }}
                 reloadKey={inspectReload}
               />
             )}
@@ -1084,7 +1097,145 @@ export default function DeviceControl() {
  * preview. The pick itself happens in the parent (click on the left column); here
  * we only render what came back from CDP.
  */
-function InspectTab({ serial, status, enabled, result, error, busy, pick, onPickChange, onSelectPath, onReenable, reloadKey }: {
+/**
+ * Opening the full Chrome DevTools for the page. The window is opened inside the
+ * click (before the API round-trip), or the popup blocker eats it. The frontend
+ * comes from the phone's stream port (see lib/devtools-url); only when the
+ * WebView's revision is unknown does it fall back to a `devtools://` link to
+ * paste into Chrome's address bar.
+ */
+/**
+ * Say in the already-opened tab why DevTools isn't there, instead of closing it —
+ * a tab that flashes open and shut tells the user nothing. `about:blank` opened
+ * by this page is same-origin, so we can write into it.
+ */
+function explainIn(win: Window | null, message: string) {
+  if (!win || win.closed) return;
+  try {
+    const doc = win.document;
+    doc.title = 'DevTools';
+    doc.body.style.cssText = 'font: 14px system-ui, sans-serif; padding: 24px; color: #333';
+    doc.body.textContent = message;
+  } catch {
+    win.close();
+  }
+}
+
+/** Clipboard write that also works on plain http, where `navigator.clipboard` is absent. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
+function useDevtoolsLauncher(serial: string, onOpened: () => void) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  const launch = async (mode: 'open' | 'copy') => {
+    const win = mode === 'open' ? window.open('about:blank', '_blank') : null;
+    setBusy(true);
+    setNote(null);
+    setLink(null);
+    try {
+      const r = await deviceApi.webviewDevtools(serial);
+      const urls = devtoolsUrls(r.streamUrl, r.ticket, r.revision);
+      onOpened();
+      if (mode === 'open' && urls.hosted && win) {
+        win.opener = null;
+        win.location.href = urls.hosted;
+        return;
+      }
+      // The link prefers the farm-served frontend: it opens in any tab (or can be
+      // sent to someone) within the ticket's minute. `devtools://` is only the
+      // last resort — Chrome's built-in DevTools won't connect to a non-localhost
+      // `ws=`, so it's useless across the network.
+      const link = urls.hosted ?? urls.bundled;
+      if (mode === 'open') explainIn(win, t('inspect.devtoolsNoHosted'));
+      setLink(link);
+      const copied = await copyText(link);
+      setNote(mode === 'open' ? t('inspect.devtoolsNoHosted') : copied ? t('inspect.devtoolsCopied') : null);
+    } catch (err: any) {
+      const msg =
+        err?.body?.code === 'no_webview' ? t('inspect.noWebviewTitle')
+          : err?.status === 403 ? t('inspect.devtoolsNeedsSession')
+          : t('inspect.devtoolsFailed');
+      explainIn(win, msg);
+      setNote(msg);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return { busy, link, note, launch };
+}
+
+function DevtoolsButtons({ launcher }: { launcher: ReturnType<typeof useDevtoolsLauncher> }) {
+  const t = useT();
+  return (
+    <>
+      <button
+        onClick={() => { void launcher.launch('open'); }}
+        disabled={launcher.busy}
+        title={t('inspect.devtoolsOpenHint')}
+        className="inline-flex items-center gap-1 border border-border-strong rounded-lg px-2 py-1 text-xs text-content hover:bg-surface-raised disabled:opacity-50"
+      >
+        ↗ {t('inspect.devtoolsOpen')}
+      </button>
+      <button
+        onClick={() => { void launcher.launch('copy'); }}
+        disabled={launcher.busy}
+        title={t('inspect.devtoolsLinkHint')}
+        className="inline-flex items-center gap-1 border border-border-strong rounded-lg px-2 py-1 text-xs text-content-muted hover:bg-surface-raised disabled:opacity-50"
+      >
+        ⧉ {t('inspect.devtoolsCopy')}
+      </button>
+    </>
+  );
+}
+
+function DevtoolsLinkBox({ launcher }: { launcher: ReturnType<typeof useDevtoolsLauncher> }) {
+  const t = useT();
+  if (!launcher.link && !launcher.note) return null;
+  return (
+    <div className="flex flex-col gap-1 text-xs">
+      {launcher.note && <p className="text-content-muted">{launcher.note}</p>}
+      {launcher.link && (
+        <>
+          <input
+            readOnly
+            value={launcher.link}
+            onFocus={(e) => e.currentTarget.select()}
+            aria-label={t('inspect.devtoolsCopy')}
+            className="font-mono text-[11px] w-full bg-surface-raised border border-border-subtle rounded px-2 py-1 text-content"
+          />
+          <p className="text-content-faint">
+            {t(launcher.link.startsWith('devtools://') ? 'inspect.devtoolsBundledHint' : 'inspect.devtoolsLinkHint')}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function InspectTab({ serial, status, enabled, result, error, busy, pick, onPickChange, onSelectPath, onReenable, onDevtoolsOpened, reloadKey }: {
   serial: string;
   status: { target: { title: string; url: string }; boundsSource: InspectBoundsSource; package: string } | null;
   enabled: boolean;
@@ -1095,11 +1246,45 @@ function InspectTab({ serial, status, enabled, result, error, busy, pick, onPick
   onPickChange: (v: boolean) => void;
   onSelectPath: (path: number[]) => void;
   onReenable: () => Promise<void>;
+  onDevtoolsOpened: () => void;
   reloadKey: number;
 }) {
   const t = useT();
   const [view, setView] = useState<'dom' | 'element' | 'console' | 'storage'>('dom');
   const node = result?.found ? result.node : undefined;
+  const launcher = useDevtoolsLauncher(serial, onDevtoolsOpened);
+  const [closing, setClosing] = useState(false);
+
+  // Full DevTools holds the WebView's only DevTools slot — the inspector waits.
+  if (error === 'devtools_open') {
+    return (
+      <div className="max-w-xl flex flex-col gap-2">
+        <div className="bg-surface-raised border border-border-subtle px-3 py-2 rounded-lg text-sm">
+          <p className="font-medium text-content">{t('inspect.devtoolsActiveTitle')}</p>
+          <p className="text-xs mt-1 leading-snug text-content-muted">{t('inspect.devtoolsActiveHint')}</p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={async () => {
+              setClosing(true);
+              try {
+                await deviceApi.webviewDevtoolsClose(serial);
+                await onReenable().catch(() => {});
+              } finally {
+                setClosing(false);
+              }
+            }}
+            disabled={closing}
+            className="border border-danger-border text-danger-content rounded-lg px-2 py-1 text-xs hover:bg-danger-surface disabled:opacity-50"
+          >
+            {t('inspect.devtoolsClose')}
+          </button>
+          <DevtoolsButtons launcher={launcher} />
+        </div>
+        <DevtoolsLinkBox launcher={launcher} />
+      </div>
+    );
+  }
 
   // No debuggable WebView on the device — the common, explainable case.
   if (error === 'no_webview') {
@@ -1160,15 +1345,19 @@ function InspectTab({ serial, status, enabled, result, error, busy, pick, onPick
             {t(status.boundsSource === 'cdp' ? 'inspect.boundsEstimated' : 'inspect.boundsFullscreen')}
           </span>
         )}
+        <span className="ml-auto" />
+        <DevtoolsButtons launcher={launcher} />
         <button
           onClick={() => { void onReenable().catch(() => {}); }}
           disabled={busy}
           title={t('inspect.reconnectHint')}
-          className="ml-auto inline-flex items-center gap-1 border border-border-strong rounded-lg px-2 py-1 text-xs text-content-muted hover:bg-surface-raised disabled:opacity-50"
+          className="inline-flex items-center gap-1 border border-border-strong rounded-lg px-2 py-1 text-xs text-content-muted hover:bg-surface-raised disabled:opacity-50"
         >
           ↻ {t('inspect.reconnect')}
         </button>
       </div>
+
+      <DevtoolsLinkBox launcher={launcher} />
 
       {/* Package and URL on their own lines, in full — they identify the target
           and a WebView package/URL is often too long for the status row. */}

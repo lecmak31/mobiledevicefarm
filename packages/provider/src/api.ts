@@ -32,7 +32,11 @@ import {
   inspectStorageClear,
   inspectStatus,
   disableInspect,
+  prepareDevtools,
+  closeDevtools,
+  devtoolsStatus,
   NoWebviewError,
+  DevtoolsOpenError,
   InspectNotEnabledError,
 } from './android/webview-inspect.js';
 import { listThirdPartyPackages, cleanupDevice } from './android/cleanup.js';
@@ -531,7 +535,7 @@ export async function startProviderApi(options: ProviderApiOptions) {
         const result = await enableInspect(tracker, request.params.serial);
         return reply.send({ enabled: true, ...result });
       } catch (err) {
-        if (err instanceof NoWebviewError) {
+        if (err instanceof NoWebviewError || err instanceof DevtoolsOpenError) {
           return reply.status(409).send({ error: err.message, code: err.code });
         }
         throw err;
@@ -653,6 +657,39 @@ export async function startProviderApi(options: ProviderApiOptions) {
       await disableInspect(request.params.serial);
       return reply.send({ enabled: false });
     }
+  );
+
+  // POST /devices/:serial/inspect/devtools/prepare — ready a page target for the
+  // full Chrome DevTools frontend (takes over from the inspector). The frontend
+  // then connects to the stream port at /devtools/<ticket>.
+  app.post<{ Params: { serial: string } }>(
+    '/devices/:serial/inspect/devtools/prepare',
+    async (request, reply) => {
+      if (!workers.has(request.params.serial)) return reply.status(404).send({ error: 'Device not found' });
+      try {
+        return reply.send(await prepareDevtools(tracker, request.params.serial));
+      } catch (err) {
+        if (err instanceof NoWebviewError) {
+          return reply.status(409).send({ error: err.message, code: err.code });
+        }
+        throw err;
+      }
+    }
+  );
+
+  // POST /devices/:serial/inspect/devtools/close
+  app.post<{ Params: { serial: string } }>(
+    '/devices/:serial/inspect/devtools/close',
+    async (request, reply) => {
+      closeDevtools(request.params.serial);
+      return reply.send({ open: false });
+    }
+  );
+
+  // GET /devices/:serial/inspect/devtools/status
+  app.get<{ Params: { serial: string } }>(
+    '/devices/:serial/inspect/devtools/status',
+    async (request, reply) => reply.send(devtoolsStatus(request.params.serial))
   );
 
   // POST /devices/:serial/rotate — rotate device screen

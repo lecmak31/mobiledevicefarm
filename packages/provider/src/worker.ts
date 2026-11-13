@@ -1,11 +1,14 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import { createServer as createHttpsServer } from 'node:https';
+import { createServer as createHttpServer, type Server as HttpServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { serveDevtoolsFrontend } from './android/devtools-frontend.js';
 import { readFileSync } from 'node:fs';
 import pino from 'pino';
 import { Redis } from 'ioredis';
 import { config } from './config.js';
 import { buildStreamUrl, externalAddress } from './addresses.js';
 import type { DeviceTracker, DeviceProperties } from './tracker.js';
+import { attachDevtools, closeDevtools, devtoolsAcceptsTicket } from './android/webview-inspect.js';
 import {
   startScrcpy,
   encodeTouchEvent,
@@ -77,7 +80,8 @@ export class DeviceWorker {
   readonly serial: string;
   private wsPort: number;
   private wss: WebSocketServer | null = null;
-  private tlsServer: ReturnType<typeof createHttpsServer> | null = null;
+  /** The port's HTTP(S) server (TLS when a cert is configured); the WebSocketServer rides it. */
+  private tlsServer: HttpServer | null = null;
   private tracker: DeviceTracker;
   private redis: Redis;
   private heartbeatInterval: ReturnType<typeof setInterval> | null = null;
@@ -195,16 +199,36 @@ export class DeviceWorker {
       content. The port stays the same; only whether TLS sits in front of the
       WebSocket changes.
     */
+    // Plain HTTP on the same port serves only the DevTools frontend
+    // (`/devtools-ui/…`), so its socket to `/devtools/<ticket>` is same-origin.
+    const onRequest = (req: IncomingMessage, res: ServerResponse) => {
+      void serveDevtoolsFrontend(req, res).then((handled) => {
+        if (!handled) res.writeHead(404).end();
+      });
+    };
     const tls = tlsOptions();
-    if (tls) {
-      this.tlsServer = createHttpsServer(tls);
-      this.wss = new WebSocketServer({ server: this.tlsServer });
-      this.tlsServer.listen(this.wsPort);
-    } else {
-      this.wss = new WebSocketServer({ port: this.wsPort });
-    }
+    this.tlsServer = tls ? createHttpsServer(tls, onRequest) : createHttpServer(onRequest);
+    this.wss = new WebSocketServer({ server: this.tlsServer });
+    this.tlsServer.listen(this.wsPort);
 
     this.wss.on('connection', async (ws, req) => {
+      // Full Chrome DevTools rides this port too (the provider API is
+      // localhost-only): `/devtools/<ticket>`, with its own ticket kind so a
+      // preview ticket can't open a JS console on the phone, nor vice versa.
+      const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+      if (path.startsWith('/devtools/')) {
+        const ticket = decodeURIComponent(path.slice('/devtools/'.length));
+        const granted =
+          devtoolsAcceptsTicket(this.serial, ticket) ? this.serial : await this.consumeTicket(ticket, 'mdf:devtools-ticket:');
+        if (granted !== this.serial) {
+          logger.warn({ serial: this.serial, remote: req.socket.remoteAddress }, 'Rejected DevTools connection — no valid ticket');
+          ws.close(1008, 'invalid ticket');
+          return;
+        }
+        attachDevtools(this.serial, ws, ticket);
+        return;
+      }
+
       // The stream shows everything on the phone — including data typed by the
       // person using it. The port used to be open to anyone who knew it; now we
       // require a one-time ticket the server issues to whoever holds the device.
@@ -796,10 +820,10 @@ export class DeviceWorker {
    * last for one connection attempt, not sit in the browser history as a
    * permanent key to the viewer.
    */
-  private async consumeTicket(ticket: string | null): Promise<string | null> {
+  private async consumeTicket(ticket: string | null, prefix = 'mdf:stream-ticket:'): Promise<string | null> {
     if (!ticket) return null;
     try {
-      return await this.redis.getdel(`mdf:stream-ticket:${ticket}`);
+      return await this.redis.getdel(`${prefix}${ticket}`);
     } catch (err) {
       logger.error({ err }, 'Failed to check ticket');
       return null;
@@ -892,12 +916,14 @@ export class DeviceWorker {
       client.close();
     }
     this.clients.clear();
+    // A DevTools link rides this port — drop it with the port, and its forward.
+    closeDevtools(this.serial);
 
     if (this.wss) {
       this.wss.close();
       this.wss = null;
-      // With TLS the https server holds the port, not the WebSocketServer
-      // itself — without this the port stayed occupied after the phone stopped.
+      // The http(s) server holds the port, not the WebSocketServer itself —
+      // without this the port stayed occupied after the phone stopped.
       this.tlsServer?.close();
       this.tlsServer = null;
     }

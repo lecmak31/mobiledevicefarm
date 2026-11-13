@@ -491,6 +491,21 @@ export const deviceApi = {
     }),
   webviewInspectDisable: (serial: string) =>
     request<{ enabled: boolean }>(`/devices/${serial}/inspect/disable`, { method: 'POST' }),
+  /**
+   * Full Chrome DevTools: readies the page (taking over from the inspector) and
+   * returns a one-time ticket for `/devtools/<ticket>` on the stream port, plus
+   * the Chromium revision for a matching frontend (see lib/devtools-url).
+   */
+  webviewDevtools: (serial: string) =>
+    request<{
+      ticket: string;
+      streamUrl: string;
+      revision: string | null;
+      target?: { title: string; url: string };
+      package: string | null;
+    }>(`/devices/${serial}/inspect/devtools`, { method: 'POST' }),
+  webviewDevtoolsClose: (serial: string) =>
+    request<{ open: boolean }>(`/devices/${serial}/inspect/devtools/close`, { method: 'POST' }),
   webviewConsole: (serial: string) =>
     request<{ entries: InspectConsoleEntry[] }>(`/devices/${serial}/inspect/console`, { method: 'POST' }),
   webviewConsoleEval: (serial: string, expression: string) =>

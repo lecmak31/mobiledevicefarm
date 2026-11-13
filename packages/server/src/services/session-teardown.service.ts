@@ -60,6 +60,11 @@ export async function stopInspect(serial: string): Promise<void> {
       method: 'POST',
       signal: AbortSignal.timeout(5000),
     });
+    // Full DevTools too: the next holder must not inherit an open JS console.
+    await fetch(`${env.PROVIDER_API_URL}/devices/${serial}/inspect/devtools/close`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(5000),
+    });
   } catch {
     // Provider unreachable — the session is closed in the DB regardless.
   }

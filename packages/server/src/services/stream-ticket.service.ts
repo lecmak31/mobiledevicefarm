@@ -39,4 +39,17 @@ export async function consumeStreamTicket(ticket: string): Promise<string | null
   return getRedis().getdel(`${KEY_PREFIX}${ticket}`);
 }
 
-export const __testing = { KEY_PREFIX, TICKET_TTL_SECONDS };
+/**
+ * Ticket for the full Chrome DevTools socket (`/devtools/<ticket>` on the phone's
+ * stream port). A separate kind on purpose: DevTools runs arbitrary JS in the
+ * page, so a preview ticket must not open it — and the provider checks the prefix.
+ */
+const DEVTOOLS_KEY_PREFIX = 'mdf:devtools-ticket:';
+
+export async function issueDevtoolsTicket(serial: string): Promise<string> {
+  const ticket = crypto.randomBytes(24).toString('base64url');
+  await getRedis().set(`${DEVTOOLS_KEY_PREFIX}${ticket}`, serial, 'EX', TICKET_TTL_SECONDS);
+  return ticket;
+}
+
+export const __testing = { KEY_PREFIX, DEVTOOLS_KEY_PREFIX, TICKET_TTL_SECONDS };

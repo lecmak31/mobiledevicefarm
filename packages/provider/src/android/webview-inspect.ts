@@ -45,6 +45,14 @@ export class NoWebviewError extends Error {
   }
 }
 
+export class DevtoolsOpenError extends Error {
+  readonly code = 'devtools_open';
+  constructor() {
+    super('Full DevTools is attached to this WebView — close it to use the inspector');
+    this.name = 'DevtoolsOpenError';
+  }
+}
+
 export class InspectNotEnabledError extends Error {
   readonly code = 'inspect_not_enabled';
   constructor() {
@@ -507,24 +515,31 @@ interface CdpTarget {
   title: string;
   url: string;
   webSocketDebuggerUrl?: string;
+  devtoolsFrontendUrl?: string;
+}
+
+function removeForward(serial: string, port: number): void {
+  try {
+    execSync(`adb -s ${serial} forward --remove tcp:${port}`, { stdio: 'pipe' });
+  } catch {
+    /* already gone */
+  }
 }
 
 /**
- * Enable the inspector: find a debuggable WebView, forward it, connect CDP, and
- * read the WebView's on-screen bounds (for mapping taps). Idempotent — a second
- * enable rebuilds the session (the page may have changed).
+ * Find the debuggable page to talk to: the foreground app's DevTools socket
+ * (then any WebView, then whatever's there), forwarded to a free host port, and
+ * its first real `page` target. On failure the forward is removed and
+ * NoWebviewError thrown — the caller owns the forward only on success.
  */
-export async function enableInspect(
+async function resolvePage(
   tracker: DeviceTracker,
   serial: string
-): Promise<{ target: { title: string; url: string }; boundsSource: BoundsSource; package: string }> {
-  await disableInspect(serial);
-
+): Promise<{ port: number; socket: string; pkg: string | null; fg: string | null; page: CdpTarget & { webSocketDebuggerUrl: string } }> {
   const fg = await foregroundPackage(tracker, serial);
   const found = await listDevtoolsSockets(tracker, serial);
   if (found.length === 0) throw new NoWebviewError();
 
-  // Prefer the foreground app's socket; then any WebView; then whatever's there.
   const chosen =
     found.find((s) => s.pkg && s.pkg === fg) ??
     found.find((s) => s.socket.startsWith('webview_devtools_remote_')) ??
@@ -549,7 +564,31 @@ export async function enableInspect(
       targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl && t.url && t.url !== 'about:blank') ??
       targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
     if (!page?.webSocketDebuggerUrl) throw new NoWebviewError();
+    return { port, socket: chosen.socket, pkg: chosen.pkg, fg, page: page as CdpTarget & { webSocketDebuggerUrl: string } };
+  } catch (err) {
+    removeForward(serial, port);
+    throw err;
+  }
+}
 
+/**
+ * Enable the inspector: find a debuggable WebView, forward it, connect CDP, and
+ * read the WebView's on-screen bounds (for mapping taps). Idempotent — a second
+ * enable rebuilds the session (the page may have changed).
+ */
+export async function enableInspect(
+  tracker: DeviceTracker,
+  serial: string
+): Promise<{ target: { title: string; url: string }; boundsSource: BoundsSource; package: string }> {
+  // Full DevTools holds the WebView's single DevTools slot — connecting here would
+  // kick it out mid-debugging.
+  if (devtools.has(serial)) throw new DevtoolsOpenError();
+  await disableInspect(serial);
+
+  const { port, socket, pkg, fg, page } = await resolvePage(tracker, serial);
+  const chosen = { socket, pkg };
+
+  try {
     const size = await screenSize(tracker, serial);
     const session: InspectSession = {
       serial,
@@ -625,11 +664,7 @@ export async function enableInspect(
     );
     return { target: session.target, boundsSource: session.boundsSource, package: session.pkg };
   } catch (err) {
-    try {
-      execSync(`adb -s ${serial} forward --remove tcp:${port}`, { stdio: 'pipe' });
-    } catch {
-      /* already gone */
-    }
+    removeForward(serial, port);
     throw err;
   }
 }
@@ -815,3 +850,199 @@ export async function disableInspect(serial: string): Promise<void> {
   }
   logger.info({ serial }, 'WebView inspector disabled');
 }
+
+// --- Full Chrome DevTools, proxied ------------------------------------------
+//
+// The real DevTools frontend (opened in the user's browser) speaks CDP over one
+// WebSocket. The provider API is localhost-only, so that socket rides the phone's
+// stream port (`/devtools/<ticket>`, see worker.ts) and is piped verbatim to the
+// page target here. A WebView's DevTools socket takes one client at a time, so
+// DevTools TAKES OVER from the in-farm inspector; the inspector refuses to enable
+// (409 devtools_open) until DevTools closes.
+
+interface DevtoolsLink {
+  port: number;
+  wsPath: string;
+  target: { title: string; url: string };
+  pkg: string | null;
+  client: WebSocket | null;
+  upstream: WebSocket | null;
+  expiry: NodeJS.Timeout | null;
+  /** The ticket that first attached; it re-admits the frontend's own reconnects. */
+  ticket: string | null;
+}
+
+const devtools = new Map<string, DevtoolsLink>();
+
+/**
+ * The frontend drops and reopens its socket on its own (right after start, and on
+ * "Reconnect DevTools"), but the one-time ticket is spent by then. Within this
+ * window after a frontend disconnect the same ticket gets back in; after it, the
+ * link closes and the inspector can take the WebView again.
+ */
+const DEVTOOLS_RECONNECT_MS = 30_000;
+
+/** How long a prepared target waits for the frontend to connect (ticket TTL is 60 s). */
+const DEVTOOLS_CONNECT_MS = 90_000;
+
+/**
+ * Chromium revision of the page's DevTools backend, for loading the matching
+ * frontend build. `/json` usually carries it in `devtoolsFrontendUrl`
+ * (`…/serve_rev/@<hash>/…`); otherwise `/json/version` has `WebKit-Version`
+ * as `537.36 (@<hash>)`.
+ */
+async function frontendRevision(port: number, page: CdpTarget): Promise<string | null> {
+  const fromUrl = /@([0-9a-f]{7,40})/.exec(page.devtoolsFrontendUrl ?? '');
+  if (fromUrl) return fromUrl[1];
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(3000) });
+    const v = (await res.json()) as Record<string, string>;
+    const m = /@([0-9a-f]{7,40})/.exec(v['WebKit-Version'] ?? '');
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Pick the page and keep its forward ready for the DevTools frontend to attach.
+ * Closes the in-farm inspector (single DevTools slot) and any previous DevTools
+ * link. The link expires if nobody connects in time.
+ */
+export async function prepareDevtools(
+  tracker: DeviceTracker,
+  serial: string
+): Promise<{ target: { title: string; url: string }; package: string | null; revision: string | null }> {
+  closeDevtools(serial);
+  await disableInspect(serial);
+
+  const { port, pkg, page } = await resolvePage(tracker, serial);
+  const revision = await frontendRevision(port, page);
+  const link: DevtoolsLink = {
+    port,
+    wsPath: new URL(page.webSocketDebuggerUrl).pathname,
+    target: { title: page.title ?? '', url: page.url ?? '' },
+    pkg,
+    client: null,
+    upstream: null,
+    expiry: null,
+    ticket: null,
+  };
+  link.expiry = setTimeout(() => {
+    if (devtools.get(serial) === link && !link.client) closeDevtools(serial);
+  }, DEVTOOLS_CONNECT_MS);
+  devtools.set(serial, link);
+  logger.info({ serial, pkg, url: link.target.url, revision }, 'DevTools target prepared');
+  return { target: link.target, package: pkg, revision };
+}
+
+/**
+ * Pipe an authorized frontend WebSocket to the prepared page target. Frames pass
+ * through unchanged (text stays text) — the frontend and the page negotiate CDP
+ * between themselves. Either side closing ends the link and frees the slot.
+ */
+export function attachDevtools(serial: string, client: WebSocket, ticket?: string): void {
+  const link = devtools.get(serial);
+  if (!link || link.client) {
+    // 1013 = try again later: nothing prepared (expired) or already attached.
+    client.close(1013, 'no devtools target');
+    return;
+  }
+  if (link.expiry) clearTimeout(link.expiry);
+  link.expiry = null;
+  link.client = client;
+  if (ticket && !link.ticket) link.ticket = ticket;
+
+  const upstream = new WebSocket(`ws://127.0.0.1:${link.port}${link.wsPath}`, {
+    perMessageDeflate: false,
+    maxPayload: 256 * 1024 * 1024,
+  });
+  link.upstream = upstream;
+  const queued: { data: WebSocket.RawData; isBinary: boolean }[] = [];
+
+  client.on('message', (data, isBinary) => {
+    if (upstream.readyState === WebSocket.OPEN) upstream.send(data, { binary: isBinary });
+    else queued.push({ data, isBinary });
+  });
+  upstream.on('open', () => {
+    for (const m of queued) upstream.send(m.data, { binary: m.isBinary });
+    queued.length = 0;
+  });
+  upstream.on('message', (data, isBinary) => {
+    if (client.readyState === WebSocket.OPEN) client.send(data, { binary: isBinary });
+  });
+
+  const end = (why: string) => {
+    if (devtools.get(serial) !== link) return;
+    logger.info({ serial, why }, 'DevTools detached');
+    closeDevtools(serial);
+  };
+  // Frontend gone: keep the link (and the forward) briefly for its reconnect; a
+  // fresh page socket opens on reattach.
+  const frontendGone = (why: string) => {
+    if (devtools.get(serial) !== link || link.client !== client) return;
+    logger.info({ serial, why }, 'DevTools frontend disconnected — waiting for reconnect');
+    link.client = null;
+    link.upstream = null;
+    upstream.removeAllListeners('close');
+    upstream.removeAllListeners('error');
+    upstream.on('error', () => {});
+    try {
+      upstream.close();
+    } catch {
+      /* ignore */
+    }
+    link.expiry = setTimeout(() => {
+      if (devtools.get(serial) === link && !link.client) end('no reconnect');
+    }, DEVTOOLS_RECONNECT_MS);
+  };
+  client.on('close', () => frontendGone('frontend closed'));
+  client.on('error', () => frontendGone('frontend error'));
+  upstream.on('close', () => end('page closed'));
+  upstream.on('error', (e) => end(`page error: ${String(e)}`));
+  logger.info({ serial, url: link.target.url }, 'DevTools attached');
+}
+
+/** Drop the DevTools link: close both sockets, remove the forward. Idempotent. */
+export function closeDevtools(serial: string): void {
+  const link = devtools.get(serial);
+  if (!link) return;
+  devtools.delete(serial);
+  if (link.expiry) clearTimeout(link.expiry);
+  for (const ws of [link.client, link.upstream]) {
+    try {
+      ws?.close();
+    } catch {
+      /* ignore */
+    }
+  }
+  removeForward(serial, link.port);
+}
+
+/** Whether this ticket already opened the current link (the frontend reconnecting). */
+export function devtoolsAcceptsTicket(serial: string, ticket: string): boolean {
+  const link = devtools.get(serial);
+  return !!link && !!link.ticket && link.ticket === ticket && !link.client;
+}
+
+export function devtoolsStatus(serial: string): { open: boolean; attached: boolean; target?: { title: string; url: string } } {
+  const link = devtools.get(serial);
+  if (!link) return { open: false, attached: false };
+  return { open: true, attached: !!link.client, target: link.target };
+}
+
+/** Test seam: a prepared link without adb (port + page path of a fake CDP server). */
+export const __testing = {
+  prepareLink(serial: string, port: number, wsPath: string): void {
+    devtools.set(serial, {
+      port,
+      wsPath,
+      target: { title: '', url: '' },
+      pkg: null,
+      client: null,
+      upstream: null,
+      expiry: null,
+      ticket: null,
+    });
+  },
+};
