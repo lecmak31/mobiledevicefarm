@@ -6,6 +6,10 @@ konfiguracji po stronie developera. To warstwa **web** (HTML DOM, CSS, console,
 storage), nie natywne widoki — tamte są pod uiautomatorem (zakładka „Dostępność"
 i audyt).
 
+Do pełnego debugowania (Network, Sources, breakpointy) jest przycisk **„Pełne
+DevTools"** — otwiera prawdziwe Chrome DevTools dla tej strony w nowej karcie,
+zob. [Pełne Chrome DevTools](#pełne-chrome-devtools).
+
 ## Wymagania
 
 Działa tylko dla **debugowalnego WebView**:
@@ -21,7 +25,11 @@ automatycznie** (albo kliknij „Połącz ponownie").
 ## Panele
 
 ### DOM tree
-Drzewo całej strony (limit ~4000 węzłów).
+Uproszczone drzewo całej strony (limit ~4000 węzłów): same **elementy** z
+`#id` i klasami. Nie ma w nim węzłów tekstowych (tekst tylko przy liściach),
+komentarzy, **Shadow DOM**, zawartości **iframe'ów** ani pseudo‑elementów — i jest
+to migawka (↻ odświeża). Dlatego różni się od panelu Elements w Chrome DevTools;
+pełne, żywe drzewo daje [Pełne Chrome DevTools](#pełne-chrome-devtools).
 
 - **Filtr** po `tag` / `#id` / `.class` / tekst — pokazuje trafienia wraz z
   przodkami.
@@ -44,6 +52,29 @@ razu widać braki: przycisk bez dostępnej nazwy).
 `localStorage`, `sessionStorage` i **cookies** bieżącej strony. „Wyczyść storage"
 kasuje wszystkie trzy naraz — wygodny **reset WebView między testami**.
 
+## Pełne Chrome DevTools
+
+Przycisk **„↗ Pełne DevTools"** (w wierszu statusu zakładki) otwiera w nowej karcie
+**prawdziwe Chrome DevTools** dla strony w WebView: Elements z pełnym, żywym
+drzewem, Console, **Network**, **Sources** z breakpointami, Application,
+Performance — z podglądem ekranu telefonu. Bez adb i kabla po stronie
+użytkownika, jednym kliknięciem, także na farmie **bez HTTPS**.
+
+- **„⧉ Link do DevTools"** kopiuje ten sam adres — otworzysz go w dowolnej karcie
+  albo przekażesz komuś. Link jest **jednorazowy i ważny 60 s**; każde kliknięcie
+  któregoś z przycisków wydaje nowy i unieważnia poprzedni.
+- **Jeden klient naraz.** WebView przyjmuje jedno połączenie DevTools, więc pełne
+  DevTools **przejmują** je od inspektora MDF — zakładka pokazuje wtedy „Do tej
+  strony są podłączone pełne DevTools" i przycisk „Rozłącz DevTools". Po zamknięciu
+  karty DevTools inspektor **wraca sam** (do ~35 s: 30 s na ewentualne ponowne
+  połączenie DevTools + cykl ponawiania).
+- **Kilka telefonów** — każdy ma własny port i własne połączenie; drugie okno
+  DevTools na tym samym telefonie przejmuje połączenie od pierwszego.
+- **Kto może:** tylko osoba, która trzyma sesję na telefonie (DevTools wykonują
+  dowolny JS w stronie) — bez wyjątku dla admina. Koniec sesji zamyka DevTools.
+- **Wymaga dostępu providera do internetu** przy pierwszym otwarciu danej wersji
+  WebView (frontend jest pobierany i trzymany w pamięci, zob. niżej).
+
 ## Zaznaczanie vs sterowanie
 
 Przełącznik **Zaznaczanie / Sterowanie** nad podglądem:
@@ -62,6 +93,18 @@ zdarzenia `Runtime.consoleAPICalled` / `Runtime.exceptionThrown` /
 `Log.entryAdded`, storage — `Storage.getCookies` + `evaluate`. Przeglądarka nie
 zna CDP — provider wystawia proste HTTP (`/inspect/*`), a web poluje.
 
+**Pełne DevTools** idą tą samą drogą, ale bez tłumaczenia: provider serwuje
+frontend Chrome DevTools z **portu strumienia telefonu**
+(`/devtools-ui/@<wersja>/`, pliki z `chrome-devtools-frontend.appspot.com` dla
+dokładnej wersji Chromium tego WebView, trzymane w pamięci) i na tym samym porcie
+przepuszcza CDP bez zmian (`/devtools/<bilet>`, osobny jednorazowy bilet od
+serwera). Ten sam origin jest konieczny: CSP frontendu wpuszcza WebSocket tylko do
+`'self'` i `127.0.0.1`, więc strona Google otwarta wprost nie połączy się z farmą.
+Bez TLS strona nie jest „secure context" i nie ma `crypto.randomUUID` — provider
+dokłada mały polyfill. Link `devtools://…` (wbudowane DevTools Chrome) jest tylko
+ostatecznością: łączy się wyłącznie z localhost, więc działa jedynie na samej
+maszynie farmy.
+
 Granice WebView na ekranie (do mapowania kliknięć na współrzędne strony) bierzemy
 z drzewa UI (uiautomator); gdy jest puste (apki **Compose**/bankowe) — szacujemy
 je z viewportu CDP i insetów pasków systemowych. Stąd badge „obszar WebView
@@ -72,6 +115,6 @@ oszacowany" i możliwe drobne przesunięcie trafienia.
 - Łapiemy od momentu połączenia (logi startu strony — po odświeżeniu).
 - Działa per WebView na wierzchu; na apkach Compose granice bywają szacowane.
 - **Do ciężkiego debugowania** (breakpointy, panel Sources, pełny Network z
-  timingiem) użyj **`chrome://inspect`** przez most remote‑ADB — masz wtedy
-  pełne, natywne Chrome DevTools u siebie. Zob.
+  timingiem) użyj przycisku **„Pełne DevTools"**. Alternatywa bez farmy w środku:
+  **`chrome://inspect`** przez most remote‑ADB (potrzebny lokalny `adb`), zob.
   [zdalny-debug-android.md](zdalny-debug-android.md).

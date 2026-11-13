@@ -27,7 +27,10 @@ nie na publicznym internecie. Przy tym założeniu zwróć uwagę na:
   wpisywany tekst — dziennik akcji potrafi redagować pola haseł).
 - **API providerów** (28003 Android, 27905 iOS) nie mają własnego logowania —
   sprawdza je serwer. Od v0.5.3 odpowiadają tylko localhostowi; z sieci
-  dostępne są wyłącznie strumienie obrazu, chronione jednorazowym biletem.
+  dostępne są wyłącznie porty strumieni telefonów: obraz i gniazdo pełnych
+  Chrome DevTools, każde za własnym jednorazowym biletem, który serwer wydaje
+  tylko osobie trzymającej telefon (serwowane tam pliki frontendu DevTools to
+  publiczne buildy Chrome).
   Do v0.5.2 każdy w sieci mógł przez nie wykonać polecenie na telefonie.
 
 ## Wersje

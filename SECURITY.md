@@ -29,7 +29,10 @@ public internet. Under that assumption, pay attention to:
   contents, typed text — the action log can redact password fields).
 - **Provider APIs** (28003 Android, 27905 iOS) have no login of their own — the
   server checks access. Since v0.5.3 they answer only to localhost; from the
-  network only the image streams are reachable, protected by a one-time ticket.
+  network only the phones' stream ports are reachable: the image stream and the
+  full Chrome DevTools socket, each behind its own one-time ticket that the
+  server issues only to whoever holds the phone (the DevTools frontend files
+  served there are public Chrome builds).
   Up to v0.5.2 anyone on the network could run a command on a phone through them.
 
 ## Supported versions

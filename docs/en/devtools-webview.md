@@ -6,6 +6,10 @@ without any setup on the developer's side. It's the **web** layer (HTML DOM, CSS
 console, storage), not native views — those are under uiautomator (the
 "Accessibility" tab and audit).
 
+For full debugging (Network, Sources, breakpoints) there's the **"Full
+DevTools"** button — it opens the real Chrome DevTools for the page in a new tab,
+see [Full Chrome DevTools](#full-chrome-devtools).
+
 ## Requirements
 
 It works only for a **debuggable WebView**:
@@ -21,7 +25,11 @@ When the foreground app doesn't expose a debuggable WebView, the tab shows
 ## Panels
 
 ### DOM tree
-The tree of the entire page (limit ~4000 nodes).
+A simplified tree of the entire page (limit ~4000 nodes): **elements** only, with
+`#id` and classes. It has no text nodes (text only on leaves), comments, **Shadow
+DOM**, **iframe** contents or pseudo‑elements — and it's a snapshot (↻ refreshes).
+That's why it differs from Chrome DevTools' Elements panel; the full, live tree is
+in [Full Chrome DevTools](#full-chrome-devtools).
 
 - **Filter** by `tag` / `#id` / `.class` / text — shows matches together with
   their ancestors.
@@ -45,6 +53,30 @@ are often visible right away: a button with no accessible name).
 `localStorage`, `sessionStorage`, and the current page's **cookies**. "Clear storage"
 wipes all three at once — a handy **WebView reset between tests**.
 
+## Full Chrome DevTools
+
+The **"↗ Full DevTools"** button (in the tab's status row) opens the **real Chrome
+DevTools** for the WebView's page in a new tab: Elements with the full, live tree,
+Console, **Network**, **Sources** with breakpoints, Application, Performance — with
+a preview of the phone's screen. No adb or cable on the user's side, one click,
+also on a farm **without HTTPS**.
+
+- **"⧉ DevTools link"** copies the same address — open it in any tab or send it to
+  someone. The link is **one‑time and valid for 60 s**; every click on either button
+  issues a new one and invalidates the previous.
+- **One client at a time.** A WebView accepts one DevTools connection, so full
+  DevTools **takes it over** from the MDF inspector — the tab then shows "Full
+  DevTools is connected to this page" and a "Disconnect DevTools" button. After the
+  DevTools tab is closed, the inspector **comes back by itself** (within ~35 s: 30 s
+  for a possible DevTools reconnect + the retry cycle).
+- **Several phones** — each has its own port and its own connection; a second
+  DevTools window on the same phone takes the connection over from the first.
+- **Who can:** only the person holding the session on the phone (DevTools runs
+  arbitrary JS in the page) — no exception for admins. Ending the session closes
+  DevTools.
+- **Needs internet access on the provider** the first time a given WebView version
+  is opened (the frontend is fetched and kept in memory, see below).
+
 ## Selecting vs controlling
 
 The **Selecting / Controlling** toggle above the preview:
@@ -64,6 +96,18 @@ a single WS connection. The element under a point is read with
 + `evaluate`. The browser doesn't know CDP — the provider exposes plain HTTP
 (`/inspect/*`), and the web polls.
 
+**Full DevTools** takes the same route, but without translation: the provider serves
+the Chrome DevTools frontend from the **phone's stream port**
+(`/devtools-ui/@<revision>/`, files from `chrome-devtools-frontend.appspot.com` for
+the exact Chromium version of that WebView, kept in memory) and on the same port
+passes CDP through unchanged (`/devtools/<ticket>`, a separate one‑time ticket from
+the server). The same origin is required: the frontend's CSP admits WebSockets only
+to `'self'` and `127.0.0.1`, so Google's page opened directly can't reach the farm.
+Without TLS the page isn't a "secure context" and lacks `crypto.randomUUID` — the
+provider adds a small polyfill. The `devtools://…` link (Chrome's built‑in DevTools)
+is only a last resort: it connects to localhost only, so it works just on the farm
+machine itself.
+
 The WebView's bounds on screen (for mapping clicks to page coordinates) come from
 the UI tree (uiautomator); when it's empty (**Compose**/banking apps) — we estimate
 them from the CDP viewport and the system bar insets. Hence the "WebView area
@@ -74,6 +118,6 @@ estimated" badge and a possible slight hit offset.
 - We capture from the moment of connection (page startup logs — after a refresh).
 - Works per foreground WebView; on Compose apps the bounds are sometimes estimated.
 - **For heavy debugging** (breakpoints, the Sources panel, full Network with
-  timing) use **`chrome://inspect`** over the remote‑ADB bridge — you then get the
-  full, native Chrome DevTools on your own machine. See
-  [zdalny-debug-android.md](zdalny-debug-android.md).
+  timing) use the **"Full DevTools"** button. The alternative without the farm in
+  between: **`chrome://inspect`** over the remote‑ADB bridge (needs a local `adb`),
+  see [zdalny-debug-android.md](zdalny-debug-android.md).

@@ -273,7 +273,7 @@ jak wypadnięty kabel, a naprawia się kliknięciem.
 
 - [docs/https.md](docs/https.md) — TLS, certyfikat na adres IP, podgląd z innych urządzeń
 - [docs/zdalny-debug-android.md](docs/zdalny-debug-android.md) — zdalny ADB dla developerów
-- [docs/devtools-webview.md](docs/devtools-webview.md) — zakładka DevTools: inspekcja WebView (DOM, Console, Storage)
+- [docs/devtools-webview.md](docs/devtools-webview.md) — zakładka DevTools: inspekcja WebView (DOM, Console, Storage) i pełne Chrome DevTools
 - [docs/reset-hasla.md](docs/reset-hasla.md) — reset hasła (kod + e-mail, konfiguracja SMTP)
 - [docs/session-recording.md](docs/session-recording.md) — dziennik akcji sesji ([plan](docs/session-recording-plan.md))
 - iOS: [instalacja krok po kroku](docs/ios-setup.md) · [projekt](docs/wsparcie-ios.md) · [sesje](docs/sesje-ios.md) · [audio/VoiceOver](docs/ios-audio-voiceover.md) · [przeniesienie na dedykowany Mac](docs/przeniesienie-ios.md)

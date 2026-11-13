@@ -7,6 +7,20 @@ the commit messages; here what counts is what you see in operation.
 Format: newest first. The whole farm has one version, because all parts deploy
 together.
 
+## Unreleased
+
+- The DevTools tab gets a **"Full DevTools"** button: the real Chrome DevTools
+  (Elements with the full live tree, Console, Network, Sources with breakpoints)
+  for the page in the phone's WebView, in a new browser tab — no adb or cable,
+  one click, also on a farm without HTTPS. It takes the WebView's single DevTools
+  connection over from the farm inspector, which comes back by itself once the
+  DevTools tab is closed. Only the person holding the phone can open it. The
+  provider needs internet access the first time a WebView version is opened.
+- A session that expires from inactivity now releases the phone right away.
+  Before, the countdown reached 0:00 but the phone stayed held (and the Android
+  screen stuck on "0:00") for up to five more minutes; now the screen returns to
+  the device list with a note that the session expired.
+
 ## v0.7.1 — 2026-11-12
 
 - Logging out now gives back every phone you were still holding. Before, a
