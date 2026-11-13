@@ -8,7 +8,7 @@ vi.mock('node:child_process', async (orig) => ({
   execSync: vi.fn(() => Buffer.from('')),
 }));
 
-const { attachDevtools, devtoolsStatus, devtoolsAcceptsTicket, closeDevtools, enableInspect, DevtoolsOpenError, __testing } = await import(
+const { attachDevtools, devtoolsStatus, devtoolsAcceptsTicket, closeDevtools, enableInspect, DevtoolsOpenError, parseDevtoolsForwards, __testing } = await import(
   '../src/android/webview-inspect.js'
 );
 
@@ -88,5 +88,18 @@ describe('DevTools proxy', () => {
   it('the inspector refuses to enable while DevTools holds the WebView', async () => {
     __testing.prepareLink('S1', 1, '/x');
     await expect(enableInspect({} as never, 'S1')).rejects.toBeInstanceOf(DevtoolsOpenError);
+  });
+});
+
+describe('orphaned DevTools forwards', () => {
+  it('picks only this device\'s forwards to DevTools sockets (not scrcpy, not other phones)', () => {
+    const list = [
+      'S1 tcp:61428 localabstract:scrcpy_167098d4',
+      'S1 tcp:63047 localabstract:webview_devtools_remote_30853',
+      'S1 tcp:64214 localabstract:chrome_devtools_remote',
+      'S2 tcp:65000 localabstract:webview_devtools_remote_1',
+      'S1 tcp:65001 tcp:5555',
+    ].join('\n');
+    expect(parseDevtoolsForwards(list, 'S1')).toEqual([63047, 64214]);
   });
 });

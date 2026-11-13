@@ -501,8 +501,13 @@ async function openCdp(wsUrl: string, session: InspectSession): Promise<void> {
     }
   });
   ws.on('close', () => {
-    // The page navigated/closed — drop the session so the UI re-enables cleanly.
-    if (sessions.get(session.serial) === session) sessions.delete(session.serial);
+    // The page navigated/closed — drop the session so the UI re-enables cleanly,
+    // and its forward with it: the socket name carries the WebView's pid, so a
+    // forward to a dead process is dead too and would only pile up.
+    if (sessions.get(session.serial) === session) {
+      sessions.delete(session.serial);
+      removeForward(session.serial, session.port);
+    }
   });
   await new Promise<void>((resolve, reject) => {
     ws.once('open', () => resolve());
@@ -523,6 +528,39 @@ function removeForward(serial: string, port: number): void {
     execSync(`adb -s ${serial} forward --remove tcp:${port}`, { stdio: 'pipe' });
   } catch {
     /* already gone */
+  }
+}
+
+/** Forwards on this device that point at a WebView/Chrome DevTools socket. */
+export function parseDevtoolsForwards(list: string, serial: string): number[] {
+  const ports: number[] = [];
+  for (const line of list.split('\n')) {
+    const m = /^(\S+)\s+tcp:(\d+)\s+localabstract:(\S*devtools_remote\S*)\s*$/.exec(line.trim());
+    if (m && m[1] === serial) ports.push(Number(m[2]));
+  }
+  return ports;
+}
+
+/**
+ * Remove DevTools forwards on the device that nothing here owns — left by a
+ * provider restart (adb keeps forwards, the new process doesn't know them) or a
+ * session that died without cleanup. The inspector session's and the DevTools
+ * link's own ports are kept.
+ */
+export function sweepDevtoolsForwards(serial: string): void {
+  const keep = new Set<number>();
+  const s = sessions.get(serial);
+  if (s) keep.add(s.port);
+  const link = devtools.get(serial);
+  if (link) keep.add(link.port);
+  let list = '';
+  try {
+    list = execSync(`adb -s ${serial} forward --list`, { stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+  } catch {
+    return;
+  }
+  for (const port of parseDevtoolsForwards(list, serial)) {
+    if (!keep.has(port)) removeForward(serial, port);
   }
 }
 
@@ -584,6 +622,7 @@ export async function enableInspect(
   // kick it out mid-debugging.
   if (devtools.has(serial)) throw new DevtoolsOpenError();
   await disableInspect(serial);
+  sweepDevtoolsForwards(serial);
 
   const { port, socket, pkg, fg, page } = await resolvePage(tracker, serial);
   const chosen = { socket, pkg };
@@ -831,7 +870,12 @@ export function inspectStatus(serial: string): { enabled: boolean; target?: { ti
 /** Tear down: close CDP, drop the forward. Safe to call when nothing is enabled. */
 export async function disableInspect(serial: string): Promise<void> {
   const session = sessions.get(serial);
-  if (!session) return;
+  if (!session) {
+    // Nothing live — still clear forwards orphaned by a restart or a dead page
+    // (the session end and leaving the tab both come through here).
+    sweepDevtoolsForwards(serial);
+    return;
+  }
   sessions.delete(serial);
   for (const p of session.pending.values()) {
     clearTimeout(p.timer);
@@ -915,6 +959,7 @@ export async function prepareDevtools(
 ): Promise<{ target: { title: string; url: string }; package: string | null; revision: string | null }> {
   closeDevtools(serial);
   await disableInspect(serial);
+  sweepDevtoolsForwards(serial);
 
   const { port, pkg, page } = await resolvePage(tracker, serial);
   const revision = await frontendRevision(port, page);

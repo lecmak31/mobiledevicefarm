@@ -8,7 +8,7 @@ import { Redis } from 'ioredis';
 import { config } from './config.js';
 import { buildStreamUrl, externalAddress } from './addresses.js';
 import type { DeviceTracker, DeviceProperties } from './tracker.js';
-import { attachDevtools, closeDevtools, devtoolsAcceptsTicket } from './android/webview-inspect.js';
+import { attachDevtools, closeDevtools, devtoolsAcceptsTicket, sweepDevtoolsForwards } from './android/webview-inspect.js';
 import {
   startScrcpy,
   encodeTouchEvent,
@@ -188,6 +188,9 @@ export class DeviceWorker {
     } catch (err) {
       logger.error({ err, serial: this.serial }, 'Failed to get device properties');
     }
+
+    // DevTools forwards left by a previous provider process (adb keeps them).
+    sweepDevtoolsForwards(this.serial);
 
     // Publish device online state to Redis
     await this.publishState('online');
