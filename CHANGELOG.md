@@ -20,6 +20,9 @@ together.
   Before, the countdown reached 0:00 but the phone stayed held (and the Android
   screen stuck on "0:00") for up to five more minutes; now the screen returns to
   the device list with a note that the session expired.
+- The WebView inspector no longer leaves stale port forwards on the phone
+  (visible in Remote debug → Port Forward as `webview_devtools_remote_…`) after
+  the app's WebView goes away or the provider restarts.
 
 ## v0.7.1 — 2026-11-12
 
