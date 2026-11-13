@@ -7,7 +7,7 @@ the commit messages; here what counts is what you see in operation.
 Format: newest first. The whole farm has one version, because all parts deploy
 together.
 
-## Unreleased
+## v0.7.2 — 2026-11-13
 
 - The DevTools tab gets a **"Full DevTools"** button: the real Chrome DevTools
   (Elements with the full live tree, Console, Network, Sources with breakpoints)
