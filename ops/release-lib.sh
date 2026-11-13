@@ -1,10 +1,10 @@
 #!/bin/bash
 #
-# Shared by ops/deploy.sh and ops/rollback.sh — see docs/en/versioning.md.
+# Shared by ops/deploy.sh and ops/rollback.sh - see docs/en/versioning.md.
 #
 # Layout under $STATE (the farm's state dir):
 #   releases/<tag>/   one built checkout per release (git worktree, own node_modules)
-#   current           symlink to the running release — farm.sh runs from it
+#   current           symlink to the running release - farm.sh runs from it
 #   data/             runtime data that must survive a switch (provider artifacts)
 #   backups/          database dumps taken before each migration
 #   releases.log      one line per deploy/rollback: what ran when, and the outcome
@@ -20,8 +20,18 @@ KEEP_RELEASES="${MDF_KEEP_RELEASES:-5}"
 HEALTH_TIMEOUT="${MDF_DEPLOY_TIMEOUT:-150}"
 
 # The main checkout (holds .git and .env), even when called from a release dir.
+# A release unpacked from an offline bundle has no .git of its own; then the
+# main checkout is wherever `current` lives under, i.e. the ops dir's parent.
 OPS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-MAIN="$(cd "$(git -C "$OPS_DIR" rev-parse --path-format=absolute --git-common-dir)/.." && pwd -P)"
+if COMMON="$(git -C "$OPS_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; then
+  MAIN="$(cd "$COMMON/.." && pwd -P)"
+else
+  MAIN="$(cd "$OPS_DIR/.." && pwd -P)"
+fi
+
+# The server's port, for the health check - a farm isn't always on 28001.
+API_PORT="$(grep -E '^PORT=' "$MAIN/.env" 2>/dev/null | tail -1 | cut -d= -f2 | tr -d ' "'"'"'')"
+API_PORT="${API_PORT:-28001}"
 
 mkdir -p "$RELEASES" "$DATA"
 
@@ -56,8 +66,8 @@ wait_healthy() {
   expected="$(release_commit "$target")"
   deadline=$(( $(date +%s) + HEALTH_TIMEOUT ))
   while [ "$(date +%s)" -lt "$deadline" ]; do
-    body="$(curl -sk --max-time 5 https://localhost:28001/healthz 2>/dev/null \
-      || curl -s --max-time 5 http://localhost:28001/healthz 2>/dev/null || true)"
+    body="$(curl -sk --max-time 5 "https://localhost:$API_PORT/healthz" 2>/dev/null \
+      || curl -s --max-time 5 "http://localhost:$API_PORT/healthz" 2>/dev/null || true)"
     if echo "$body" | grep -q '"status":"ok"' \
       && echo "$body" | grep -q "\"commit\":\"$expected\"" \
       && "$target/ops/farm.sh" health >/dev/null 2>&1; then

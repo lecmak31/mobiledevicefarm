@@ -76,8 +76,14 @@ also on a farm **without HTTPS**.
 - **Who can:** only the person holding the session on the phone (DevTools runs
   arbitrary JS in the page) - no exception for admins. Ending the session closes
   DevTools.
-- **Needs internet access on the provider** the first time a given WebView version
-  is opened (the frontend is fetched and kept in memory, see below).
+- **Internet on the provider** is needed the first time a given WebView version is
+  opened (the frontend is fetched and kept in memory, see below) - **unless the
+  frontend is on disk**: the offline bundle (`ops/bundle.sh`) includes it, and you
+  add one by hand with `node ops/fetch-devtools-frontend.mjs <revision>
+  packages/provider/vendor/devtools-frontend`. Without internet the provider takes
+  that exact version from disk, or else the newest one available (a newer frontend
+  drives older WebViews fine). `DEVTOOLS_FRONTEND_OFFLINE=1` in `.env` stops it
+  trying Google at all.
 
 ## Selecting vs controlling
 

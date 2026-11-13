@@ -29,6 +29,17 @@ together.
   `jdwp:<pid>`), and a reverse can no longer point the phone at the farm
   machine's own services (adb server, Postgres, Redis, the provider APIs).
   Uploaded file names can't escape the temp directory.
+- Farms without internet: `ops/bundle.sh <tag>` builds an **offline bundle** on a
+  machine with internet (code with git history, installed dependencies, built
+  packages, DevTools frontend), and `ops/deploy.sh --bundle <file>` deploys it
+  with the usual backup, health check and automatic fallback - no npm registry or
+  GitHub needed on the farm. See docs/en/versioning.md.
+- "Full DevTools" works without internet on the provider: it serves the DevTools
+  frontend from disk (shipped in the offline bundle, or fetched with
+  `ops/fetch-devtools-frontend.mjs`), falling back to the newest copy on disk when
+  the phone's exact version isn't there.
+- Deploy's health check reads the server port from `.env` instead of assuming
+  28001, so a farm on another port deploys too.
 
 ## v0.7.2 - 2026-11-13
 

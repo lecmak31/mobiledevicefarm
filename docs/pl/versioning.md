@@ -94,6 +94,48 @@ Tylko gdy migracja uszkodziła dane. Traci się wszystko, co zapisano po kopii:
 `restore-db.sh` odmawia, gdy serwer działa, i najpierw zapisuje kopię bieżącego
 stanu (`before-restore`).
 
+## Farma bez internetu (paczka offline)
+
+Maszyna farmy bez dostępu do internetu (bez rejestru npm i GitHuba) nie zbuduje
+wydania sama - `deploy.sh` robi `pnpm install`. Wydanie przychodzi wtedy jako
+gotowa **paczka offline** zbudowana na maszynie z internetem:
+
+```bash
+# na maszynie z internetem (ten sam typ: Mac z Apple Silicon)
+./ops/bundle.sh v0.7.3 --devtools <rewizja-WebView>
+# → dist-bundles/mdf-v0.7.3-offline-darwin-arm64.tar.gz (+ SHA-256)
+
+# na farmie, bez internetu
+./ops/deploy.sh --bundle mdf-v0.7.3-offline-darwin-arm64.tar.gz
+```
+
+Paczka to wydanie gotowe do uruchomienia: kod z historią git (tagi - dla
+`deploy`/`rollback`), zainstalowane `node_modules`, zbudowane paczki i frontend
+Chrome DevTools dla przycisku „Pełne DevTools" (provider poda go z dysku). Dalej
+wszystko jak przy zwykłym wdrożeniu: kopia bazy, migracje, przełączenie,
+sprawdzenie zdrowia i automatyczny powrót, `rollback.sh` działa tak samo.
+
+- **Architektura musi się zgadzać** - moduły natywne (argon2, msgpackr) są
+  zbudowane pod maszynę, na której robiono paczkę; `deploy.sh` odmówi paczki pod
+  inny procesor/system.
+- **Pomocniki iOS** (Swift: szybki podgląd, dźwięk) `deploy.sh` przebudowuje na
+  miejscu lokalnym `swiftc` - paczkę zrobioną na nowszym macOS da się więc
+  wdrożyć na starszym.
+- **Rewizję WebView** do `--devtools` widać w logu providera przy otwarciu
+  DevTools (`DevTools target prepared … revision`) albo w `chrome://version` na
+  telefonie (hash po „@"). Bez `--devtools` paczka bierze frontendy, które już
+  leżą w `packages/provider/vendor/devtools-frontend/`.
+
+**Pierwsza instalacja / skok ze starej wersji bez `deploy.sh`** (np. z 0.4.x):
+zatrzymaj farmę jej własnym `./ops/farm.sh stop`, zrób kopię bazy (`pg_dump`),
+odłóż stary katalog, rozpakuj paczkę **pod tę samą ścieżką** (w `.env` są ścieżki
+bezwzględne), przenieś ze starego katalogu `.env`, `var/`, `selfIdentity.plist`
+i `docker-compose.yml` (nazwa bazy), przebuduj pomocniki iOS
+(`for f in packages/provider-ios/native/*/build.sh; do bash "$f"; done`) i uruchom
+`MDF_SERVICES="server provider provider-ios" ./ops/farm.sh start prod`. Bez
+`./ops/install.sh` - ten robi `pnpm install`. Powrót: zatrzymaj nową, zamień
+katalogi z powrotem, uruchom starą.
+
 ## Migracje „najpierw dodaj, usuń później”
 
 Powrót kodu bez cofania bazy działa tylko wtedy, gdy poprzednia wersja poradzi

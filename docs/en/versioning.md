@@ -98,6 +98,48 @@ Only when a migration corrupted data. You lose everything saved after the backup
 `restore-db.sh` refuses when the server is running, and first saves a backup of
 the current state (`before-restore`).
 
+## A farm without internet (offline bundle)
+
+A farm machine with no internet (no npm registry, no GitHub) can't build a release
+itself - `deploy.sh` runs `pnpm install`. The release then arrives as a prebuilt
+**offline bundle** made on a machine with internet:
+
+```bash
+# on a machine with internet (same kind: a Mac with Apple Silicon)
+./ops/bundle.sh v0.7.3 --devtools <WebView-revision>
+# → dist-bundles/mdf-v0.7.3-offline-darwin-arm64.tar.gz (+ SHA-256)
+
+# on the farm, no internet
+./ops/deploy.sh --bundle mdf-v0.7.3-offline-darwin-arm64.tar.gz
+```
+
+The bundle is the release ready to run: the code with its git history (tags - for
+`deploy`/`rollback`), installed `node_modules`, the built packages, and the Chrome
+DevTools frontend for the "Full DevTools" button (the provider serves it from
+disk). From there it's a normal deploy: database backup, migrations, switch,
+health check and automatic fallback; `rollback.sh` works the same.
+
+- **The architecture must match** - native modules (argon2, msgpackr) are built for
+  the machine that made the bundle; `deploy.sh` refuses a bundle for another
+  CPU/OS.
+- **The iOS helpers** (Swift: fast preview, audio) are rebuilt on the spot by
+  `deploy.sh` with the local `swiftc` - so a bundle made on a newer macOS deploys
+  on an older one.
+- **The WebView revision** for `--devtools` is in the provider log when DevTools
+  opens (`DevTools target prepared … revision`) or in `chrome://version` on the
+  phone (the hash after "@"). Without `--devtools` the bundle takes the frontends
+  already in `packages/provider/vendor/devtools-frontend/`.
+
+**First install / jumping from an old version without `deploy.sh`** (e.g. 0.4.x):
+stop the farm with its own `./ops/farm.sh stop`, back up the database (`pg_dump`),
+set the old directory aside, unpack the bundle **at the same path** (`.env` holds
+absolute paths), bring over `.env`, `var/`, `selfIdentity.plist` and
+`docker-compose.yml` (the database name) from the old directory, rebuild the iOS
+helpers (`for f in packages/provider-ios/native/*/build.sh; do bash "$f"; done`)
+and start `MDF_SERVICES="server provider provider-ios" ./ops/farm.sh start prod`.
+Not `./ops/install.sh` - it runs `pnpm install`. Back: stop the new one, swap the
+directories back, start the old one.
+
 ## "Add first, remove later" migrations
 
 Rolling back the code without rolling back the database works only when the

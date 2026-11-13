@@ -74,8 +74,14 @@ użytkownika, jednym kliknięciem, także na farmie **bez HTTPS**.
   DevTools na tym samym telefonie przejmuje połączenie od pierwszego.
 - **Kto może:** tylko osoba, która trzyma sesję na telefonie (DevTools wykonują
   dowolny JS w stronie) - bez wyjątku dla admina. Koniec sesji zamyka DevTools.
-- **Wymaga dostępu providera do internetu** przy pierwszym otwarciu danej wersji
-  WebView (frontend jest pobierany i trzymany w pamięci, zob. niżej).
+- **Internet na providerze** jest potrzebny przy pierwszym otwarciu danej wersji
+  WebView (frontend jest pobierany i trzymany w pamięci, zob. niżej) - **chyba że
+  frontend leży na dysku**: paczka offline (`ops/bundle.sh`) go zawiera, a ręcznie
+  dokłada się go `node ops/fetch-devtools-frontend.mjs <rewizja>
+  packages/provider/vendor/devtools-frontend`. Bez internetu provider bierze
+  dokładnie tę wersję z dysku, a gdy jej nie ma - najnowszą dostępną (nowszy
+  frontend dobrze obsługuje starsze WebView). `DEVTOOLS_FRONTEND_OFFLINE=1` w
+  `.env` wyłącza próby łączenia z Google.
 
 ## Zaznaczanie vs sterowanie
 

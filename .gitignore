@@ -37,3 +37,9 @@ packages/agent/build/
 
 # Internal design notes, plans and test checklists - kept locally, not published
 notes/
+
+# Chrome DevTools frontend builds for offline farms (ops/fetch-devtools-frontend.mjs) - shipped in the offline bundle, not in git
+packages/provider/vendor/devtools-frontend/
+
+# Offline release bundles (ops/bundle.sh)
+dist-bundles/

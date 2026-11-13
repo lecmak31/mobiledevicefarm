@@ -51,7 +51,8 @@ pnpm db:drift                     # the same check that fails `pnpm check`
 ```
 
 Running the farm: `./ops/farm.sh start|stop|status|logs <service>|restart`,
-install and update `./ops/install.sh`, release `./ops/release.sh minor`,
+install and update `./ops/install.sh`, release `./ops/release.sh minor`, offline
+bundle for a farm without internet `./ops/bundle.sh <tag>` (deploy: `./ops/deploy.sh --bundle <file>`),
 certificate for an IP address `./ops/cert.sh <ip>`. The `uidump` daemon is built
 separately: `./packages/uidump/build.sh` (needs the Android SDK).
 
