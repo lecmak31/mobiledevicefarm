@@ -83,7 +83,7 @@ The provider **supervises** WDA per phone by itself (`watchdog`/`ensureWorker`):
   production).
 - **Auto-Lock = Never** on the phone - otherwise WDA dies when the screen sleeps.
 - **Memory/scale**: `runwda` ≈ 38 MB/phone (vs ~103 MB for `xcodebuild`); the limit
-  is USB/hubs and tunnels, not RAM (`notes/en/ios-support.md`, "Gęstość").
+  is USB/hubs and tunnels, not RAM (`notes/en/ios-support.md`, "Density").
 
 ## Running / tests
 

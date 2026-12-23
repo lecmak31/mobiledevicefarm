@@ -1,50 +1,50 @@
-# Chudy kanał wejścia iOS (Fast Input) — dodatek do WebDriverAgent
+# Thin iOS input channel (Fast Input) - an add-on to WebDriverAgent
 
-Nasze „chude WDA": **nie** przepisujemy WebDriverAgent od zera, tylko forkujemy
-oficjalny **appium/WebDriverAgent** i doklejamy mały binarny kanał wejścia dla
-**gorącej ścieżki** (tap / swipe / long-press). Reszta WDA (HTTP) zostaje do
-**zimnej ścieżki**: uruchamianie apek, drzewo elementów/inspektor, zrzut ekranu,
-orientacja — tam opóźnienie nie ma znaczenia.
+Our "thin WDA": we do **not** rewrite WebDriverAgent from scratch; instead we fork
+the official **appium/WebDriverAgent** and bolt on a small binary input channel for
+the **hot path** (tap / swipe / long-press). The rest of WDA (HTTP) stays for the
+**cold path**: launching apps, the element tree/inspector, screenshots,
+orientation - latency doesn't matter there.
 
-Dlaczego tak: opóźnienie, które chcemy zabić, siedzi w warstwie HTTP/JSON WDA +
-oczekiwaniu na „quiescence". Nasz kanał to omija — trwałe gniazdo TCP + binarny
-protokół + **to samo prywatne API zdarzeń**, które WDA już linkuje
+Why this way: the latency we want to kill lives in WDA's HTTP/JSON layer +
+waiting for "quiescence". Our channel bypasses that - a persistent TCP socket + a binary
+protocol + **the same private event API** that WDA already links
 (`XCPointerEventPath` + `XCSynthesizedEventRecord` +
-`-[XCUIDevice eventSynthesizer]`). Zysk na opóźnieniu bez własnego, nowego
-prywatnego API i bez przejmowania utrzymania przy nowych iOS (to zostaje po
-stronie forka WDA).
+`-[XCUIDevice eventSynthesizer]`). A latency gain without our own new
+private API and without taking over maintenance for new iOS versions (that stays on
+the WDA fork's side).
 
-> **Podgląd ekranu to osobna warstwa** — nie ten dodatek. Obraz na żywo idzie
-> przechwytem H.264 z iPhone'a po USB (na Macu natywnie przez CoreMediaIO;
-> alternatywa: QVH). Patrz `notes/pl/ios-support.md` §4. Ten pakiet dotyczy tylko
-> **wejścia**.
+> **Screen preview is a separate layer** - not this add-on. The live image comes
+> from H.264 capture from the iPhone over USB (natively on the Mac via CoreMediaIO;
+> alternative: QVH), described in the iOS design notes kept outside the repository.
+> This package is only about **input**.
 
-## Status: v0, do zbudowania i zmierzenia
+## Status: v0, to be built and measured
 
-- **Kod** — kompletny szkielet gorącej ścieżki: TAP, SWIPE, PRESS, TEXT,
-  BUTTON(home), INFO + host-side klient.
-- **Zweryfikowane z kodu WDA** — symbole i recepta syntezowania zdarzeń pochodzą
-  wprost z appium/WebDriverAgent (te same wywołania).
-- **NIEzweryfikowane na urządzeniu** — nic z tego nie było u nas skompilowane ani
-  uruchomione (brak Maca w środowisku, w którym powstało). Pierwszy build i
-  pomiary robisz Ty; niżej dokładnie jak.
-- **Jeszcze nie zrobione** (kolejne kroki po udanym v0): DOWN/MOVE/UP na żywo
-  (płynny drag przez stan trwały zdarzenia — eksperymentalne, patrz
-  `PROTOCOL.md`), klawisze Volume/Lock (brak publicznego API), orientacja z hosta.
+- **Code** - a complete skeleton of the hot path: TAP, SWIPE, PRESS, TEXT,
+  BUTTON(home), INFO + a host-side client.
+- **Verified against WDA code** - the symbols and the event synthesis recipe come
+  straight from appium/WebDriverAgent (the same calls).
+- **NOT verified on a device** - none of this has been compiled or
+  run on our side (no Mac in the environment where it was written). You do the first build and
+  measurements; exactly how is described below.
+- **Not done yet** (next steps after a successful v0): live DOWN/MOVE/UP
+  (smooth drag via persistent event state - experimental, see
+  `PROTOCOL.md`), Volume/Lock keys (no public API), orientation from the host.
 
-## Zawartość
+## Contents
 
 ```
 packages/ios-agent/
-  README.md                          — ten plik
-  PROTOCOL.md                        — binarny protokół (host ↔ agent)
+  README.md                          - this file
+  PROTOCOL.md                        - binary protocol (host ↔ agent)
   WebDriverAgentLib/
-    FBFastInputServer.h/.m           — dodatek do wrzucenia do forka WDA
+    FBFastInputServer.h/.m           - add-on to drop into the WDA fork
   host/
-    thin-input-client.mjs            — klient providera (WejscieBackend) + smoke-test
+    thin-input-client.mjs            - provider client (WejscieBackend) + smoke test
 ```
 
-## Krok po kroku
+## Step by step
 
 ### 1. Fork WDA
 
@@ -53,25 +53,25 @@ gh repo fork appium/WebDriverAgent --clone
 cd WebDriverAgent
 ```
 
-### 2. Wrzuć dodatek do targetu WebDriverAgentLib
+### 2. Add the add-on to the WebDriverAgentLib target
 
-Skopiuj oba pliki do źródeł biblioteki forka i dodaj je do targetu
-`WebDriverAgentLib` w Xcode (przeciągnij do projektu albo dodaj w
-„Build Phases → Compile Sources"):
+Copy both files into the fork's library sources and add them to the
+`WebDriverAgentLib` target in Xcode (drag them into the project or add them under
+"Build Phases → Compile Sources"):
 
 ```bash
 cp packages/ios-agent/WebDriverAgentLib/FBFastInputServer.{h,m} \
    WebDriverAgent/WebDriverAgentLib/
 ```
 
-Plik jest **samowystarczalny** — deklaruje prywatne API lokalnie, więc nie zależy
-od ścieżek nagłówków forka.
+The file is **self-contained** - it declares the private API locally, so it doesn't depend
+on the fork's header paths.
 
-### 3. Wystartuj serwer przy rozruchu WDA
+### 3. Start the server when WDA boots
 
-Dołóż **jedną linię** tam, gdzie WDA startuje swój serwer HTTP — np. w
-`WebDriverAgentLib/Routing/FBWebServer.m` w `-startServing`, albo w metodzie
-runnera `UITestingUITests`:
+Add **one line** where WDA starts its HTTP server - e.g. in
+`WebDriverAgentLib/Routing/FBWebServer.m` in `-startServing`, or in the
+`UITestingUITests` runner method:
 
 ```objc
 #import "FBFastInputServer.h"
@@ -79,36 +79,36 @@ runnera `UITestingUITests`:
 [[FBFastInputServer sharedServer] startOnPort:8300 error:nil];
 ```
 
-Serwer żyje w tym samym procesie XCTest co WDA, więc `-[XCUIDevice
-eventSynthesizer]` działa w tym samym kontekście.
+The server lives in the same XCTest process as WDA, so `-[XCUIDevice
+eventSynthesizer]` works in the same context.
 
-### 4. Zbuduj i podpisz (Twój Mac + konto)
+### 4. Build and sign (your Mac + account)
 
 ```bash
 xcodebuild build-for-testing \
   -project WebDriverAgent.xcodeproj \
   -scheme WebDriverAgentRunner \
-  -destination 'id=<UDID_TELEFONU>' \
+  -destination 'id=<PHONE_UDID>' \
   -allowProvisioningUpdates \
-  DEVELOPMENT_TEAM=<TWÓJ_TEAM_ID>
+  DEVELOPMENT_TEAM=<YOUR_TEAM_ID>
 ```
 
-Podpisy: automatyczne zarządzanie + Twój Development Team (konto deweloperskie →
-profil roczny; darmowe Apple ID → 7 dni). Bundle id musi być zaakceptowany dla
-konta.
+Signing: automatic management + your Development Team (developer account →
+a one-year profile; free Apple ID → 7 days). The bundle id must be accepted for the
+account.
 
-### 5. Uruchom agenta (bez xcodebuild przy starcie)
+### 5. Run the agent (without xcodebuild at startup)
 
-W farmie pre-instalujemy WDA i uruchamiamy go szybko przez go-ios (pomijamy
-~15 s narzutu `xcodebuild`). iOS 17+ wymaga tunelu:
+In the farm we pre-install WDA and start it quickly via go-ios (skipping
+the ~15 s `xcodebuild` overhead). iOS 17+ requires a tunnel:
 
 ```bash
-sudo ios tunnel start                       # iOS 17+, jako usługa/root
-ios runwda --udid=<UDID>                     # uruchamia WDA (i nasz serwer)
-ios forward 8300 8300 --udid=<UDID>          # host:8300 → telefon:8300
+sudo ios tunnel start                       # iOS 17+, as a service/root
+ios runwda --udid=<UDID>                     # starts WDA (and our server)
+ios forward 8300 8300 --udid=<UDID>          # host:8300 → phone:8300
 ```
 
-### 6. Pierwszy test — „czy w ogóle wstrzykuje"
+### 6. First test - "does it inject at all"
 
 ```bash
 node packages/ios-agent/host/thin-input-client.mjs info
@@ -116,40 +116,40 @@ node packages/ios-agent/host/thin-input-client.mjs tap 100 200
 node packages/ios-agent/host/thin-input-client.mjs swipe 200 600 200 200 300
 ```
 
-`info` powinno oddać rozmiar ekranu; `tap`/`swipe` — poruszyć ekranem telefonu.
-To jest bramka: jeśli to działa, technika jest potwierdzona i można mierzyć
-opóźnienie oraz rozbudowywać.
+`info` should return the screen size; `tap`/`swipe` should move the phone's screen.
+This is the gate: if it works, the technique is confirmed and you can measure
+latency and build on it.
 
-## Pomiar opóźnienia (sedno całej roboty)
+## Measuring latency (the point of the whole exercise)
 
-Zmierz to samo dwiema drogami i porównaj:
+Measure the same thing two ways and compare:
 
-1. **Nasz kanał**: `tap` przez `thin-input-client` → czas do reakcji na ekranie
-   (na nagraniu podglądu, licząc klatki).
-2. **Zwykłe WDA (HTTP)**: ten sam tap przez `POST /session/.../wda/tap` → czas do
-   reakcji.
+1. **Our channel**: `tap` via `thin-input-client` → time until the screen reacts
+   (on a preview recording, counting frames).
+2. **Plain WDA (HTTP)**: the same tap via `POST /session/.../wda/tap` → time until
+   the reaction.
 
-Różnica to zysk z ominięcia HTTP + quiescence. Uczciwie: „milisekundy" dotyczą
-**wstrzyknięcia na urządzeniu**. Odczuwalna pętla i tak jest zdominowana przez
-**wideo + sieć** (zdalny serwer = skok WAN) — dlatego najpierw dopnij szybki
-podgląd (CoreMediaIO), potem oceniaj czujność sterowania.
+The difference is the gain from bypassing HTTP + quiescence. To be fair: the "milliseconds" apply to
+**injection on the device**. The perceived loop is dominated anyway by
+**video + network** (remote server = a WAN hop) - which is why you should first get a fast
+preview working (CoreMediaIO), and only then judge how responsive the control is.
 
-## Gdy nie linkuje / nie działa
+## When it doesn't link / doesn't work
 
-- **Nieznane symbole `XCPointerEventPath`/`XCSynthesizedEventRecord`** przy
-  budowaniu → sygnatury drgnęły między wersjami Xcode. Porównaj z
-  `PrivateHeaders/XCTest/` w Twoim forku WDA i skoryguj deklaracje w
-  `FBFastInputServer.m` (są tam zebrane w jednym miejscu na górze).
-- **`eventSynthesizer` zwraca nil** → sprawdź, czy serwer startuje w procesie
-  runnera (nie w osobnym), po tym jak WDA już wstał.
-- **`tap` nic nie robi, brak błędu** → prawdopodobnie zła orientacja/punkty; na
-  v0 zakładamy portrait. Zweryfikuj `info` i mapowanie punktów.
-- **Połączenie odrzucone** → brak `ios forward` albo tunel iOS 17+ nie stoi.
+- **Unknown symbols `XCPointerEventPath`/`XCSynthesizedEventRecord`** when
+  building → the signatures shifted between Xcode versions. Compare with
+  `PrivateHeaders/XCTest/` in your WDA fork and fix the declarations in
+  `FBFastInputServer.m` (they are gathered in one place at the top).
+- **`eventSynthesizer` returns nil** → check that the server starts in the
+  runner process (not a separate one), after WDA is already up.
+- **`tap` does nothing, no error** → probably the wrong orientation/points; in
+  v0 we assume portrait. Verify `info` and the point mapping.
+- **Connection refused** → `ios forward` is missing or the iOS 17+ tunnel isn't up.
 
-## Integracja z providerem (później)
+## Integration with the provider (later)
 
-`host/thin-input-client.mjs` eksportuje `ThinInputClient` — to jest
-`WejscieBackend` z `notes/pl/ios-support.md` §5. Provider iOS trzyma jedną instancję
-na telefon (jeden worker = jedno połączenie), a front mapuje gesty myszy/dotyku na
-`tap`/`swipe`/`press` (współrzędne wideo → punkty ekranu przez `info`). Zimna
-ścieżka (drzewo elementów, launch, zrzut) idzie równolegle przez HTTP WDA.
+`host/thin-input-client.mjs` exports `ThinInputClient` - this is the
+`WejscieBackend` from the iOS design notes. The iOS provider keeps one instance
+per phone (one worker = one connection), and the front end maps mouse/touch gestures to
+`tap`/`swipe`/`press` (video coordinates → screen points via `info`). The cold
+path (element tree, launch, screenshot) runs in parallel over WDA's HTTP.

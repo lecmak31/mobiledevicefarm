@@ -1,69 +1,69 @@
-# Migracje bazy danych
+# Database migrations
 
-Źródłem prawdy jest `src/db/schema.ts`. Pliki w tym katalogu są z niego
-generowane i **commitowane** — to one, a nie schemat, są stosowane na bazie.
+The source of truth is `src/db/schema.ts`. The files in this directory are generated
+from it and **committed** - they, not the schema, are what gets applied to the database.
 
-## Codzienna praca
+## Day-to-day work
 
 ```bash
-# 1. zmieniasz src/db/schema.ts
-# 2. generujesz migrację
+# 1. change src/db/schema.ts
+# 2. generate a migration
 pnpm db:generate
-# 3. stosujesz ją lokalnie
+# 3. apply it locally
 pnpm db:migrate
-# 4. commitujesz ZARÓWNO schema.ts, JAK I powstałe pliki z migrations/
+# 4. commit BOTH schema.ts AND the resulting files in migrations/
 ```
 
-Wygenerowanych plików nie edytuje się ręcznie po zacommitowaniu — hash treści
-trafia do tabeli śledzącej, więc zmiana pliku, który gdzieś już zastosowano,
-rozjeżdża bazy między środowiskami.
+Generated files are not edited by hand once committed - the content hash
+goes into the tracking table, so changing a file that has already been applied somewhere
+makes databases diverge between environments.
 
-## Komendy
+## Commands
 
-| komenda | co robi |
+| command | what it does |
 |---|---|
-| `pnpm db:generate` | tworzy migrację z różnicy między `schema.ts` a ostatnią migracją |
-| `pnpm db:migrate` | stosuje niezastosowane migracje (krok wdrożeniowy) |
-| `pnpm db:drift` | sprawdza, czy `schema.ts` zgadza się z migracjami — **do CI** |
-| `pnpm db:check` | sprawdza spójność samych plików migracji |
-| `pnpm db:baseline` | **jednorazowo**, patrz niżej |
+| `pnpm db:generate` | creates a migration from the difference between `schema.ts` and the latest migration |
+| `pnpm db:migrate` | applies pending migrations (deployment step) |
+| `pnpm db:drift` | checks whether `schema.ts` matches the migrations - **for CI** |
+| `pnpm db:check` | checks the consistency of the migration files themselves |
+| `pnpm db:baseline` | **one-off**, see below |
 
-`db:push` został celowo usunięty. Wygodny w dewelopmencie, ale omija migracje —
-baza po `push` różni się od bazy zbudowanej migracjami i nikt tego nie widzi.
+`db:push` was removed on purpose. It is convenient in development, but it bypasses migrations -
+a database after `push` differs from a database built with migrations, and nobody notices.
 
-## Istniejące bazy sprzed migracji
+## Existing databases from before migrations
 
-Projekt do marca 2026 utrzymywał schemat wyłącznie przez `drizzle-kit push`.
-Na takich bazach tabele istnieją, ale drizzle nie ma o nich żadnego wpisu —
-`db:migrate` próbowałby wykonać `CREATE TABLE` na istniejących tabelach i padł.
+Until March 2026 the project maintained the schema solely via `drizzle-kit push`.
+On such databases the tables exist, but drizzle has no record of them -
+`db:migrate` would try to run `CREATE TABLE` on existing tables and fail.
 
-Dla każdej takiej bazy **jeden raz**:
+For each such database, **once**:
 
 ```bash
-pnpm db:baseline   # oznacza obecne migracje jako zastosowane, nie rusza danych
-pnpm db:migrate    # od teraz normalny tryb
+pnpm db:baseline   # marks current migrations as applied, does not touch data
+pnpm db:migrate    # normal mode from now on
 ```
 
-`db:baseline` jest idempotentny i sam nic nie zepsuje: na bazie już śledzonej
-i na bazie pustej nie robi nic.
+`db:baseline` is idempotent and cannot break anything on its own: on an already tracked
+database and on an empty database it does nothing.
 
-Nie jest częścią `db:migrate` świadomie. Gdyby wołał się automatycznie,
-wdrożenie kodu z zaległą migracją na starą bazę oznaczyłoby tę migrację jako
-wykonaną, choć nikt by jej nie zastosował — i rozjazd zostałby zamaskowany
-na zawsze. Z tego samego powodu `db:baseline` **odmawia** działania, gdy migracji
-jest więcej niż jedna, a baza nie ma żadnego wpisu; wymusza wtedy świadomą
-decyzję przez `MDF_BASELINE_ALLOW_MULTIPLE=1`.
+It is deliberately not part of `db:migrate`. If it ran automatically,
+deploying code with a pending migration to an old database would mark that migration as
+executed even though nobody had applied it - and the divergence would be masked
+forever. For the same reason `db:baseline` **refuses** to run when there is more than
+one migration and the database has no record at all; it then requires a deliberate
+decision via `MDF_BASELINE_ALLOW_MULTIPLE=1`.
 
-## Wdrożenie
+## Deployment
 
-`db:migrate` jest osobnym krokiem przed startem aplikacji, celowo nie częścią
-`buildApp()`. Przy kilku instancjach serwera każda migrowałaby równolegle.
-Jeden jawny krok daje się zalogować i zatrzymać, gdy padnie.
+`db:migrate` is a separate step before the application starts, deliberately not part of
+`buildApp()`. With several server instances, each would migrate in parallel.
+A single explicit step can be logged and stopped when it fails.
 
-## Co pilnuje, żeby to nie zgniło
+## What keeps this from rotting
 
-- `pnpm db:drift` — wywala build, gdy ktoś zmieni `schema.ts` bez wygenerowania
-  migracji. **Powinien stać w CI**; bez niego migracje po kilku miesiącach
-  przestają odpowiadać schematowi, a wygląda, że wszystko gra.
-- `tests/migrations.test.ts` — buduje pustą bazę wyłącznie migracjami
-  i sprawdza tabele, kolumny, klucze obce oraz idempotencję ponownego przebiegu.
+- `pnpm db:drift` - fails the build when someone changes `schema.ts` without generating
+  a migration. **It should be in CI**; without it, after a few months the migrations
+  stop matching the schema, while everything looks fine.
+- `tests/migrations.test.ts` - builds an empty database using migrations only
+  and checks tables, columns, foreign keys and the idempotency of a repeated run.
