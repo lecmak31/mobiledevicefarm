@@ -1,0 +1,53 @@
+# The same gate as before a local commit (`pnpm check`): lint, typecheck,
+# build, schema drift, migration safety, unit tests and ops tests.
+# Hardware suites (e2e, gui-tests) need a live farm with phones and stay manual.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      # Server tests build their own `<db>_test` database with migrations.
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: mdf
+          POSTGRES_PASSWORD: mdf_secret
+          POSTGRES_DB: mobiledevicefarm
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U mdf" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+    env:
+      DATABASE_URL: postgresql://mdf:mdf_secret@localhost:5433/mobiledevicefarm
+      REDIS_URL: redis://localhost:6379
+    steps:
+      # Full history with tags: the ops tests check every release tag has a
+      # CHANGELOG entry.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check

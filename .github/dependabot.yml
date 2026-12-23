@@ -1,0 +1,20 @@
+# Weekly update PRs, grouped so they arrive as a few PRs instead of dozens.
+# Security fixes come separately and right away (Dependabot security updates,
+# enabled in the repository settings).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
