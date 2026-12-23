@@ -132,13 +132,14 @@ is added there.
 - **All code in English.** In **English**: identifiers (functions, methods,
   variables, parameters, types/interfaces and their fields, internal object keys),
   wire contract keys (HTTP/pub-sub/JSON columns in the DB), i18n **keys**,
-  **comments** and developer messages (logger/console/`Error`, CLI texts in `ops`).
+  **comments**, developer messages (logger/console/`Error`, CLI texts in `ops`)
+  and **commit messages** (conventional commits with an English description:
+  `feat(web): booking calendar with a grid`; older history is in Polish).
   Only these stay in **Polish**: documentation in `docs/` (English translations
-  live in `docs/en/`; README, SECURITY and AGENTS files are English, with
-  `README.pl.md` and `SECURITY.pl.md` as the Polish versions), UI texts and
-  translation **values** (`pl.ts` is the app's Polish locale), and commit messages
-  (conventional commits with a Polish description: `feat(web): kalendarz
-  rezerwacji z kratką`). Some **file names** stayed Polish (`adresy.test.ts`,
+  live in `docs/en/`; README, SECURITY, THIRD-PARTY-NOTICES and AGENTS files are
+  English, with `README.pl.md`, `SECURITY.pl.md` and `THIRD-PARTY-NOTICES.pl.md`
+  as the Polish versions), UI texts and translation **values** (`pl.ts` is the
+  app's Polish locale). Some **file names** stayed Polish (`adresy.test.ts`,
   `uprawnienia-tras.test.ts`, `scenariusze/`, `motyw.test.ts`) — they weren't
   migrated; a new file preferably in English, but follow the directory's style.
 - **A comment says "why" — in English and concisely.** The dominant style, worth
