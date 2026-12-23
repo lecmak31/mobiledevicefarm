@@ -132,7 +132,7 @@ is added there.
 - **All code in English.** In **English**: identifiers (functions, methods,
   variables, parameters, types/interfaces and their fields, internal object keys),
   wire contract keys (HTTP/pub-sub/JSON columns in the DB), i18n **keys**,
-  **comments**, developer messages (logger/console/`Error`, CLI texts in `ops`)
+  **comments**, developer messages (logger/console/`Error`, CLI texts in `ops`),
   **test titles** (`describe`/`it`/`test`; Polish UI strings and
   bilingual regexes inside assertions stay, they are test data)
   and **commit messages** (conventional commits with an English description:
