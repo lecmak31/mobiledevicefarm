@@ -7,6 +7,17 @@ the commit messages; here what counts is what you see in operation.
 Format: newest first. The whole farm has one version, because all parts deploy
 together.
 
+## Unreleased
+
+- **Security:** the Android provider no longer passes user- or phone-supplied
+  values through a shell. Removing a port forward/reverse, pulling/pushing files
+  and opening DevTools ran `adb` via `/bin/sh`, so a crafted spec, file path or a
+  DevTools socket name chosen by an app could run commands on the farm machine.
+  Forward/reverse specs are validated (`tcp:<port>`, `localabstract:<name>`,
+  `jdwp:<pid>`), and a reverse can no longer point the phone at the farm
+  machine's own services (adb server, Postgres, Redis, the provider APIs).
+  Uploaded file names can't escape the temp directory.
+
 ## v0.7.2 — 2026-11-13
 
 - The DevTools tab gets a **"Full DevTools"** button: the real Chrome DevTools

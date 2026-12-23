@@ -8,6 +8,7 @@ import pino from 'pino';
 import type { DeviceTracker } from './tracker.js';
 import type { DeviceWorker } from './worker.js';
 import { executeShell } from './android/shell.js';
+import { adb, isDeviceSpec, isHostSpec, shellQuote } from './android/adb-args.js';
 import { installApk } from './android/install.js';
 import { getLogcatSnapshot } from './android/logcat.js';
 import { takeScreenshot, rebootDevice } from './android/screenshot.js';
@@ -858,11 +859,12 @@ export async function startProviderApi(options: ProviderApiOptions) {
     async (request, reply) => {
       const query = request.query as { path?: string };
       if (!query.path) return reply.status(400).send({ error: 'path is required' });
+      // Absolute only: a path starting with `-` would be read by adb as an option.
+      if (!query.path.startsWith('/')) return reply.status(400).send({ error: 'path must be absolute' });
 
-      const { execSync } = await import('node:child_process');
-      const tmpPath = `/tmp/mdf-pull-${Date.now()}-${path.basename(query.path)}`;
+      const tmpPath = path.join(os.tmpdir(), `mdf-pull-${Date.now()}-${path.basename(query.path)}`);
       try {
-        execSync(`adb -s ${request.params.serial} pull "${query.path}" "${tmpPath}"`, { stdio: 'pipe' });
+        adb(request.params.serial, 'pull', query.path, tmpPath);
         const stream = fs.createReadStream(tmpPath);
         reply.header('Content-Disposition', `attachment; filename="${path.basename(query.path)}"`);
         return reply.send(stream);
@@ -878,11 +880,14 @@ export async function startProviderApi(options: ProviderApiOptions) {
     async (request, reply) => {
       const query = request.query as { path?: string };
       if (!query.path) return reply.status(400).send({ error: 'path query param is required' });
+      if (!query.path.startsWith('/')) return reply.status(400).send({ error: 'path must be absolute' });
 
       const file = await request.file();
       if (!file) return reply.status(400).send({ error: 'File is required' });
 
-      const tmpPath = path.join(os.tmpdir(), `mdf-push-${Date.now()}-${file.filename}`);
+      // basename: an uploaded name like `../../x` must not escape the temp dir.
+      const filename = path.basename(file.filename);
+      const tmpPath = path.join(os.tmpdir(), `mdf-push-${Date.now()}-${filename}`);
       const writeStream = fs.createWriteStream(tmpPath);
       await new Promise<void>((resolve, reject) => {
         file.file.pipe(writeStream);
@@ -891,9 +896,8 @@ export async function startProviderApi(options: ProviderApiOptions) {
       });
 
       try {
-        const { execSync } = await import('node:child_process');
-        execSync(`adb -s ${request.params.serial} push "${tmpPath}" "${query.path}/${file.filename}"`, { stdio: 'pipe' });
-        return reply.send({ message: `Uploaded ${file.filename}` });
+        adb(request.params.serial, 'push', tmpPath, `${query.path}/${filename}`);
+        return reply.send({ message: `Uploaded ${filename}` });
       } catch {
         return reply.status(500).send({ error: 'Failed to push file' });
       } finally {
@@ -908,7 +912,7 @@ export async function startProviderApi(options: ProviderApiOptions) {
     async (request, reply) => {
       const { path: filePath } = request.body as { path?: string };
       if (!filePath) return reply.status(400).send({ error: 'path is required' });
-      await executeShell(tracker, request.params.serial, `rm -rf "${filePath}"`);
+      await executeShell(tracker, request.params.serial, `rm -rf ${shellQuote(filePath)}`);
       return reply.send({ message: `Deleted ${filePath}` });
     }
   );
@@ -931,6 +935,9 @@ export async function startProviderApi(options: ProviderApiOptions) {
       if (!local || !remote) {
         return reply.status(400).send({ error: 'local and remote are required (e.g. "tcp:8080")' });
       }
+      if (!isHostSpec(local) || !isDeviceSpec(remote)) {
+        return reply.status(400).send({ error: 'local must be tcp:<port> outside the farm\'s own ports; remote tcp:<port>, localabstract:<name> or jdwp:<pid>' });
+      }
       const device = tracker.getAdbClient().getDevice(request.params.serial);
       await device.forward(local, remote);
       return reply.send({ message: `Forward created: ${local} → ${remote}` });
@@ -945,8 +952,8 @@ export async function startProviderApi(options: ProviderApiOptions) {
       if (!local) {
         return reply.status(400).send({ error: 'local is required (e.g. "tcp:8080")' });
       }
-      const { execSync } = await import('node:child_process');
-      execSync(`adb -s ${request.params.serial} forward --remove ${local}`, { stdio: 'pipe' });
+      if (!isHostSpec(local)) return reply.status(400).send({ error: 'local must be tcp:<port>' });
+      adb(request.params.serial, 'forward', '--remove', local);
       return reply.send({ message: `Forward removed: ${local}` });
     }
   );
@@ -969,6 +976,11 @@ export async function startProviderApi(options: ProviderApiOptions) {
       if (!remote || !local) {
         return reply.status(400).send({ error: 'remote and local are required (e.g. "tcp:8080")' });
       }
+      // local is a port on THIS machine the phone gets to reach: never the adb
+      // server, the database or the farm's own login-less services.
+      if (!isDeviceSpec(remote) || !isHostSpec(local)) {
+        return reply.status(400).send({ error: 'remote must be tcp:<port> or localabstract:<name>; local tcp:<port> outside the farm\'s own ports' });
+      }
       const device = tracker.getAdbClient().getDevice(request.params.serial);
       await device.reverse(remote, local);
       return reply.send({ message: `Reverse created: device:${remote} → ${local}` });
@@ -983,8 +995,8 @@ export async function startProviderApi(options: ProviderApiOptions) {
       if (!remote) {
         return reply.status(400).send({ error: 'remote is required (e.g. "tcp:8080")' });
       }
-      const { execSync } = await import('node:child_process');
-      execSync(`adb -s ${request.params.serial} reverse --remove ${remote}`, { stdio: 'pipe' });
+      if (!isDeviceSpec(remote)) return reply.status(400).send({ error: 'remote must be tcp:<port> or localabstract:<name>' });
+      adb(request.params.serial, 'reverse', '--remove', remote);
       return reply.send({ message: `Reverse removed: ${remote}` });
     }
   );
@@ -1566,11 +1578,10 @@ export async function startProviderApi(options: ProviderApiOptions) {
       }
 
       // Pull file from device
-      const { execSync } = await import('node:child_process');
-      const localPath = `/tmp/mdf-record-${serial}-${Date.now()}.mp4`;
+      const localPath = path.join(os.tmpdir(), `mdf-record-${serial}-${Date.now()}.mp4`);
       try {
-        execSync(`adb -s ${serial} pull ${filePath} ${localPath}`, { stdio: 'pipe' });
-        execSync(`adb -s ${serial} shell rm ${filePath}`, { stdio: 'pipe' });
+        adb(serial, 'pull', filePath, localPath);
+        adb(serial, 'shell', 'rm', shellQuote(filePath));
       } catch {
         return reply.status(500).send({ error: 'Failed to retrieve recording' });
       }

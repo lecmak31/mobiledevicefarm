@@ -1,4 +1,5 @@
 import net from 'node:net';
+import { adb, isSafeSocketName } from './adb-args.js';
 import { execSync } from 'node:child_process';
 import WebSocket from 'ws';
 import pino from 'pino';
@@ -168,7 +169,9 @@ async function listDevtoolsSockets(
   const names = new Set<string>();
   for (const line of unix.split('\n')) {
     const tok = line.trim().split(/\s+/).pop() ?? '';
-    if (tok.startsWith('@') && tok.includes('devtools_remote')) names.add(tok.slice(1));
+    // The name comes from an app on the phone — keep only plain names; it later
+    // reaches an adb argument and must not carry anything a shell would read.
+    if (tok.startsWith('@') && tok.includes('devtools_remote') && isSafeSocketName(tok.slice(1))) names.add(tok.slice(1));
   }
   if (names.size === 0) return [];
 
@@ -584,7 +587,7 @@ async function resolvePage(
     found[0];
 
   const port = await findFreePort();
-  execSync(`adb -s ${serial} forward tcp:${port} localabstract:${chosen.socket}`, { stdio: 'pipe' });
+  adb(serial, 'forward', `tcp:${port}`, `localabstract:${chosen.socket}`);
 
   try {
     let targets: CdpTarget[];
