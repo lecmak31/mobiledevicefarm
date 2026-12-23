@@ -36,20 +36,20 @@ describe('POST /devices/:serial/open-url', () => {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
 
-  it('adres z apostrofem trafia do am start jako jeden zacytowany argument', async () => {
+  it('a URL with an apostrophe reaches am start as one quoted argument', async () => {
     const res = await post({ url: "https://x.pl/?q=it's;reboot" });
     expect(res.status).toBe(200);
     expect(shell.commands).toEqual(["am start -a android.intent.action.VIEW -d 'https://x.pl/?q=it'\\''s;reboot'"]);
   });
 
-  it('nic na telefonie nie otworzy adresu — 422 url_not_handled', async () => {
+  it('nothing on the phone can open the URL - 422 url_not_handled', async () => {
     shell.output = 'Error: Activity not started, unable to resolve Intent { dat=myapp://x }\n';
     const res = await post({ url: 'myapp://x' });
     expect(res.status).toBe(422);
     expect((await res.json()).code).toBe('url_not_handled');
   });
 
-  it('bez adresu albo bez ciała — 400, nie 500, i nic nie idzie na telefon', async () => {
+  it('no URL or no body - 400, not 500, and nothing goes to the phone', async () => {
     for (const body of [undefined, {}, { url: 42 }]) {
       const res = await post(body);
       expect(res.status, JSON.stringify(body)).toBe(400);

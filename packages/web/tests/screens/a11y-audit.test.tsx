@@ -44,7 +44,7 @@ const RESULT = {
   ],
 };
 
-describe('Zakładka audytu dostępności', () => {
+describe('Accessibility audit tab', () => {
   beforeEach(() => {
     api.a11yAudit.mockReset();
     api.a11yAuditScale.mockReset();
@@ -57,7 +57,7 @@ describe('Zakładka audytu dostępności', () => {
     await waitFor(() => expect(api.a11yAudit).toHaveBeenCalledWith('SERIAL1'));
   }
 
-  it('wymienia, co wchodzi w skład badania (bez uruchamiania)', () => {
+  it('lists what the check covers (without running it)', () => {
     renderScreen(<AccessibilityAudit serial="SERIAL1" />);
     expect(
       screen.getByText(/what this check covers|co wchodzi w skład badania/i)
@@ -67,7 +67,7 @@ describe('Zakładka audytu dostępności', () => {
     expect(screen.getByText(/contentDescription/i)).toBeInTheDocument();
   });
 
-  it('rysuje obrys każdego naruszenia w układzie współrzędnych zrzutu', async () => {
+  it("draws an outline of each violation in the screenshot's coordinates", async () => {
     await checkScreen();
 
     // `viewBox` in the phone's resolution: scaling the image to the panel width
@@ -81,7 +81,7 @@ describe('Zakładka audytu dostępności', () => {
     expect(outlines[0].getAttribute('width')).toBe('174');
   });
 
-  it('wskazanie naruszenia na liście podświetla je na zrzucie', async () => {
+  it('pointing at a violation in the list highlights it on the screenshot', async () => {
     await checkScreen();
     const outline = () => document.querySelectorAll('svg rect')[1];
     expect(outline().getAttribute('fill')).toBe('none');
@@ -91,7 +91,7 @@ describe('Zakładka audytu dostępności', () => {
     expect(outline().getAttribute('stroke-width')).toBe('10');
   });
 
-  it('kliknięcie obrysu działa w drugą stronę', async () => {
+  it('clicking an outline works the other way round', async () => {
     await checkScreen();
     const outlines = document.querySelectorAll('svg rect');
     await userEvent.click(outlines[0]);
@@ -103,7 +103,7 @@ describe('Zakładka audytu dostępności', () => {
    * The engine (shared, runs on the provider) writes its sentences in Polish; the
    * EN UI showed them untranslated. With `params` the UI builds the sentence itself.
    */
-  it('opis naruszenia jest w języku interfejsu, nie w języku silnika', async () => {
+  it("the violation description is in the UI language, not the engine's language", async () => {
     api.a11yAudit.mockResolvedValue({
       ...RESULT,
       violations: [
@@ -127,18 +127,18 @@ describe('Zakładka audytu dostępności', () => {
     expect(screen.getByText('Cel dotykowy 40×40 dp, poniżej zalecanych 48×48 dp.')).toBeInTheDocument();
   });
 
-  it('mówi, ile sprawdzono, żeby liczba naruszeń coś znaczyła', async () => {
+  it('says how many were checked, so the violation count means something', async () => {
     await checkScreen();
     expect(screen.getByText(/94/)).toBeInTheDocument();
   });
 
-  it('pusty wynik to informacja, a nie milczenie', async () => {
+  it('an empty result is information, not silence', async () => {
     api.a11yAudit.mockResolvedValue({ ...RESULT, violations: [] });
     await checkScreen();
     expect(screen.getByText(/nothing found|nic nie znaleziono/i)).toBeInTheDocument();
   });
 
-  it('zero elementów to „nie dało się odczytać", a nie „czysto"', async () => {
+  it('zero elements means "could not read", not "clean"', async () => {
     // A protected screen (FLAG_SECURE) or an app without a tree gives zero nodes.
     // "Nothing found" would be false — the audit had nothing to check.
     api.a11yAudit.mockResolvedValue({ ...RESULT, violations: [], elementsChecked: 0 });
@@ -149,19 +149,19 @@ describe('Zakładka audytu dostępności', () => {
     expect(screen.queryByText(/nothing found|nic nie znaleziono/i)).not.toBeInTheDocument();
   });
 
-  it('pokazuje, w którą apkę pierwszoplanową celował audyt', async () => {
+  it('shows which foreground app the audit targeted', async () => {
     api.a11yAudit.mockResolvedValue({ ...RESULT, pkg: 'com.example.shop' });
     await checkScreen();
     expect(screen.getByText(/com\.example\.shop/)).toBeInTheDocument();
   });
 
-  it('nieudane sprawdzenie mówi o sobie zamiast zostawiać stary wynik', async () => {
+  it('a failed check reports itself instead of leaving the old result', async () => {
     api.a11yAudit.mockRejectedValue(new Error('brak łączności'));
     await checkScreen();
     expect(screen.getByText(/could not be checked|nie udało się sprawdzić/i)).toBeInTheDocument();
   });
 
-  it('bez zrzutu pokazuje samą listę, zamiast odmawiać całości', async () => {
+  it('without a screenshot shows the list alone instead of refusing everything', async () => {
     // The screenshot can fail on a busy phone — the view-tree results are still
     // valid then and worth showing.
     api.a11yAudit.mockResolvedValue({ ...RESULT, screenshot: null, withContrast: false });
@@ -177,7 +177,7 @@ describe('Zakładka audytu dostępności', () => {
    * too were seen by the tester in the first pass, and mixing both lists would make
    * them guess what the larger font actually broke.
    */
-  it('po sprawdzeniu przy 200% pokazuje tylko nowe naruszenia', async () => {
+  it('after a check at 200% shows only the new violations', async () => {
     api.a11yAuditScale.mockResolvedValue({
       scaleBefore: 1,
       scaleAfter: 2,

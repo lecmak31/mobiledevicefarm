@@ -140,7 +140,7 @@ test.describe('Farm settings', () => {
       await page.waitForTimeout(800);
       await expectNoPolish(page, data);
     }
-    // The audit log shows raw details users and the server produced — UI strings only.
+    // The audit log shows raw details users and the server produced - UI strings only.
     await open(page, '/audit');
     await page.waitForTimeout(800);
     await expectNoPolish(page, data, { diacritics: false });

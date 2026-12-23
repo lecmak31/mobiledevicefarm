@@ -38,16 +38,16 @@ const LEGACY_HASHES: [label: string, hash: string][] = [
   ],
 ];
 
-describe('Hashowanie haseł — zgodność wsteczna', () => {
-  it.each(LEGACY_HASHES)('weryfikuje hash z %s', async (_label, hash) => {
+describe('Password hashing - backward compatibility', () => {
+  it.each(LEGACY_HASHES)('verifies a hash from %s', async (_label, hash) => {
     expect(await verifyPassword(hash, KNOWN_PASSWORD)).toBe(true);
   });
 
-  it.each(LEGACY_HASHES)('odrzuca błędne hasło dla hasha z %s', async (_label, hash) => {
+  it.each(LEGACY_HASHES)('rejects a wrong password for a hash from %s', async (_label, hash) => {
     expect(await verifyPassword(hash, 'zupelnie-inne')).toBe(false);
   });
 
-  it('nadal produkuje hashe argon2id z zadanymi parametrami', async () => {
+  it('still produces argon2id hashes with the given parameters', async () => {
     const hash = await hashPassword(KNOWN_PASSWORD);
     const [, algo, version, params] = hash.split('$');
 
@@ -58,13 +58,13 @@ describe('Hashowanie haseł — zgodność wsteczna', () => {
     expect(params.split(',').sort()).toEqual(['m=65536', 'p=4', 't=3']);
   });
 
-  it('weryfikuje własny świeży hash', async () => {
+  it('verifies its own fresh hash', async () => {
     const hash = await hashPassword(KNOWN_PASSWORD);
     expect(await verifyPassword(hash, KNOWN_PASSWORD)).toBe(true);
     expect(await verifyPassword(hash, KNOWN_PASSWORD + 'x')).toBe(false);
   });
 
-  it('daje różne hashe dla tego samego hasła (sól)', async () => {
+  it('gives different hashes for the same password (salt)', async () => {
     const [a, b] = await Promise.all([
       hashPassword(KNOWN_PASSWORD),
       hashPassword(KNOWN_PASSWORD),

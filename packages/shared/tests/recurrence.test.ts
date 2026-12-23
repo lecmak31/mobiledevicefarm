@@ -28,8 +28,8 @@ function rule(over: Partial<RecurrenceRule> = {}): RecurrenceRule {
 const times = (occ: { startsAt: Date }[]) =>
   occ.map((o) => `${o.startsAt.getDate()}.${o.startsAt.getMonth() + 1} ${o.startsAt.getHours()}:00`);
 
-describe('wzorzec dzienny', () => {
-  it('generuje wystąpienie na każdy dzień włącznie z dniem końcowym', () => {
+describe('daily pattern', () => {
+  it('generates an occurrence for every day including the end day', () => {
     const occ = expandRecurrence(rule());
     expect(occ).toHaveLength(5);
     expect(times(occ)).toEqual([
@@ -41,7 +41,7 @@ describe('wzorzec dzienny', () => {
     ]);
   });
 
-  it('zachowuje długość każdego wystąpienia', () => {
+  it('keeps the duration of every occurrence', () => {
     const occ = expandRecurrence(rule());
     for (const o of occ) {
       expect(o.endsAt.getTime() - o.startsAt.getTime()).toBe(2 * 3_600_000);
@@ -49,8 +49,8 @@ describe('wzorzec dzienny', () => {
   });
 });
 
-describe('wzorzec dni robocze', () => {
-  it('pomija sobotę i niedzielę', () => {
+describe('weekdays pattern', () => {
+  it('skips Saturday and Sunday', () => {
     const occ = expandRecurrence(
       rule({ pattern: 'weekdays', until: at('2026-09-15T23:59:59') })
     );
@@ -66,7 +66,7 @@ describe('wzorzec dni robocze', () => {
     ]);
   });
 
-  it('nie kończy serii przedwcześnie na weekendzie', () => {
+  it('does not end the series early on a weekend', () => {
     // A series starting on Friday must skip the weekend, not stop.
     const occ = expandRecurrence(
       rule({
@@ -80,8 +80,8 @@ describe('wzorzec dni robocze', () => {
   });
 });
 
-describe('wzorzec tygodniowy', () => {
-  it('trzyma się tego samego dnia tygodnia', () => {
+describe('weekly pattern', () => {
+  it('sticks to the same weekday', () => {
     const occ = expandRecurrence(
       rule({ pattern: 'weekly', until: at('2026-10-05T23:59:59') })
     );
@@ -90,8 +90,8 @@ describe('wzorzec tygodniowy', () => {
   });
 });
 
-describe('zmiana czasu', () => {
-  it('utrzymuje godzinę lokalną przy przejściu na czas zimowy', () => {
+describe('DST change', () => {
+  it('keeps the local hour across the switch to winter time', () => {
     // In Poland the change falls on the night of 24/25 Oct 2026. If the next
     // occurrences were computed by adding 24h, a "daily at 9:00" series
     // would start landing at 8:00 after the change.
@@ -108,8 +108,8 @@ describe('zmiana czasu', () => {
     }
   });
 
-  it('utrzymuje godzinę lokalną przy przejściu na czas letni', () => {
-    // Zmiana w nocy 28/29 marca 2026.
+  it('keeps the local hour across the switch to summer time', () => {
+    // The change falls on the night of 28/29 March 2026.
     const occ = expandRecurrence(
       rule({
         startsAt: at('2026-03-27T09:00:00'),
@@ -121,7 +121,7 @@ describe('zmiana czasu', () => {
     for (const o of occ) expect(o.startsAt.getHours()).toBe(9);
   });
 
-  it('utrzymuje długość wystąpienia w dobie ze zmianą czasu', () => {
+  it('keeps the occurrence duration on a day with a DST change', () => {
     const occ = expandRecurrence(
       rule({
         startsAt: at('2026-10-24T09:00:00'),
@@ -135,22 +135,22 @@ describe('zmiana czasu', () => {
   });
 });
 
-describe('granice', () => {
-  it('zwraca jedno wystąpienie, gdy koniec przypada tego samego dnia', () => {
+describe('boundaries', () => {
+  it('returns one occurrence when the end falls on the same day', () => {
     expect(expandRecurrence(rule({ until: at('2026-09-07T23:59:59') }))).toHaveLength(1);
   });
 
-  it('nie zwraca nic, gdy koniec serii jest przed jej początkiem', () => {
+  it('returns nothing when the series end is before its start', () => {
     expect(expandRecurrence(rule({ until: at('2026-09-01T00:00:00') }))).toHaveLength(0);
   });
 
-  it('nie zwraca nic dla wystąpienia o zerowej długości', () => {
+  it('returns nothing for a zero-length occurrence', () => {
     expect(
       expandRecurrence(rule({ endsAt: at('2026-09-07T09:00:00') }))
     ).toHaveLength(0);
   });
 
-  it('nie przekracza limitu wystąpień mimo odległej daty końca', () => {
+  it('does not exceed the occurrence cap despite a distant end date', () => {
     // Without a cap, "daily for a year" would create 365 bookings in one
     // click - and as many rows to clean up after a mistake.
     const occ = expandRecurrence(rule({ until: at('2030-01-01T00:00:00') }));

@@ -18,7 +18,7 @@ import { users } from '../src/db/schema.js';
  * registrant sets the password, so there's nothing to force on first login,
  * and they don't choose the role.
  */
-describe('Rejestracja własnego konta', () => {
+describe('Self-service account registration', () => {
   let app: FastifyInstance;
 
   beforeAll(async () => {
@@ -41,20 +41,20 @@ describe('Rejestracja własnego konta', () => {
 
   const ACCOUNT = { email: 'anna@example.com', name: 'anna', password: 'MojeHaslo2026Dobre' };
 
-  it('zakłada konto bez tokenu i bez administratora', async () => {
+  it('creates an account without a token and without an admin', async () => {
     const res = await register(ACCOUNT);
     expect(res.statusCode).toBe(201);
     expect(JSON.parse(res.body).user.email).toBe(ACCOUNT.email);
   });
 
-  it('nie wymusza zmiany hasła, bo ustawił je sam zakładający', async () => {
+  it('does not force a password change, since the registrant set it themselves', async () => {
     await register(ACCOUNT);
     const [user] = await db.select().from(users).where(eq(users.email, ACCOUNT.email));
     expect(user.mustChangePassword).toBe(false);
     expect(user.role).toBe('tester');
   });
 
-  it('pozwala zalogować się nazwą albo adresem', async () => {
+  it('allows logging in with the name or the address', async () => {
     await register(ACCOUNT);
     // The user doesn't have to remember what they registered with.
     expect((await login({ login: 'anna', password: ACCOUNT.password })).statusCode).toBe(200);
@@ -63,7 +63,7 @@ describe('Rejestracja własnego konta', () => {
     ).toBe(200);
   });
 
-  it('starsze klienty dalej logują się polem `email`', async () => {
+  it('older clients still log in with the `email` field', async () => {
     // The route predates registration and scripts and tests call it — breaking
     // them along the way would be a change nobody asked for.
     await register(ACCOUNT);
@@ -72,12 +72,12 @@ describe('Rejestracja własnego konta', () => {
     ).toBe(200);
   });
 
-  it('nie wpuszcza z błędnym hasłem', async () => {
+  it('denies login with a wrong password', async () => {
     await register(ACCOUNT);
     expect((await login({ login: 'anna', password: 'zupelnieInne' })).statusCode).toBe(401);
   });
 
-  it('pilnuje, żeby adres i nazwa były wolne — i mówi które', async () => {
+  it('ensures the address and name are free - and says which one is taken', async () => {
     await register(ACCOUNT);
 
     const sameEmail = await register({ ...ACCOUNT, name: 'ania' });
@@ -91,7 +91,7 @@ describe('Rejestracja własnego konta', () => {
 
   // Same policy as admin-set passwords: signup is open by default and an account
   // means control over real phones.
-  it('wymaga hasła jak wszędzie: co najmniej 12 znaków i spoza listy popularnych', async () => {
+  it('requires a password like everywhere else: at least 12 characters and not on the common list', async () => {
     const short = await register({ ...ACCOUNT, password: 'osiemzn8' });
     expect(short.statusCode).toBe(400);
     expect(JSON.parse(short.body)).toMatchObject({ code: 'password_too_short', params: { minLength: 12 } });
@@ -99,7 +99,7 @@ describe('Rejestracja własnego konta', () => {
     expect((await register({ ...ACCOUNT, password: 'MojeHaslo2026Dobre' })).statusCode).toBe(201);
   });
 
-  it('odmawia, gdy administrator zamknął rejestrację', async () => {
+  it('refuses when an admin has closed registration', async () => {
     // The check has to live in the route, not in hiding the link: this route
     // can be called directly, with one command, without any browser.
     await createUser({ email: 'admin@example.com', name: 'admin', password: 'HasloTestowe2026Dobre' });
@@ -126,12 +126,12 @@ describe('Rejestracja własnego konta', () => {
     expect(info.signupOpen).toBe(false);
   });
 
-  it('domyślnie rejestracja jest otwarta', async () => {
+  it('registration is open by default', async () => {
     const info = JSON.parse((await app.inject({ method: 'GET', url: '/api/v1/public/info' })).body);
     expect(info.signupOpen).toBe(true);
   });
 
-  it('nie przyjmuje nazwy, której nie da się wpisać przy logowaniu', async () => {
+  it('does not accept a name that cannot be typed at login', async () => {
     // The name is used for login, so spaces and decorative characters make it
     // a riddle — especially from a phone keyboard.
     expect((await register({ ...ACCOUNT, name: 'anna kowalska' })).statusCode).toBe(400);

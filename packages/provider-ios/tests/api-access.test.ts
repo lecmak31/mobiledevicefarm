@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { allowedPeer } from '../src/api-access.js';
 
-/** The iOS provider API has no login — only the server (this machine) may call it. */
-describe('API providera iOS tylko dla tej maszyny', () => {
-  it('serwer z localhosta może wszystko', () => {
+/** The iOS provider API has no login - only the server (this machine) may call it. */
+describe('iOS provider API is for this machine only', () => {
+  it('the server on localhost may do everything', () => {
     expect(allowedPeer('127.0.0.1', 'POST', '/devices/U/openurl')).toBe(true);
     expect(allowedPeer('::ffff:127.0.0.1', 'POST', '/devices/U/install')).toBe(true);
   });
 
-  it('z sieci — żadnych poleceń ani artefaktów', () => {
+  it('from the network - no commands or artifacts', () => {
     for (const [method, url] of [
       ['POST', '/devices/U/openurl'],
       ['POST', '/devices/U/install?name=a.ipa'],
@@ -21,7 +21,7 @@ describe('API providera iOS tylko dla tej maszyny', () => {
     }
   });
 
-  it('podgląd MJPEG z sieci przechodzi — sprawdza go jednorazowy bilet', () => {
+  it('MJPEG preview from the network passes - a one-time ticket checks it', () => {
     expect(allowedPeer('192.168.33.10', 'GET', '/devices/U/mjpeg?ticket=abc&r=1')).toBe(true);
   });
 });

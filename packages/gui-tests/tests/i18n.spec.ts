@@ -18,7 +18,7 @@ test.describe('No Polish in the English UI', () => {
       await page.waitForTimeout(700); // lists load after the heading
       await expectNoPolish(page, data);
     }
-    // Audit details carry raw server/user data — check UI strings only there.
+    // Audit details carry raw server/user data - check UI strings only there.
     await open(page, '/audit');
     await page.waitForTimeout(700);
     await expectNoPolish(page, data, { diacritics: false });

@@ -33,7 +33,7 @@ const { default: AdminPools } = await import('../../src/pages/AdminPools.js');
  * sees a phone. A pool without a team is shared, a pool with a team is private, and
  * a device with no pool doesn't exist for anyone but an admin.
  */
-describe('Ekran pul urządzeń', () => {
+describe('Device pools screen', () => {
   beforeEach(() => {
     poolList.mockReset().mockResolvedValue({
       pools: [{ id: 'p1', name: 'Wspólne', description: null, teamId: null }],
@@ -52,12 +52,12 @@ describe('Ekran pul urządzeń', () => {
     });
   });
 
-  it('pokazuje pule i liczbę urządzeń', async () => {
+  it('shows pools and device counts', async () => {
     renderScreen(<AdminPools />);
     expect(await screen.findByText('Wspólne')).toBeInTheDocument();
   });
 
-  it('zakłada pulę przypisaną do zespołu', async () => {
+  it('creates a pool assigned to a team', async () => {
     renderScreen(<AdminPools />);
 
     const fields = await screen.findAllByRole('textbox');
@@ -70,7 +70,7 @@ describe('Ekran pul urządzeń', () => {
     expect(poolCreate.mock.calls[0][2]).toBe('z1');
   });
 
-  it('pyta o potwierdzenie przed usunięciem puli', async () => {
+  it('asks for confirmation before deleting a pool', async () => {
     // Deleting a pool removes visibility from all its devices at once — a click in
     // the row only opens the dialog.
     renderScreen(<AdminPools />);
@@ -80,7 +80,7 @@ describe('Ekran pul urządzeń', () => {
     expect(poolDelete).not.toHaveBeenCalled();
   });
 
-  it('usuwa pulę po potwierdzeniu w dialogu', async () => {
+  it('deletes a pool after confirmation in the dialog', async () => {
     renderScreen(<AdminPools />);
 
     await userEvent.click(await screen.findByRole('button', { name: /usuń|delete/i }));
@@ -96,7 +96,7 @@ describe('Ekran pul urządzeń', () => {
    * API client handled the change from the start — only the single place to invoke
    * it was missing, so a pool once created stayed shared forever.
    */
-  it('pozwala przypisać istniejącą pulę do zespołu', async () => {
+  it('lets an existing pool be assigned to a team', async () => {
     renderScreen(<AdminPools />);
     await userEvent.click(await screen.findByText('Wspólne'));
 
@@ -107,7 +107,7 @@ describe('Ekran pul urządzeń', () => {
     await waitFor(() => expect(poolUpdate).toHaveBeenCalledWith('p1', { teamId: 'z1' }));
   });
 
-  it('pozwala oddać pulę z powrotem do wspólnej', async () => {
+  it('lets a pool be returned to shared', async () => {
     poolList.mockResolvedValue({
       pools: [{ id: 'p1', name: 'Wspólne', description: null, teamId: 'z1' }],
     });
@@ -126,7 +126,7 @@ describe('Ekran pul urządzeń', () => {
    * couldn't be moved into a team's pool — which is the first thing you do when
    * setting up a new team.
    */
-  it('proponuje też telefony z innych pul, z zaznaczeniem skąd', async () => {
+  it('also offers phones from other pools, marking where they come from', async () => {
     poolList.mockResolvedValue({
       pools: [
         { id: 'p1', name: 'Wspólne', description: null, teamId: null },

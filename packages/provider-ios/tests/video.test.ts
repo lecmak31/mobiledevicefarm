@@ -10,8 +10,8 @@ function frame(type: number, pts: number, payload: Buffer): Buffer {
   return Buffer.concat([h, payload]);
 }
 
-describe('Strumień H.264 z pomocnika', () => {
-  it('składa ramki rozcięte w dowolnym miejscu między porcjami stdout', () => {
+describe('H.264 stream from the helper', () => {
+  it('reassembles frames split at any point across stdout chunks', () => {
     const got: [number, number, string][] = [];
     const p = new FrameParser((t, pts, data) => got.push([t, pts, data.toString()]));
     const all = Buffer.concat([
@@ -24,24 +24,24 @@ describe('Strumień H.264 z pomocnika', () => {
   });
 });
 
-describe('Restart pomocnika', () => {
-  it('bez klatek przerwa rośnie do 5 min, żeby nie przepinać USB co chwilę', () => {
+describe('Helper restart', () => {
+  it('without frames the backoff grows to 5 min to avoid re-plugging USB constantly', () => {
     expect([0, 1, 2, 3].map(respawnDelay)).toEqual([3000, 6000, 12000, 24000]);
     expect(respawnDelay(20)).toBe(300_000);
   });
 });
 
-describe('Tunel go-ios po przepięciu USB', () => {
+describe('go-ios tunnel after USB re-plug', () => {
   const answer = (body: unknown) => (async () => Response.json(body)) as unknown as typeof fetch;
 
-  it('wskazuje port zgłoszony przez agenta, na którym nic nie nasłuchuje', async () => {
+  it('flags a port reported by the agent that nothing listens on', async () => {
     const listening = new Set([60106]);
     const stale = await staleTunnelPorts(async (p) => listening.has(p),
       answer([{ udid: 'A', userspaceTunPort: 60106 }, { udid: 'B', userspaceTunPort: 60570 }]));
     expect(stale).toEqual([60570]);
   });
 
-  it('zdrowy albo pusty tunel to brak alarmu', async () => {
+  it('a healthy or empty tunnel raises no alarm', async () => {
     expect(await staleTunnelPorts(async () => true, answer([{ userspaceTunPort: 60106 }]))).toEqual([]);
     expect(await staleTunnelPorts(async () => false, answer([]))).toEqual([]);
     expect(await staleTunnelPorts(async () => false, answer({ nope: 1 }))).toEqual([]);

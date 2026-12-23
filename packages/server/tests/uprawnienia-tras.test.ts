@@ -17,8 +17,8 @@ const known = new Set(
   Object.values(ROLE_PERMISSIONS).flat().filter((p) => p !== '*')
 );
 
-describe('Uprawnienia w trasach', () => {
-  it('każde użyte uprawnienie istnieje w mapie ról', () => {
+describe('Permissions in routes', () => {
+  it('every permission used exists in the role map', () => {
     const unknown: string[] = [];
 
     for (const file of readdirSync(ROUTES_DIR).filter((f) => f.endsWith('.ts'))) {

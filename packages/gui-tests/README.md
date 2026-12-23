@@ -11,7 +11,7 @@ test plan is kept in design notes outside the repository.
 ```bash
 pnpm test:gui                                   # whole suite (~3 min)
 pnpm test:gui -- tests/bookings.spec.ts         # one file
-pnpm test:gui -- -g "Admin — pools"             # by name
+pnpm test:gui -- -g "Admin - pools"             # by name
 GUI_BASE_URL=http://localhost:28001 pnpm test:gui   # different address (e.g. built UI on the server)
 GUI_SHOW_KNOWN=1 pnpm test:gui                  # show the real reasons for known bugs
 pnpm --filter @mdf/gui-tests report             # HTML report from the last run

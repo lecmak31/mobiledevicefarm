@@ -17,7 +17,7 @@ import { setSetting } from '../src/services/settings.service.js';
  * alert doesn't duplicate on every run and clears once its cause is gone —
  * otherwise the list teaches people to ignore alerts.
  */
-describe('Ostrzeżenia o stanie farmy', () => {
+describe('Farm health alerts', () => {
   let app: FastifyInstance;
   let userId: string;
 
@@ -64,7 +64,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
   const open = () =>
     db.select().from(deviceAlerts).where(isNull(deviceAlerts.closedAt));
 
-  it('zgłasza telefon, który przestał się odzywać', async () => {
+  it('reports a phone that stopped responding', async () => {
     await makeDevice({ lastHeartbeat: new Date(Date.now() - 30 * 60_000) });
 
     const report = await evaluateDeviceAlerts();
@@ -75,7 +75,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
     expect(alert.severity).toBe('critical');
   });
 
-  it('nie zgłasza wycofanego telefonu — offline z definicji, nie woła o uwagę', async () => {
+  it('does not report a retired phone - offline by definition, it needs no attention', async () => {
     await makeDevice({
       lastHeartbeat: new Date(Date.now() - 30 * 60_000),
       retiredAt: new Date(),
@@ -87,7 +87,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
     expect(await open()).toHaveLength(0);
   });
 
-  it('wycofanie telefonu z otwartym alertem — znika z listy i domyka się', async () => {
+  it('retiring a phone with an open alert - it leaves the list and the alert closes', async () => {
     const d = await makeDevice({ lastHeartbeat: new Date(Date.now() - 30 * 60_000) });
     await evaluateDeviceAlerts();
     expect(await open()).toHaveLength(1);
@@ -103,7 +103,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
     expect(await open()).toHaveLength(0);
   });
 
-  it('nie powtarza tego samego ostrzeżenia przy kolejnych przebiegach', async () => {
+  it('does not repeat the same alert on subsequent runs', async () => {
     // The check runs every minute — without this one drained phone would
     // produce 60 entries an hour and teach everyone to ignore them.
     await makeDevice({ lastHeartbeat: new Date(Date.now() - 30 * 60_000) });
@@ -115,7 +115,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
     expect(await open()).toHaveLength(1);
   });
 
-  it('zamyka ostrzeżenie, gdy powód ustanie', async () => {
+  it('closes the alert when the cause goes away', async () => {
     const d = await makeDevice({ lastHeartbeat: new Date(Date.now() - 30 * 60_000) });
     await evaluateDeviceAlerts();
 
@@ -129,7 +129,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
     expect(await open()).toHaveLength(0);
   });
 
-  it('nie ostrzega o niskiej baterii telefonu w ładowarce', async () => {
+  it('does not warn about low battery on a phone on the charger', async () => {
     // A farm phone lives on a cable; 15% while charging is a transient state,
     // not a fault.
     await makeDevice({ batteryLevel: 15, batteryPowered: true });
@@ -139,7 +139,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
     expect(await open()).toHaveLength(0);
   });
 
-  it('ostrzega o niskiej baterii, gdy telefon się nie ładuje', async () => {
+  it('warns about low battery when the phone is not charging', async () => {
     await makeDevice({ batteryLevel: 8, batteryPowered: false });
 
     await evaluateDeviceAlerts();
@@ -149,7 +149,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
     expect(alert.severity).toBe('critical');
   });
 
-  it('ostrzega o przegrzaniu', async () => {
+  it('warns about overheating', async () => {
     await makeDevice({ batteryTemperature: 48.5 });
 
     await evaluateDeviceAlerts();
@@ -159,7 +159,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
     expect(alert.message).toContain('48.5');
   });
 
-  it('nie dokłada ostrzeżeń o baterii do telefonu bez łączności', async () => {
+  it('does not add battery alerts to a phone without connectivity', async () => {
     // Readings from half an hour ago describe nothing — adding them to the
     // list would only obscure the real problem: the missing signal.
     await makeDevice({
@@ -176,7 +176,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
     expect(list[0].kind).toBe('offline');
   });
 
-  it('zgłasza sesję trzymaną od kilkunastu godzin', async () => {
+  it('reports a session held for over ten hours', async () => {
     const d = await makeDevice({ status: 'busy' });
     await db.insert(deviceSessions).values({
       deviceId: d.id,
@@ -193,7 +193,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
     expect(alert.message).toContain('qa@example.com');
   });
 
-  it('milczy, gdy ostrzeżenia są wyłączone', async () => {
+  it('stays silent when alerts are disabled', async () => {
     await makeDevice({ lastHeartbeat: new Date(Date.now() - 30 * 60_000) });
     await db.insert(appSettings).values({ key: 'alerts.enabled', value: false });
 
@@ -205,7 +205,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
 
   // Turning alerts off used to freeze the list: open alerts stayed on the
   // dashboard for ever, because the evaluator returned before closing anything.
-  it('wyłączenie ostrzeżeń zamyka te już otwarte', async () => {
+  it('disabling alerts closes the ones already open', async () => {
     await makeDevice({ lastHeartbeat: new Date(Date.now() - 30 * 60_000) });
     await evaluateDeviceAlerts();
     expect(await open()).toHaveLength(1);
@@ -222,34 +222,34 @@ describe('Ostrzeżenia o stanie farmy', () => {
    * Each threshold in the settings must actually move the line — otherwise the
    * settings screen offers a knob connected to nothing.
    */
-  describe('progi z ustawień farmy', () => {
+  describe('thresholds from farm settings', () => {
     const kindsNow = async () => {
       await evaluateDeviceAlerts();
       return (await open()).map((a) => a.kind);
     };
 
-    it('alerts.offlineMinutes: 10 min ciszy to alarm przy progu 5, ale nie przy 15', async () => {
+    it('alerts.offlineMinutes: 10 min of silence is an alert at threshold 5, but not at 15', async () => {
       await makeDevice({ lastHeartbeat: new Date(Date.now() - 10 * 60_000) });
       expect(await kindsNow()).toContain('offline');
       await setSetting('alerts.offlineMinutes', 15, userId);
       expect(await kindsNow()).not.toContain('offline');
     });
 
-    it('alerts.batteryPercent: 15% bez ładowania to alarm przy progu 20, ale nie przy 10', async () => {
+    it('alerts.batteryPercent: 15% without charging is an alert at threshold 20, but not at 10', async () => {
       await makeDevice({ batteryLevel: 15, batteryPowered: false });
       expect(await kindsNow()).toContain('battery_low');
       await setSetting('alerts.batteryPercent', 10, userId);
       expect(await kindsNow()).not.toContain('battery_low');
     });
 
-    it('alerts.temperatureC: 40°C to norma przy progu 45, ale alarm przy 35', async () => {
+    it('alerts.temperatureC: 40°C is normal at threshold 45, but an alert at 35', async () => {
       await makeDevice({ batteryTemperature: 40 });
       expect(await kindsNow()).not.toContain('overheating');
       await setSetting('alerts.temperatureC', 35, userId);
       expect(await kindsNow()).toContain('overheating');
     });
 
-    it('alerts.sessionHours: sesja 5 h to norma przy progu 8, ale alarm przy 4', async () => {
+    it('alerts.sessionHours: a 5 h session is normal at threshold 8, but an alert at 4', async () => {
       const d = await makeDevice({ status: 'busy' });
       await db.insert(deviceSessions).values({
         deviceId: d.id,
@@ -264,7 +264,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
     });
   });
 
-  it('udostępnia otwarte ostrzeżenia przez API', async () => {
+  it('exposes open alerts via the API', async () => {
     await makeDevice({ lastHeartbeat: new Date(Date.now() - 30 * 60_000) });
 
     const login = await app.inject({
@@ -292,7 +292,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
    * Alerts carry serial and model, so they must follow the same visibility as
    * the device list — otherwise the dashboard reveals someone else's shelf.
    */
-  it('pokazuje ostrzeżenia tylko o telefonach, które dana osoba widzi', async () => {
+  it('shows alerts only about phones the person can see', async () => {
     const silent = { lastHeartbeat: new Date(Date.now() - 30 * 60_000) };
     const [team] = await db.insert(teams).values({ name: 'Inny zespół' }).returning();
     const [otherPool] = await db.insert(devicePools).values({ name: 'Cudza pula', teamId: team.id }).returning();
@@ -331,7 +331,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
    * and was Polish-only. The UI composes the text itself, so it needs a
    * reference point, not the result of a subtraction.
    */
-  it('zapisuje punkt odniesienia, nie wyliczony czas', async () => {
+  it('stores the reference point, not a computed duration', async () => {
     const seenAt = new Date(Date.now() - 30 * 60_000);
     await makeDevice({ lastHeartbeat: seenAt });
 
@@ -342,7 +342,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
     expect(alert.details).not.toHaveProperty('minutes');
   });
 
-  it('przy przegrzaniu podaje też próg, według którego oceniono', async () => {
+  it('on overheating also reports the threshold it was judged against', async () => {
     await makeDevice({ batteryTemperature: 48.5 });
 
     await evaluateDeviceAlerts();
@@ -360,8 +360,8 @@ describe('Ostrzeżenia o stanie farmy', () => {
    * identical "silent for 3 h" lines at the same time. With thirty phones, any
    * real single problem would drown in that.
    */
-  describe('Cisza całego providera', () => {
-    it('zgłasza jedno ostrzeżenie zamiast jednego na telefon', async () => {
+  describe('Whole provider gone silent', () => {
+    it('reports one alert instead of one per phone', async () => {
       const longAgo = new Date(Date.now() - 30 * 60_000);
       await makeDevice({ lastHeartbeat: longAgo, providerId: 'provider-1' });
       await makeDevice({ lastHeartbeat: longAgo, providerId: 'provider-1' });
@@ -375,7 +375,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
       expect(list[0].details).toMatchObject({ providerId: 'provider-1', deviceCount: 3 });
     });
 
-    it('pojedynczy zamilkły telefon nadal ma własne ostrzeżenie', async () => {
+    it('a single silent phone still gets its own alert', async () => {
       // An unplugged cable is this phone's business — "provider not responding"
       // would be untrue and send someone to the wrong place.
       await makeDevice({ lastHeartbeat: new Date(Date.now() - 30 * 60_000), providerId: 'provider-1' });
@@ -388,7 +388,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
       expect(list[0].kind).toBe('offline');
     });
 
-    it('nie grupuje providera z jednym telefonem', async () => {
+    it('does not group a provider with a single phone', async () => {
       // With one phone, "provider not responding" and "phone not responding"
       // are the same sentence, and the latter says more.
       await makeDevice({ lastHeartbeat: new Date(Date.now() - 30 * 60_000), providerId: 'provider-sam' });
@@ -399,7 +399,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
       expect(list[0].kind).toBe('offline');
     });
 
-    it('awarie różnych providerów są osobnymi ostrzeżeniami', async () => {
+    it('failures of different providers are separate alerts', async () => {
       const longAgo = new Date(Date.now() - 30 * 60_000);
       await makeDevice({ lastHeartbeat: longAgo, providerId: 'provider-1' });
       await makeDevice({ lastHeartbeat: longAgo, providerId: 'provider-1' });
@@ -413,7 +413,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
       expect(list.every((a) => a.kind === 'provider_down')).toBe(true);
     });
 
-    it('powrót providera zamyka ostrzeżenie zbiorcze', async () => {
+    it('the provider coming back closes the aggregate alert', async () => {
       const longAgo = new Date(Date.now() - 30 * 60_000);
       const a = await makeDevice({ lastHeartbeat: longAgo, providerId: 'provider-1' });
       const b = await makeDevice({ lastHeartbeat: longAgo, providerId: 'provider-1' });
@@ -437,8 +437,8 @@ describe('Ostrzeżenia o stanie farmy', () => {
    * right", with symptoms surfacing at random. With providers on several
    * machines it's enough to update one and forget the other.
    */
-  describe('Rozjazd wersji', () => {
-    it('zgłasza providera na innej wersji niż serwer', async () => {
+  describe('Version mismatch', () => {
+    it('reports a provider on a different version than the server', async () => {
       await makeDevice({ providerId: 'provider-1', providerVersion: '0.1.0 (stary123)' });
 
       await evaluateDeviceAlerts();
@@ -448,7 +448,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
       expect(alert.details).toMatchObject({ providerVersion: '0.1.0 (stary123)' });
     });
 
-    it('milczy, gdy wersje się zgadzają', async () => {
+    it('stays silent when the versions match', async () => {
       const { buildInfo } = await import('../src/build-info.js');
       await makeDevice({
         providerId: 'provider-1',
@@ -460,7 +460,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
       expect(await open()).toHaveLength(0);
     });
 
-    it('brak zgłoszonej wersji to nie rozjazd', async () => {
+    it('no reported version is not a mismatch', async () => {
       // A provider from before this change, or one that hasn't reported yet —
       // that's missing information, not a problem to flag.
       await makeDevice({ providerId: 'provider-1', providerVersion: null });
@@ -470,7 +470,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
       expect(await open()).toHaveLength(0);
     });
 
-    it('nie dokłada rozjazdu do providera, który zamilkł', async () => {
+    it('does not add a mismatch to a provider that went silent', async () => {
       // We don't know a silent provider's version for sure, and its silence
       // already has its own alert — two lines about one machine is noise.
       const longAgo = new Date(Date.now() - 30 * 60_000);
@@ -494,8 +494,8 @@ describe('Ostrzeżenia o stanie farmy', () => {
    * reasons". Until someone taps it the phone is stuck, and an offline alert
    * sent a person hunting for a cable instead of to the device's screen.
    */
-  describe('Czekanie na potwierdzenie', () => {
-    it('mówi, że trzeba dotknąć ekranu, zamiast straszyć brakiem sygnału', async () => {
+  describe('Waiting for confirmation', () => {
+    it('says the screen needs a tap instead of alarming about a lost signal', async () => {
       await makeDevice({
         lastHeartbeat: new Date(Date.now() - 30 * 60_000),
         connectionState: 'unauthorized',
@@ -508,7 +508,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
       expect(alert.message).toMatch(/potwierdzenie debugowania/);
     });
 
-    it('telefon bez tego stanu nadal zgłasza brak sygnału', async () => {
+    it('a phone without this state still reports a lost signal', async () => {
       // A fallen-out cable is a different action: a visit to the rack, not a tap.
       await makeDevice({
         lastHeartbeat: new Date(Date.now() - 30 * 60_000),
@@ -520,7 +520,7 @@ describe('Ostrzeżenia o stanie farmy', () => {
       expect((await open())[0].kind).toBe('offline');
     });
 
-    it('potwierdzony telefon zamyka ostrzeżenie sam', async () => {
+    it('a confirmed phone closes the alert by itself', async () => {
       const d = await makeDevice({
         lastHeartbeat: new Date(Date.now() - 30 * 60_000),
         connectionState: 'unauthorized',

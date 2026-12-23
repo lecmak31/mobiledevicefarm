@@ -41,7 +41,7 @@ function renderScreenOnly() {
  * takes over the device nor releases it. The main window holds the session, and
  * closing the preview must not take it away.
  */
-describe('Osobne okno podglądu', () => {
+describe('Separate preview window', () => {
   beforeEach(() => {
     api.get.mockReset();
     api.acquire.mockReset();
@@ -51,7 +51,7 @@ describe('Osobne okno podglądu', () => {
     });
   });
 
-  it('pokazuje sam podgląd, bez paska nawigacji', async () => {
+  it('shows just the preview, without the nav bar', async () => {
     renderScreenOnly();
 
     await waitFor(() => expect(screen.getByTestId('podglad')).toBeInTheDocument());
@@ -62,7 +62,7 @@ describe('Osobne okno podglądu', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 
-  it('nie przejmuje urządzenia ani go nie zwalnia przy zamknięciu okna', async () => {
+  it('neither takes over nor releases the device when the window closes', async () => {
     const { unmount } = renderScreenOnly();
     await waitFor(() => expect(screen.getByTestId('podglad')).toBeInTheDocument());
 
@@ -75,7 +75,7 @@ describe('Osobne okno podglądu', () => {
     expect(api.release).not.toHaveBeenCalled();
   });
 
-  it('mówi wprost, gdy urządzenia nie da się wczytać', async () => {
+  it('says plainly when the device cannot be loaded', async () => {
     api.get.mockRejectedValue(new Error('404'));
     renderScreenOnly();
 
@@ -85,7 +85,7 @@ describe('Osobne okno podglądu', () => {
     expect(screen.queryByTestId('podglad')).not.toBeInTheDocument();
   });
 
-  it('wpisuje model i numer seryjny w tytuł okna', async () => {
+  it('puts the model and serial number in the window title', async () => {
     renderScreenOnly();
     await waitFor(() => expect(document.title).toContain('SM-A346B'));
     expect(document.title).toContain('SERIAL1');

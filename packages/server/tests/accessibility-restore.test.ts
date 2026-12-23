@@ -12,7 +12,7 @@ import {
  * reader, font scale, display density. Without restoring them the next person
  * gets a talking phone with no way to know why.
  */
-describe('Różnica ustawień dostępności', () => {
+describe('Accessibility settings diff', () => {
   const STATE: AccessibilityState = {
     fontScale: 1.0,
     density: 450,
@@ -24,17 +24,17 @@ describe('Różnica ustawień dostępności', () => {
     talkback: false,
   };
 
-  it('nic nie zwraca, gdy sesja niczego nie zmieniła', () => {
+  it('returns nothing when the session changed nothing', () => {
     // An empty diff saves a dozen-odd commands on every release.
     expect(accessibilityDiff(STATE, { ...STATE })).toEqual({});
   });
 
-  it('przywraca wyłączony czytnik ekranu', () => {
+  it('turns the screen reader back off', () => {
     const after = { ...STATE, talkback: true };
     expect(accessibilityDiff(STATE, after)).toEqual({ talkback: false });
   });
 
-  it('przywraca wartość sprzed sesji, nie domyślną Androida', () => {
+  it('restores the pre-session value, not the Android default', () => {
     // A phone for contrast testing has these settings on deliberately — the
     // farm has no business clearing them during cleanup.
     const baseline = { ...STATE, highContrast: true, fontScale: 1.3 };
@@ -46,7 +46,7 @@ describe('Różnica ustawień dostępności', () => {
     });
   });
 
-  it('zbiera wszystkie zmienione ustawienia naraz', () => {
+  it('collects all changed settings at once', () => {
     const after = {
       ...STATE,
       talkback: true,
@@ -62,7 +62,7 @@ describe('Różnica ustawień dostępności', () => {
     });
   });
 
-  it('nie zgłasza różnicy przy zaokrągleniu skali czcionki', () => {
+  it('reports no diff for a rounding error in the font scale', () => {
     // The read comes back as text and parsing can yield 0.9999999; a direct
     // comparison would force restoring the scale after every session.
     expect(accessibilityDiff(STATE, { ...STATE, fontScale: 0.9999999 })).toEqual({});
@@ -79,7 +79,7 @@ describe('Różnica ustawień dostępności', () => {
  * recorded as the "existing state", so deliberately turning it off and handing
  * the device back armed it again — round and round, for each next person.
  */
-describe('Stan, w jakim oddajemy telefon', () => {
+describe('State the phone is handed back in', () => {
   const DIRTY = {
     fontScale: 1.15,
     colorInversion: true,
@@ -124,23 +124,23 @@ describe('Stan, w jakim oddajemy telefon', () => {
     autoRotate: false,
   };
 
-  it('nie wnosi brudu z migawki z powrotem na telefon', () => {
+  it('does not carry snapshot cruft back onto the phone', () => {
     // The user turned everything off during the session — handing the phone back should leave it so.
     const clean: AccessibilityState = { ...EXISTING, ...CLEAN, density: 450 };
     expect(accessibilityDiff(targetAccessibilityState(EXISTING), clean)).toEqual({});
   });
 
-  it('gasi wszystko, co sesja włączyła', () => {
+  it('turns off everything the session turned on', () => {
     const cleanExisting: AccessibilityState = { ...EXISTING, ...CLEAN, density: 450 };
     expect(accessibilityDiff(targetAccessibilityState(cleanExisting), EXISTING)).toEqual({ ...CLEAN });
   });
 
-  it('czyści telefon także wtedy, gdy migawki zabrakło', () => {
+  it('cleans the phone even when the snapshot is missing', () => {
     // A failed checkout must not condemn the next person to someone else's screen reader.
     expect(accessibilityDiff(targetAccessibilityState(null), EXISTING)).toEqual({ ...CLEAN });
   });
 
-  it('kasuje nadpisany czas zamiast wpisywać zgadywaną liczbę', () => {
+  it('clears an overridden timeout instead of writing a guessed number', () => {
     // `null` means "system default"; writing 500 ms would leave an override on
     // the phone that wasn't there before the session.
     const target = targetAccessibilityState(EXISTING);
@@ -148,13 +148,13 @@ describe('Stan, w jakim oddajemy telefon', () => {
     expect(target.interactionTimeout).toBeNull();
   });
 
-  it('rozmiar wyświetlacza wraca do fabrycznego, a nie do zastanego', () => {
+  it('display size goes back to the factory default, not the pre-existing value', () => {
     // The provider translates `densityOverridden: false` into `wm density reset`.
     expect(accessibilityDiff(targetAccessibilityState(EXISTING), EXISTING).densityOverridden).toBe(false);
     expect(targetAccessibilityState(EXISTING).density).toBeUndefined();
   });
 
-  it('tryb ciemny i autoobracanie wracają do stanu zastanego', () => {
+  it('dark mode and auto-rotate go back to the pre-existing state', () => {
     // These aren't accessibility features, just phone preferences — nobody
     // asked us to clear them; a rotation from the stream view should only undo itself.
     const after: AccessibilityState = { ...EXISTING, darkMode: false, autoRotate: true };

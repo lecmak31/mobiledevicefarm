@@ -11,8 +11,8 @@ import DeviceHealth from '../../src/components/device/DeviceHealth.js';
  * in render tears down the whole tree, so a missing number wiped the entire device
  * list — not a single row.
  */
-describe('Kondycja urządzenia', () => {
-  it('pokazuje poziom i temperaturę', () => {
+describe('Device health', () => {
+  it('shows level and temperature', () => {
     renderScreen(
       <DeviceHealth
         batteryLevel={80}
@@ -26,7 +26,7 @@ describe('Kondycja urządzenia', () => {
     expect(screen.getByText('31°')).toBeInTheDocument();
   });
 
-  it('znosi brak pól, nie tylko wartości puste', () => {
+  it('tolerates missing fields, not just empty values', () => {
     // This is the bug: the code checked only `null`, but a response without the
     // field gives `undefined`.
     const { container } = renderScreen(
@@ -37,13 +37,13 @@ describe('Kondycja urządzenia', () => {
     expect(container.textContent).not.toContain('undefined');
   });
 
-  it('pokazuje myślnik, gdy nie ma żadnego odczytu', () => {
+  it('shows a dash when there is no reading at all', () => {
     // A dash instead of "0%" — zero is a reading, and here there's no reading at all.
     renderScreen(<DeviceHealth />);
     expect(screen.getByText('—')).toBeInTheDocument();
   });
 
-  it('wyróżnia rozgrzany telefon', () => {
+  it('highlights a hot phone', () => {
     // A temperature above the threshold signals that performance-test results will
     // be incomparable — it must stand out.
     renderScreen(
@@ -52,7 +52,7 @@ describe('Kondycja urządzenia', () => {
     expect(screen.getByText('46°').className).toContain('text-danger-content');
   });
 
-  it('nie straszy niskim poziomem przy ładowaniu', () => {
+  it('does not alarm about a low level while charging', () => {
     const { rerender } = renderScreen(
       <DeviceHealth batteryLevel={8} batteryPowered={false} />
     );

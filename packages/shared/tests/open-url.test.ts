@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { normalizeOpenUrl } from '../src/open-url.js';
 
-describe('Otwieranie adresu na telefonie — normalizacja', () => {
+describe('Opening a URL on the phone - normalization', () => {
   it.each([
     ['example.com', 'https://example.com'],
     ['  example.com/path?q=1  ', 'https://example.com/path?q=1'],
@@ -32,7 +32,7 @@ describe('Otwieranie adresu na telefonie — normalizacja', () => {
     ['JavaScript:alert(1)', 'blocked_scheme'],
     ['data:text/html,<b>x</b>', 'blocked_scheme'],
     ['file:///etc/passwd', 'blocked_scheme'],
-  ])('odrzuca %j (%s)', (input, reason) => {
+  ])('rejects %j (%s)', (input, reason) => {
     expect(normalizeOpenUrl(input)).toEqual({ ok: false, reason });
   });
 });

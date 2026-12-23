@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
  * no provider-ios serves the serial, so the MJPEG preview and provider-backed
  * tabs show their failure states. Open issues #2 (Inspector "Refresh tree" →
  * "Action failed") and #3 (VoiceOver state unreadable) can only be judged on a
- * real iPhone — see the @hardware spec.
+ * real iPhone - see the @hardware spec.
  */
 const TABS = ['Tools', 'Device', 'Apps', 'Accessibility', 'Logs', 'Inspector'];
 const tab = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -44,7 +44,7 @@ test.describe('iOS control screen', () => {
     const page = await pageAs('tester');
     await page.goto(`/ios/${env.devices.iphone}`);
     await expect(page.getByRole('button', { name: 'Release device' })).toBeVisible();
-    // Wait until the client knows it holds the session — before that the guard lets navigation through.
+    // Wait until the client knows it holds the session - before that the guard lets navigation through.
     const api = await apiAs('tester');
     await expect.poll(async () => (await api.json('GET', `/devices/${env.devices.iphone}`)).body.activeSession?.userId).toBe(env.users.tester.id);
     await page.getByRole('button', { name: 'Release device' }).click();

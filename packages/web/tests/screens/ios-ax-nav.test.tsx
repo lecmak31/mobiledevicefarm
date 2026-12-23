@@ -27,8 +27,8 @@ function open() {
 }
 
 /** Keyboard navigation over the phone's accessibility elements (Inspector service). */
-describe('Nawigacja po elementach iPhone’a', () => {
-  it('strzałki chodzą po elementach, Enter aktywuje, opis jest ogłaszany; klawisze nie idą na telefon', async () => {
+describe('Navigating iPhone elements', () => {
+  it('arrows move between elements, Enter activates, the description is announced; keys do not go to the phone', async () => {
     const descriptions = ['FaceTime, Częste uaktualnienia', 'Kalendarz', 'FaceTime, Częste uaktualnienia'];
     api.axNav.mockImplementation(async (_s: string, action: string) => (action === 'activate' || action === 'off' ? { ok: true } : { description: descriptions.shift() }));
     const view = open();

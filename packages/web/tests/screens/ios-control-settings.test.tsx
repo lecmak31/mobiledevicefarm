@@ -59,14 +59,14 @@ afterEach(async () => {
   await new Promise((r) => setTimeout(r, 250));
 });
 
-describe('Sterowanie iOS: domyślny adres „Otwórz URL”', () => {
-  it('pole startuje z adresem z ustawień, gdy ustawienia są już wczytane', async () => {
+describe('iOS control: default "Open URL" address', () => {
+  it('the field starts with the address from settings when settings are already loaded', async () => {
     api.settings.mockResolvedValue({ settings: { 'apps.openUrlDefault': 'https://portal.example.com/ios' }, definitions: {} });
     open();
     expect(await urlField()).toHaveValue('https://portal.example.com/ios');
   });
 
-  it('bez ustawienia pole jest puste i nie da się otworzyć pustego adresu', async () => {
+  it('without the setting the field is empty and an empty address cannot be opened', async () => {
     api.settings.mockResolvedValue({ settings: { 'apps.openUrlDefault': '' }, definitions: {} });
     open();
     const field = await urlField();
@@ -75,7 +75,7 @@ describe('Sterowanie iOS: domyślny adres „Otwórz URL”', () => {
     expect(api.openUrl).not.toHaveBeenCalled();
   });
 
-  it('wysyła wpisany adres na telefon', async () => {
+  it('sends the typed address to the phone', async () => {
     api.settings.mockResolvedValue({ settings: {}, definitions: {} });
     open();
     const field = await urlField();
@@ -85,7 +85,7 @@ describe('Sterowanie iOS: domyślny adres „Otwórz URL”', () => {
   });
 
   // The field used type="url": the browser refused "example.com" with its own bubble.
-  it('przyjmuje adres bez https:// i sam go uzupełnia', async () => {
+  it('accepts an address without https:// and adds it itself', async () => {
     api.settings.mockResolvedValue({ settings: {}, definitions: {} });
     open();
     const field = await urlField();
@@ -95,7 +95,7 @@ describe('Sterowanie iOS: domyślny adres „Otwórz URL”', () => {
     await waitFor(() => expect(api.openUrl).toHaveBeenCalledWith('IOS1', 'https://example.org/app'));
   });
 
-  it('zły adres: komunikat pod polem, nic nie idzie na telefon', async () => {
+  it('bad address: a message below the field, nothing goes to the phone', async () => {
     api.settings.mockResolvedValue({ settings: {}, definitions: {} });
     open();
     await userEvent.type(await urlField(), 'exa mple.com');
@@ -106,7 +106,7 @@ describe('Sterowanie iOS: domyślny adres „Otwórz URL”', () => {
 
   // On a direct page load (refresh, link) the screen mounts while GET /settings is
   // still in flight; the default must still reach the field when it arrives.
-  it('ustawienia wczytane po wejściu na ekran też wypełniają pole', async () => {
+  it('settings loaded after entering the screen also fill the field', async () => {
     let answer!: (v: unknown) => void;
     api.settings.mockReturnValue(new Promise((r) => (answer = r)));
     open({ direct: true });

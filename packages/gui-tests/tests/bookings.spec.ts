@@ -2,7 +2,7 @@ import { test, expect, open, expectNoPolish, endSessions } from '../support/fixt
 import type { Page } from '@playwright/test';
 
 /**
- * Bookings on a fake device, a few days ahead — far enough that the booking
+ * Bookings on a fake device, a few days ahead - far enough that the booking
  * scheduler (30 s tick) never activates them during the run.
  */
 function slot(daysAhead: number, hour: number, minutes = 60) {
@@ -19,7 +19,7 @@ async function book(page: Page, serial: string, from: string, to: string, note: 
   const device = page.locator('#booking-1');
   await device.selectOption(serial);
   // In dev (React StrictMode) the mount-time load runs twice and the late one
-  // resets the picker to the first device — re-pick until it sticks.
+  // resets the picker to the first device - re-pick until it sticks.
   await expect(async () => {
     if ((await device.inputValue()) !== serial) await device.selectOption(serial);
     await page.waitForTimeout(400);
@@ -123,7 +123,7 @@ test.describe('Bookings', () => {
     await expect(row).toContainText('cancelled');
   });
 
-  test('a device booked by someone else cannot be taken — the screen says who holds it', async ({ pageAs, apiAs, env }) => {
+  test('a device booked by someone else cannot be taken - the screen says who holds it', async ({ pageAs, apiAs, env }) => {
     // A booking that is active NOW belongs to the lead; the tester opening the
     // phone must see "booked" instead of getting a session.
     const lead = await apiAs('lead');
@@ -142,7 +142,7 @@ test.describe('Bookings', () => {
     await lead.json('DELETE', `/bookings/${res.body.booking?.id ?? res.body.id}`);
   });
 
-  test('viewer cannot book — the form should not be offered', async ({ pageAs }) => {
+  test('viewer cannot book - the form should not be offered', async ({ pageAs }) => {
     const page = await pageAs('viewer');
     await open(page, '/bookings');
     await expect(page.getByRole('button', { name: 'Book', exact: true })).toHaveCount(0, { timeout: 3000 });

@@ -16,8 +16,8 @@ const state = (slots: StanSim['slots']): StanSim => ({
   hasCard: slots.some((s) => s.present),
 });
 
-describe('Oznaczenie kart SIM', () => {
-  it('pokazuje operatora, a nie samo „tak"', () => {
+describe('SIM card badge', () => {
+  it('shows the carrier, not just "yes"', () => {
     // With several phones holding cards, which network it is matters.
     renderScreen(
       <SimBadge
@@ -32,7 +32,7 @@ describe('Oznaczenie kart SIM', () => {
     expect(screen.getByText('phys.')).toBeInTheDocument();
   });
 
-  it('odróżnia eSIM od karty fizycznej', () => {
+  it('tells eSIM apart from a physical card', () => {
     renderScreen(
       <SimBadge
         sim={state([{ slot: 1, present: true, state: 'LOADED', operator: 'Orange', type: 'esim' }])}
@@ -42,7 +42,7 @@ describe('Oznaczenie kart SIM', () => {
     expect(screen.getByText('eSIM')).toBeInTheDocument();
   });
 
-  it('nie zgaduje typu, gdy Android go nie podał', () => {
+  it('does not guess the type when Android did not report it', () => {
     // Android 13 has a different subscription-dump format — then we only know a
     // card is present. Guessing "physical" could send someone after a tray that
     // isn't there.
@@ -57,7 +57,7 @@ describe('Oznaczenie kart SIM', () => {
     expect(screen.queryByText('eSIM')).not.toBeInTheDocument();
   });
 
-  it('mówi wprost, że kart nie ma', () => {
+  it('says plainly that there are no cards', () => {
     renderScreen(
       <SimBadge
         sim={state([
@@ -70,7 +70,7 @@ describe('Oznaczenie kart SIM', () => {
     expect(screen.getByText('no SIM')).toBeInTheDocument();
   });
 
-  it('brak odczytu to nie to samo co brak karty', () => {
+  it('no reading is not the same as no card', () => {
     // An offline phone has nothing to report; "no SIM" would then be a falsehood on
     // which someone would skip the right phone.
     renderScreen(<SimBadge sim={null} />);
@@ -79,7 +79,7 @@ describe('Oznaczenie kart SIM', () => {
     expect(screen.getByText('—')).toBeInTheDocument();
   });
 
-  it('wyróżnia kartę czekającą na PIN', () => {
+  it('highlights a card waiting for a PIN', () => {
     // It's in the phone, but won't work without being unlocked.
     renderScreen(
       <SimBadge

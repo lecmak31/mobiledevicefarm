@@ -59,7 +59,7 @@ test.describe('Header layout', () => {
       const nav = page.getByRole('navigation', { name: 'Main navigation' });
       // The priority+ nav re-measures after fonts and the version badge load
       // (ResizeObserver), so a frame or two of overflow right after load is
-      // expected — the settled layout must not clip.
+      // expected - the settled layout must not clip.
       await expect
         .poll(() => nav.evaluate((el) => el.scrollWidth - el.clientWidth), { message: 'nav is scrollable — some tabs are cut off' })
         .toBeLessThanOrEqual(1);

@@ -20,8 +20,8 @@ const voiceOver = () => screen.findByRole('switch', { name: /VoiceOver/ });
 const sound = () => screen.getByRole('switch', { name: /^Phone audio$|^Audio|Dźwięk/i });
 
 /** VoiceOver without sound is useless in the preview — one switch turns on both. */
-describe('VoiceOver włącza dźwięk telefonu', () => {
-  it('włączenie VoiceOvera włącza dźwięk, wyłączenie go zabiera', async () => {
+describe("VoiceOver turns on the phone's audio", () => {
+  it('enabling VoiceOver turns audio on, disabling it takes it away', async () => {
     const view = renderScreen(<IosAccessibility serial="IOS1" canControl />);
     await voiceOver();
     api.setAccessibility.mockResolvedValue({ voiceOver: true });
@@ -34,7 +34,7 @@ describe('VoiceOver włącza dźwięk telefonu', () => {
     view.unmount();
   });
 
-  it('dźwięk włączony ręcznie zostaje po wyłączeniu VoiceOvera', async () => {
+  it('audio turned on manually stays after VoiceOver is disabled', async () => {
     const view = renderScreen(<IosAccessibility serial="IOS1" canControl />);
     await voiceOver();
     fireEvent.click(sound());

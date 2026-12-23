@@ -45,7 +45,7 @@ const { default: Login } = await import('../../src/pages/Login.js');
  * brief missing response without blanking the screen. Login is the only way into
  * the app — an error message matters there more than anywhere else.
  */
-describe('Pulpit', () => {
+describe('Dashboard', () => {
   beforeEach(() => {
     live.mockReset().mockResolvedValue({
       devices: { total: 3, online: 2, busy: 1, offline: 0 },
@@ -73,7 +73,7 @@ describe('Pulpit', () => {
    * We show them only when there are any: an "all good" banner shown permanently
    * trains the eye to skip it and stops working exactly when it starts being needed.
    */
-  it('pokazuje ostrzeżenia, gdy farma coś zgłasza', async () => {
+  it('shows alerts when the farm reports something', async () => {
     alertsMock.mockResolvedValue({
       alerts: [
         {
@@ -98,14 +98,14 @@ describe('Pulpit', () => {
     expect(screen.getByText('Needs attention')).toBeInTheDocument();
   });
 
-  it('nie pokazuje ramki ostrzeżeń, gdy nie ma czego zgłaszać', async () => {
+  it('does not show the alerts frame when there is nothing to report', async () => {
     renderScreen(<Dashboard />);
 
     await screen.findByText('3');
     expect(screen.queryByText('Needs attention')).not.toBeInTheDocument();
   });
 
-  it('brak ostrzeżeń nie gasi reszty pulpitu', async () => {
+  it('no alerts does not blank the rest of the dashboard', async () => {
     // The dashboard queries them separately; a failure of this one route must not
     // take away the numbers, which are independent.
     alertsMock.mockRejectedValue(new Error('500'));
@@ -114,13 +114,13 @@ describe('Pulpit', () => {
     expect(await screen.findByText('3')).toBeInTheDocument();
   });
 
-  it('pokazuje liczby z serwera', async () => {
+  it('shows the numbers from the server', async () => {
     renderScreen(<Dashboard />);
     await waitFor(() => expect(live).toHaveBeenCalled());
     expect(document.body.textContent).toContain('2');
   });
 
-  it('nie gaśnie, gdy odświeżenie się nie powiedzie', async () => {
+  it('does not go blank when a refresh fails', async () => {
     // The dashboard polls the server every 15 seconds; one failed response must not
     // leave a blank screen.
     live.mockRejectedValue(new Error('chwilowy brak łączności'));
@@ -137,7 +137,7 @@ describe('Pulpit', () => {
    * When all panels went through one `Promise.all`, this single refusal left the
    * tester a blank screen instead of the numbers they're allowed to see.
    */
-  it('odmowa dla jednego panelu nie gasi pozostałych', async () => {
+  it('a refusal for one panel does not blank the others', async () => {
     topUsers.mockRejectedValue(Object.assign(new Error('403'), { status: 403 }));
     renderScreen(<Dashboard />);
 
@@ -147,7 +147,7 @@ describe('Pulpit', () => {
 
 });
 
-describe('Logowanie', () => {
+describe('Login', () => {
   beforeEach(() => {
     loginMock.mockReset().mockResolvedValue(undefined);
     // The login screen offers signup only when the farm confirms it's open — so
@@ -170,7 +170,7 @@ describe('Logowanie', () => {
    * login screen is the only one such a person sees, so signup has to be here — a
    * separate page would mean they'd have to guess it exists.
    */
-  it('używa własnej etykiety pola logowania z ustawień farmy', async () => {
+  it('uses the custom login field label from farm settings', async () => {
     publicInfoMock.mockResolvedValue({
       version: '0.3.0',
       commit: 'abc1234',
@@ -186,7 +186,7 @@ describe('Logowanie', () => {
     ).toBeInTheDocument();
   });
 
-  it('formularz rejestracji też używa własnej etykiety (auth.identifierLabel)', async () => {
+  it('the signup form uses the custom label too (auth.identifierLabel)', async () => {
     publicInfoMock.mockResolvedValue({
       version: '0.3.0', commit: 'abc1234', builtAt: null, announcement: null,
       signupOpen: true, identifierLabel: 'Login',
@@ -199,7 +199,7 @@ describe('Logowanie', () => {
     expect(screen.getByText(/login cannot contain spaces|login nie może zawierać spacji/i)).toBeInTheDocument();
   });
 
-  it('etykieta z samych spacji wraca do domyślnej „Name”', async () => {
+  it('a whitespace-only label falls back to the default "Name"', async () => {
     publicInfoMock.mockResolvedValue({
       version: '0.3.0', commit: 'abc1234', builtAt: null, announcement: null,
       signupOpen: true, identifierLabel: '   ',
@@ -208,7 +208,7 @@ describe('Logowanie', () => {
     expect(await screen.findByLabelText(/^(name or e-mail|nazwa lub e-mail)$/i)).toBeInTheDocument();
   });
 
-  it('awaria (critical) na ekranie logowania: czerwona karta bez zamykania', async () => {
+  it('an outage (critical) on the login screen: a red card that cannot be dismissed', async () => {
     publicInfoMock.mockResolvedValue({
       version: '0.2.0', commit: 'abc1234', builtAt: null,
       announcement: { text: 'Farma wyłączona do 14:00', level: 'critical' },
@@ -221,7 +221,7 @@ describe('Logowanie', () => {
     expect(screen.queryByRole('button', { name: /dismiss|zamknij/i })).not.toBeInTheDocument();
   });
 
-  it('informacja na ekranie logowania da się zamknąć', async () => {
+  it('info on the login screen can be dismissed', async () => {
     publicInfoMock.mockResolvedValue({
       version: '0.2.0', commit: 'abc1234', builtAt: null,
       announcement: { text: 'Nowe telefony w szafie', level: 'info' },
@@ -234,12 +234,12 @@ describe('Logowanie', () => {
     expect(screen.queryByText('Nowe telefony w szafie')).not.toBeInTheDocument();
   });
 
-  it('przy otwartej rejestracji proponuje założenie konta', async () => {
+  it('offers account creation when signup is open', async () => {
     renderScreen(<Login />);
     expect(await screen.findByRole('button', { name: /create one|załóż je/i })).toBeInTheDocument();
   });
 
-  it('pozwala przejść do zakładania konta i z powrotem', async () => {
+  it('lets you go to account creation and back', async () => {
     renderScreen(<Login />);
 
     await userEvent.click(await screen.findByRole('button', { name: /create one|załóż je/i }));
@@ -249,7 +249,7 @@ describe('Logowanie', () => {
     expect(screen.queryByLabelText(/^(nazwa|name)$/i)).not.toBeInTheDocument();
   });
 
-  it('zakłada konto i od razu wpuszcza do środka', async () => {
+  it('creates an account and lets you straight in', async () => {
     // The person just set the password themselves, so asking them right after to
     // log in with that same password would be a step with no content.
     renderScreen(<Login />);
@@ -271,7 +271,7 @@ describe('Logowanie', () => {
     await waitFor(() => expect(loginMock).toHaveBeenCalledWith('anna', 'mojeHaslo8'));
   });
 
-  it('nie pozwala na nazwę ze spacją — nazwą się logujesz', async () => {
+  it('does not allow a name with a space - you log in with the name', async () => {
     renderScreen(<Login />);
     await userEvent.click(await screen.findByRole('button', { name: /create one|załóż je/i }));
 
@@ -289,7 +289,7 @@ describe('Logowanie', () => {
     expect(signupMock).not.toHaveBeenCalled();
   });
 
-  it('nie zakłada konta, gdy hasła się różnią', async () => {
+  it('does not create the account when the passwords differ', async () => {
     // A typo in a single field would create an account with a password nobody
     // knows: after signup we let them straight in, so they'd only find out at the
     // next login — and the farm has no password recovery.
@@ -306,7 +306,7 @@ describe('Logowanie', () => {
     expect(signupMock).not.toHaveBeenCalled();
   });
 
-  it('nie proponuje rejestracji, gdy administrator ją zamknął', async () => {
+  it('does not offer signup when the admin has closed it', async () => {
     // Hiding the link is UI tidiness, not a safeguard — the refusal itself lives in
     // the signup route and has its own test on the server side.
     publicInfoMock.mockResolvedValue({
@@ -324,7 +324,7 @@ describe('Logowanie', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('logowanie przyjmuje nazwę, nie tylko adres', async () => {
+  it('login accepts a name, not just an address', async () => {
     renderScreen(<Login />);
     await userEvent.type(await screen.findByLabelText(/nazwa lub|name or/i), 'anna');
     await userEvent.type(screen.getByLabelText(/hasło|password/i), 'mojeHaslo8');
@@ -333,7 +333,7 @@ describe('Logowanie', () => {
     await waitFor(() => expect(loginMock).toHaveBeenCalledWith('anna', 'mojeHaslo8'));
   });
 
-  it('podaje wersję farmy jeszcze przed zalogowaniem', async () => {
+  it('shows the farm version before logging in', async () => {
     // A "doesn't work" report without a version starts with a question the
     // reporter usually can't answer — and the login screen is also reached by
     // someone who precisely can't log in.
@@ -341,7 +341,7 @@ describe('Logowanie', () => {
     expect(await screen.findByText(/0\.2\.0/)).toBeInTheDocument();
   });
 
-  it('pokazuje komunikat o planowanej przerwie', async () => {
+  it('shows the planned-maintenance announcement', async () => {
     publicInfoMock.mockResolvedValue({
       version: '0.2.0',
       commit: 'abc1234',
@@ -353,7 +353,7 @@ describe('Logowanie', () => {
     expect(await screen.findByText('Sobota 12.09: wymiana huba')).toBeInTheDocument();
   });
 
-  it('działa, gdy farma nie odpowie na pytanie o wersję', async () => {
+  it('works when the farm does not answer the version request', async () => {
     publicInfoMock.mockRejectedValue(new Error('bez sieci w teście'));
     // You can log in without the version, not without the form — this route must
     // not block the screen where all work begins.
@@ -363,7 +363,7 @@ describe('Logowanie', () => {
     ).toBeInTheDocument();
   });
 
-  it('wysyła podane dane', async () => {
+  it('submits the entered credentials', async () => {
     renderScreen(<Login />);
 
     await userEvent.type(screen.getByLabelText(/e-?mail/i), 'anna@example.com');
@@ -375,7 +375,7 @@ describe('Logowanie', () => {
     );
   });
 
-  it('pokazuje Caps Lock przy logowaniu i usuwa ostrzeżenie po opuszczeniu pola', async () => {
+  it('shows Caps Lock at login and removes the warning after leaving the field', async () => {
     renderScreen(<Login />);
     const field = screen.getByLabelText(/hasło|password/i);
     await userEvent.click(field);
@@ -385,7 +385,7 @@ describe('Logowanie', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('pokazuje Caps Lock w obu polach hasła podczas rejestracji', async () => {
+  it('shows Caps Lock in both password fields during signup', async () => {
     publicInfoMock.mockResolvedValue({ signupOpen: true });
     renderScreen(<Login />);
     await userEvent.click(await screen.findByRole('button', { name: /create one|załóż je/i }));
@@ -400,7 +400,7 @@ describe('Logowanie', () => {
     }
   });
 
-  it('tłumaczy odmowę logowania na komunikat o nieprawidłowych danych', async () => {
+  it('turns a login refusal into an invalid-credentials message', async () => {
     loginMock.mockRejectedValue(new Error('Invalid email or password'));
     renderScreen(<Login />);
     await userEvent.type(screen.getByLabelText(/e-?mail/i), 'anna@example.com');
@@ -409,7 +409,7 @@ describe('Logowanie', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/check your credentials|sprawdź/i);
   });
 
-  it('pokazuje powód odmowy', async () => {
+  it('shows the refusal reason', async () => {
     // "Nothing happened" after a click is the worst possible response on the login
     // screen.
     // ApiError already carries the unpacked server message — the screen should show

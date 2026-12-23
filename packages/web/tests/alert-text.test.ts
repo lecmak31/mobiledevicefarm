@@ -39,10 +39,10 @@ function alert(over: Partial<FarmAlert> = {}): FarmAlert {
   };
 }
 
-describe('Treść ostrzeżenia', () => {
+describe('Alert text', () => {
   const now = new Date('2026-09-05T21:08:00Z');
 
-  it('liczy czas na bieżąco, a nie z chwili wykrycia', () => {
+  it('counts time live, not from the moment of detection', () => {
     // The crux of the bug: the DB stored "18 min" and it stayed that way.
     const text = describeAlert(alert(), t, now);
 
@@ -52,16 +52,16 @@ describe('Treść ostrzeżenia', () => {
     expect(text).not.toContain('18 min');
   });
 
-  it('idzie za językiem interfejsu', () => {
+  it('follows the UI language', () => {
     expect(describeAlert(alert(), t, now)).toContain('nie odzywa się');
     expect(describeAlert(alert(), tEn, now)).toContain('has been silent');
   });
 
-  it('nie pokazuje zdania zapisanego przez serwer', () => {
+  it('does not show the sentence stored by the server', () => {
     expect(describeAlert(alert(), t, now)).not.toContain('zapis z bazy');
   });
 
-  it('starszy wpis bez punktu odniesienia liczy od otwarcia', () => {
+  it('an older entry without a reference point counts from opening', () => {
     // Entries from before this change have no `since` — they should show an
     // understated time, but not a frozen or empty one.
     const text = describeAlert(alert({ details: { serial: 'SER1' } }), t, now);
@@ -69,7 +69,7 @@ describe('Treść ostrzeżenia', () => {
     expect(text).toContain('55 min');
   });
 
-  it('opisuje pozostałe rodzaje z danych, nie z tekstu', () => {
+  it('describes the other kinds from data, not from text', () => {
     expect(
       describeAlert(alert({ kind: 'battery_low', details: { batteryLevel: 8 } }), t, now)
     ).toBe('SM-A326B (SER1): bateria 8% i nie ładuje się');
@@ -94,7 +94,7 @@ describe('Treść ostrzeżenia', () => {
     ).toBe('SM-A326B (SER1): zajęte od 12 godz. przez tester@example.com');
   });
 
-  it('awaria providera mówi o liczbie telefonów, nie o modelu jednego', () => {
+  it("a provider outage gives the number of phones, not one phone's model", () => {
     // The aggregate alert is technically pinned to the first device but describes
     // the machine — a model name would be misleading here.
     const text = describeAlert(
@@ -115,7 +115,7 @@ describe('Treść ostrzeżenia', () => {
     expect(text).not.toContain('SM-A326B');
   });
 
-  it('czekanie na zgodę mówi, co zrobić, a nie co się zepsuło', () => {
+  it('waiting for consent says what to do, not what broke', () => {
     // "No signal" sent people hunting for a cable; here it's enough to touch the
     // phone's screen.
     const text = describeAlert(alert({ kind: 'needs_authorization', details: {} }), t, now);
@@ -124,7 +124,7 @@ describe('Treść ostrzeżenia', () => {
     expect(text).toContain('SM-A326B');
   });
 
-  it('nieznany rodzaj pokazuje zapis z serwera zamiast pustki', () => {
+  it('an unknown kind shows the server text instead of nothing', () => {
     // The server can be one deploy ahead; an empty row would be worse than a
     // sentence in one language.
     const text = describeAlert(alert({ kind: 'coś_nowego' as never }), t, now);
@@ -132,24 +132,24 @@ describe('Treść ostrzeżenia', () => {
   });
 });
 
-describe('Odstęp czasu', () => {
+describe('Time interval', () => {
   const now = new Date('2026-09-05T12:00:00Z');
   const before = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
 
-  it('do godziny liczy minuty', () => {
+  it('counts minutes up to an hour', () => {
     expect(describePeriod(before(45), t, now)).toBe('45 min');
   });
 
-  it('powyżej godziny przechodzi na godziny', () => {
+  it('switches to hours above an hour', () => {
     // "147 min" takes mental division.
     expect(describePeriod(before(147), t, now)).toBe('2 godz.');
   });
 
-  it('powyżej doby liczy dni', () => {
+  it('counts days above a day', () => {
     expect(describePeriod(before(60 * 50), t, now)).toBe('2 dni');
   });
 
-  it('nie pokazuje ujemnego czasu przy rozjechanych zegarach', () => {
+  it('does not show negative time when clocks drift apart', () => {
     // The browser clock can lag the server's — "-3 min" would look like a farm
     // bug rather than a clock difference.
     expect(describePeriod(new Date(now.getTime() + 180_000), t, now)).toBe('0 min');

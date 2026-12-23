@@ -11,36 +11,36 @@ import { checkAdminPassword } from '@mdf/shared';
 
 const STRONG = 'ZupelnieWlasneHaslo2026';
 
-describe('Polityka hasła administratora', () => {
+describe('Admin password policy', () => {
   it.each([
-    ['puste', ''],
-    ['za krótkie', 'Krotkie12'],
-    ['oczywiste', 'admin123456'],
-    ['oczywiste innym rozmiarem liter', 'Password123'],
-  ])('odrzuca hasło %s', (_label, pw) => {
+    ['empty', ''],
+    ['too short', 'Krotkie12'],
+    ['obvious', 'admin123456'],
+    ['obvious in a different letter case', 'Password123'],
+  ])('rejects password: %s', (_label, pw) => {
     expect(checkAdminPassword(pw)).not.toBeNull();
   });
 
-  it('przepuszcza mocne hasło', () => {
+  it('accepts a strong password', () => {
     expect(checkAdminPassword(STRONG)).toBeNull();
   });
 });
 
-describe('Zakładanie konta administratora', () => {
+describe('Admin account creation', () => {
   // We pass the password explicitly rather than relying on the environment —
   // otherwise the test result would depend on whether the runner has a .env file.
   beforeEach(async () => {
     await resetDatabase();
   });
 
-  it('odmawia założenia konta przy pustym haśle', async () => {
+  it('refuses to create the account with an empty password', async () => {
     // Silently allowing it would mean an admin account with a password known to
     // anyone who's seen .env.example — and this account has ADB access to the phones.
     await expect(seedAdminUser('')).rejects.toThrow(/Nie można założyć konta/);
     expect(await db.select().from(users)).toHaveLength(0);
   });
 
-  it('nie rusza bazy, w której są już użytkownicy', async () => {
+  it('does not touch a database that already has users', async () => {
     await db.insert(users).values({
       email: 'ktos@example.com',
       name: 'Ktoś',
@@ -53,7 +53,7 @@ describe('Zakładanie konta administratora', () => {
   });
 });
 
-describe('Wymuszona zmiana hasła', () => {
+describe('Forced password change', () => {
   let app: FastifyInstance;
   let token: string;
 
@@ -100,7 +100,7 @@ describe('Wymuszona zmiana hasła', () => {
       ...(payload ? { payload } : {}),
     });
 
-  it('zwraca flagę przy logowaniu', async () => {
+  it('returns the flag on login', async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/v1/auth/login',
@@ -110,23 +110,23 @@ describe('Wymuszona zmiana hasła', () => {
   });
 
   it.each([
-    ['listę urządzeń', 'GET', '/api/v1/devices'],
-    ['przejęcie urządzenia', 'POST', '/api/v1/devices/TEST123/control'],
-    ['listę użytkowników', 'GET', '/api/v1/users'],
-    ['rezerwacje', 'GET', '/api/v1/bookings'],
-  ])('blokuje %s', async (_label, method, url) => {
+    ['the device list', 'GET', '/api/v1/devices'],
+    ['device acquire', 'POST', '/api/v1/devices/TEST123/control'],
+    ['the user list', 'GET', '/api/v1/users'],
+    ['bookings', 'GET', '/api/v1/bookings'],
+  ])('blocks %s', async (_label, method, url) => {
     const res = await withAuth(method, url);
     expect(res.statusCode).toBe(403);
     expect(JSON.parse(res.body).code).toBe('password_change_required');
   });
 
-  it('przepuszcza /me, żeby interfejs mógł pokazać ekran zmiany hasła', async () => {
+  it('lets /me through so the UI can show the password change screen', async () => {
     const res = await withAuth('GET', '/api/v1/auth/me');
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body).user.mustChangePassword).toBe(true);
   });
 
-  it('odrzuca zmianę przy błędnym obecnym haśle', async () => {
+  it('rejects the change with a wrong current password', async () => {
     const res = await withAuth('POST', '/api/v1/auth/change-password', {
       currentPassword: 'nieprawidlowe123',
       newPassword: 'NoweMocneHaslo2026',
@@ -134,7 +134,7 @@ describe('Wymuszona zmiana hasła', () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it('odrzuca nowe hasło łamiące politykę', async () => {
+  it('rejects a new password that breaks the policy', async () => {
     const res = await withAuth('POST', '/api/v1/auth/change-password', {
       currentPassword: STRONG,
       newPassword: 'admin123456',
@@ -142,7 +142,7 @@ describe('Wymuszona zmiana hasła', () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it('odrzuca nowe hasło identyczne z obecnym', async () => {
+  it('rejects a new password identical to the current one', async () => {
     const res = await withAuth('POST', '/api/v1/auth/change-password', {
       currentPassword: STRONG,
       newPassword: STRONG,
@@ -150,7 +150,7 @@ describe('Wymuszona zmiana hasła', () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it('zdejmuje blokadę i wydaje token bez flagi', async () => {
+  it('lifts the lock and issues a token without the flag', async () => {
     const res = await withAuth('POST', '/api/v1/auth/change-password', {
       currentPassword: STRONG,
       newPassword: 'NoweMocneHaslo2026',
@@ -170,7 +170,7 @@ describe('Wymuszona zmiana hasła', () => {
     expect(after.statusCode).toBe(200);
   });
 
-  it('pozwala zalogować się nowym hasłem bez blokady', async () => {
+  it('allows logging in with the new password without the lock', async () => {
     await withAuth('POST', '/api/v1/auth/change-password', {
       currentPassword: STRONG,
       newPassword: 'NoweMocneHaslo2026',

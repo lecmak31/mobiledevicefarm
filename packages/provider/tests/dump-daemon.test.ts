@@ -19,13 +19,13 @@ const { startDaemon, stopDaemon, isDaemonRunning, daemonOwned, daemonKept } = aw
 const ready = (i = procs.length - 1) => procs[i].stdout.write('---MDF-READY---\n');
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-describe('Demon drzewa UI — start i właściciel', () => {
+describe('UI tree daemon - startup and ownership', () => {
   beforeEach(() => {
     stopDaemon('S');
     procs.length = 0;
   });
 
-  it('drugi chętny w trakcie startu czeka na gotowość tego samego demona', async () => {
+  it('a second caller during startup waits for the same daemon to be ready', async () => {
     const forLog = startDaemon('S', { keep: true });
     await tick();
     expect(daemonOwned('S')).toBe(true);
@@ -43,7 +43,7 @@ describe('Demon drzewa UI — start i właściciel', () => {
     expect(procs).toHaveLength(1);
   });
 
-  it('demona trzymanego przez dziennik akcji zwalnia dopiero stopDaemon', async () => {
+  it('a daemon kept by the action log is released only by stopDaemon', async () => {
     const started = startDaemon('S', { keep: true });
     await tick();
     ready();

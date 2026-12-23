@@ -19,8 +19,8 @@ function open(canControl = true) {
   return renderScreen(<StrictMode><IosAccessibility serial="IOS1" canControl={canControl} /></StrictMode>);
 }
 
-describe('Dostępność na iOS', () => {
-  it('pokazuje VoiceOver i uczciwie wyjaśnia miejsce odtwarzania audio', async () => {
+describe('Accessibility on iOS', () => {
+  it('shows VoiceOver and honestly explains where audio plays', async () => {
     const view = open();
     expect(await screen.findByRole('switch', { name: /VoiceOver/ })).not.toBeChecked();
     expect(screen.getByText(/hear the screen reader|słyszeć czytnik ekranu/i)).toBeInTheDocument();
@@ -28,7 +28,7 @@ describe('Dostępność na iOS', () => {
     view.unmount();
   });
 
-  it('nie zmienia przełącznika optymistycznie i blokuje powtórne kliknięcie', async () => {
+  it('does not flip the toggle optimistically and blocks a repeated click', async () => {
     let resolve!: (result: { voiceOver: boolean }) => void;
     api.setAccessibility.mockReturnValue(new Promise(r => { resolve = r; }));
     const view = open();
@@ -45,7 +45,7 @@ describe('Dostępność na iOS', () => {
     view.unmount();
   });
 
-  it('błąd odczytu kończy ładowanie, nie udaje wyłączenia i pozwala ponowić', async () => {
+  it('a read error ends loading, does not fake "off" and allows a retry', async () => {
     api.accessibility.mockRejectedValue(new DOMException('timeout', 'TimeoutError'));
     const view = open();
     expect(await screen.findByRole('alert')).toHaveTextContent(/Could not read|Nie udało się odczytać/i);
@@ -58,7 +58,7 @@ describe('Dostępność na iOS', () => {
     view.unmount();
   });
 
-  it('po utracie odpowiedzi na zmianę wymaga odczytu faktycznego stanu', async () => {
+  it('after losing the response to a change, requires reading the actual state', async () => {
     api.setAccessibility.mockRejectedValue(new Error('connection lost'));
     const view = open();
     fireEvent.click(await screen.findByRole('switch', { name: /VoiceOver/ }));
@@ -70,7 +70,7 @@ describe('Dostępność na iOS', () => {
     view.unmount();
   });
 
-  it('bez aktywnej własnej sesji blokuje zmianę', async () => {
+  it('without an active own session blocks the change', async () => {
     const view = open(false);
     const toggle = await screen.findByRole('switch', { name: /VoiceOver/ });
     expect(toggle).toBeDisabled();
@@ -79,7 +79,7 @@ describe('Dostępność na iOS', () => {
     view.unmount();
   });
 
-  it('zamykanie panelu przerywa oczekiwanie na odczyt', async () => {
+  it('closing the panel aborts waiting for the read', async () => {
     api.accessibility.mockReturnValue(new Promise(() => {}));
     const view = open();
     await waitFor(() => expect(api.accessibility).toHaveBeenCalled());

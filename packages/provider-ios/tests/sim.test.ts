@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { iosSimSummary } from '../src/sim.js';
 
-describe('Stan SIM iOS', () => {
-  it('odróżnia potwierdzony brak SIM od braku odczytu i pustej tacki eSIM', () => {
+describe('iOS SIM state', () => {
+  it('distinguishes a confirmed missing SIM from a failed read and an empty eSIM tray', () => {
     expect(iosSimSummary({ SIMStatus: 'kCTSIMSupportSIMStatusNotInserted' })).toEqual({ slots: [], hasCard: false });
     expect(iosSimSummary({ SIMTrayStatus: 'kCTSIMSupportSIMTrayInsertedNoSIM' })).toBeNull();
     expect(iosSimSummary({ SIMStatus: 'Unknown' })).toBeNull();
     expect(iosSimSummary({ SIMStatus: 'kCTSIMSupportSIMStatusNotReady' })).toBeNull();
   });
-  it('pokazuje SIM zablokowaną PIN-em bez fałszywego statusu gotowości', () => {
+  it('shows a PIN-locked SIM without a false ready status', () => {
     expect(iosSimSummary({ SIMStatus: 'kCTSIMSupportSIMStatusPINLocked', CarrierName: 'T-Mobile' }))
       .toMatchObject({ hasCard: true, slots: [{ present: true, state: 'PIN_REQUIRED', operator: 'T-Mobile', type: 'unknown' }] });
   });
-  it('zachowuje osobne statusy i jawny typ fizyczna/eSIM; nie publikuje identyfikatorów kart', () => {
+  it('keeps separate statuses and an explicit physical/eSIM type; does not publish card identifiers', () => {
     const data = { SIMStatus: 'kCTSIMSupportSIMStatusNotInserted', CarrierBundleInfoArray: [
       { SIMStatus: 'kCTSIMSupportSIMStatusReady', CarrierName: 'Orange', IsEmbedded: true, ICCID: 'private' },
       { SIMStatus: 'kCTSIMSupportSIMStatusReady', CarrierName: 'Play', IsEmbedded: false, IMSI: 'private' },
@@ -21,7 +21,7 @@ describe('Stan SIM iOS', () => {
     expect(sim).toMatchObject({ hasCard: true, slots: [{ operator: 'Orange', type: 'esim' }, { operator: 'Play', type: 'physical' }] });
     expect(JSON.stringify(sim)).not.toContain('private');
   });
-  it('nie pokazuje nieaktywnych profili jako dodatkowych SIM', () => {
+  it('does not show inactive profiles as extra SIMs', () => {
     expect(iosSimSummary({ SIMStatus: 'kCTSIMSupportSIMStatusReady', CarrierBundleInfoArray: [
       { CarrierName: 'Operator1' }, { CarrierName: 'Operator2' },
     ] })?.slots).toHaveLength(1);

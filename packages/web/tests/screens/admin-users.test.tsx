@@ -49,7 +49,7 @@ const USER = {
  * screen must carry that, along with role and team, since they determine what the
  * person sees at all.
  */
-describe('Ekran zarządzania użytkownikami', () => {
+describe('User management screen', () => {
   beforeEach(() => {
     listMock.mockReset().mockResolvedValue({ users: [USER] });
     updateMock.mockReset().mockResolvedValue({ user: USER });
@@ -58,20 +58,20 @@ describe('Ekran zarządzania użytkownikami', () => {
     publicInfoMock.mockReset().mockResolvedValue({});
   });
 
-  it('kolumna i wyszukiwarka używają własnej etykiety identyfikatora (auth.identifierLabel)', async () => {
+  it('the column and search use the custom identifier label (auth.identifierLabel)', async () => {
     publicInfoMock.mockResolvedValue({ identifierLabel: 'Numer pracownika' });
     renderScreen(<AdminUsers />);
     expect(await screen.findByRole('columnheader', { name: 'Numer pracownika' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /numer pracownika/i })).toBeInTheDocument();
   });
 
-  it('pokazuje użytkowników z rolą i stanem', async () => {
+  it('shows users with role and status', async () => {
     renderScreen(<AdminUsers />);
     expect(await screen.findByText('Anna')).toBeInTheDocument();
     expect(screen.getByText('anna@example.com')).toBeInTheDocument();
   });
 
-  it('zakłada konto z rolą i zespołem', async () => {
+  it('creates an account with a role and team', async () => {
     renderScreen(<AdminUsers />);
 
     await userEvent.type(await screen.findByLabelText(/^e-?mail$/i), 'nowy@example.com');
@@ -88,7 +88,7 @@ describe('Ekran zarządzania użytkownikami', () => {
     expect(data.role).toBe('viewer');
   });
 
-  it('zmienia rolę', async () => {
+  it('changes the role', async () => {
     renderScreen(<AdminUsers />);
     // The name in the label distinguishes the row field from the one in the
     // account-creation form — for the test and for a screen reader alike.
@@ -97,14 +97,14 @@ describe('Ekran zarządzania użytkownikami', () => {
     await waitFor(() => expect(updateMock).toHaveBeenCalledWith('u1', { role: 'team-lead' }));
   });
 
-  it('dezaktywuje konto', async () => {
+  it('deactivates an account', async () => {
     renderScreen(<AdminUsers />);
     await userEvent.click(await screen.findByRole('button', { name: /dezaktywuj|deactivate/i }));
 
     await waitFor(() => expect(updateMock).toHaveBeenCalledWith('u1', { isActive: false }));
   });
 
-  it('pokazuje błąd, gdy adres jest już zajęty', async () => {
+  it('shows an error when the address is already taken', async () => {
     // Without a message the form looks as if nothing happened.
     registerMock.mockRejectedValue(new Error('User with this email already exists'));
     renderScreen(<AdminUsers />);
@@ -124,7 +124,7 @@ describe('Ekran zarządzania użytkownikami', () => {
    * in the row — and that's where you need to know what you're picking. Without it
    * "viewer" looks like a full account until someone tries to take a phone.
    */
-  it('opcje roli niosą krótki opis, nie samą nazwę', async () => {
+  it('role options carry a short description, not just the name', async () => {
     renderScreen(<AdminUsers />);
     await screen.findByText('anna@example.com');
 
@@ -133,7 +133,7 @@ describe('Ekran zarządzania użytkownikami', () => {
     expect(options.some((o) => o?.includes('tester') && /works on phones|praca na telefonach/i.test(o))).toBe(true);
   });
 
-  it('formularz nowego konta też opisuje role', async () => {
+  it('the new account form describes roles too', async () => {
     // This is where a new account is decided: a role picked "by eye" ends up as a
     // person who sees phones but can't take them.
     renderScreen(<AdminUsers />);
@@ -144,7 +144,7 @@ describe('Ekran zarządzania użytkownikami', () => {
     expect(options.every((o) => o?.includes('—')), 'któraś opcja bez opisu').toBe(true);
   });
 
-  it('pod wyborem widać, co znaczy obecna rola', async () => {
+  it('below the picker you can see what the current role means', async () => {
     renderScreen(<AdminUsers />);
     await screen.findByText('anna@example.com');
 
@@ -159,7 +159,7 @@ describe('Ekran zarządzania użytkownikami', () => {
    * The farm can't send email, so without this the only option was deleting the
    * account and signing up again — which loses the role and team.
    */
-  it('nadaje hasło wskazanemu koncie', async () => {
+  it('sets a password for the chosen account', async () => {
     setPasswordMock.mockReset().mockResolvedValue({ message: 'Password set' });
     renderScreen(<AdminUsers />);
 
@@ -176,7 +176,7 @@ describe('Ekran zarządzania użytkownikami', () => {
     expect(setPasswordMock.mock.calls[0][1]).toBe('noweHaslo8');
   });
 
-  it('nie nadaje hasła po rezygnacji', async () => {
+  it('does not set a password after cancelling', async () => {
     setPasswordMock.mockReset();
     renderScreen(<AdminUsers />);
 
@@ -193,7 +193,7 @@ describe('Ekran zarządzania użytkownikami', () => {
 
   // The API refuses these for an admin (super_admin_protected / role_not_allowed);
   // the screen must not offer them in the first place.
-  it('admin nie dostaje akcji przy super-adminie ani roli super-admin do nadania', async () => {
+  it('an admin gets no actions on a super-admin and no super-admin role to grant', async () => {
     myRole = 'admin';
     try {
       listMock.mockResolvedValue({ users: [USER, { ...USER, id: 'root', name: 'Root', email: 'root@example.com', role: 'super-admin' }] });

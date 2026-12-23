@@ -33,8 +33,8 @@ beforeEach(() => {
 });
 afterEach(async () => { await new Promise(r => setTimeout(r, 250)); });
 
-describe('Sterowanie iOS: cykl sesji i błędy', () => {
-  it('zakładka Dostępność otwiera odczyt VoiceOver, zachowując aktywną sesję', async () => {
+describe('iOS control: session lifecycle and errors', () => {
+  it('the Accessibility tab opens the VoiceOver read while keeping the active session', async () => {
     const view = open();
     fireEvent.click(await screen.findByRole('button', { name: /^Accessibility$|^Dostępność$/i }));
     expect(await screen.findByRole('switch', { name: /VoiceOver/ })).toBeEnabled();
@@ -42,7 +42,7 @@ describe('Sterowanie iOS: cykl sesji i błędy', () => {
     expect(api.release).not.toHaveBeenCalled();
     view.unmount();
   });
-  it('StrictMode nie zwalnia ani nie zajmuje podwójnie sesji podczas otwierania', async () => {
+  it('StrictMode neither releases nor double-acquires the session while opening', async () => {
     const view = open();
     await waitFor(() => expect(api.acquire).toHaveBeenCalledTimes(1));
     await new Promise(r => setTimeout(r, 250));
@@ -53,7 +53,7 @@ describe('Sterowanie iOS: cykl sesji i błędy', () => {
     expect(api.release).toHaveBeenCalledTimes(1);
   });
 
-  it('wyjście przed zakończeniem acquire zwalnia spóźnioną sesję', async () => {
+  it('leaving before acquire finishes releases the late session', async () => {
     const pending = deferred<{ ok: boolean; sessionId: string }>();
     api.acquire.mockReturnValue(pending.promise);
     const view = open();
@@ -63,7 +63,7 @@ describe('Sterowanie iOS: cykl sesji i błędy', () => {
     await waitFor(() => expect(api.release).toHaveBeenCalledWith('IOS1', 'late-session'));
   });
 
-  it('wyjście podczas odczytu urządzenia nie rozpoczyna sesji', async () => {
+  it('leaving while the device is being read does not start a session', async () => {
     const pending = deferred<{ device: { serial: string } }>();
     api.get.mockReturnValue(pending.promise);
     const view = open();
@@ -80,7 +80,7 @@ describe('Sterowanie iOS: cykl sesji i błędy', () => {
     [403, undefined, /permission to control|uprawnień do sterowania/i],
     [500, undefined, /server could not start|serwer nie mógł rozpocząć/i],
     [503, undefined, /connection is unavailable|połączenie jest niedostępne/i],
-  ])('odpowiedź %s pokazuje właściwy powód odmowy', async (status, code, message) => {
+  ])('response %s shows the right refusal reason', async (status, code, message) => {
     api.acquire.mockRejectedValue(new ApiError(status, 'error', { code }));
     const view = open();
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
@@ -89,7 +89,7 @@ describe('Sterowanie iOS: cykl sesji i błędy', () => {
     expect(api.release).not.toHaveBeenCalled();
   });
 
-  it('po błędzie przejściowym pozwala ponowić wejście', async () => {
+  it('after a transient error allows retrying entry', async () => {
     api.acquire.mockRejectedValueOnce(new ApiError(500, 'error'));
     const view = open();
     await screen.findByRole('alert');
@@ -99,7 +99,7 @@ describe('Sterowanie iOS: cykl sesji i błędy', () => {
     expect(api.release).not.toHaveBeenCalled();
     view.unmount();
   });
-  it('odmowa obrotu pokazuje wskazówkę, zachowując aktywną sesję', async () => {
+  it('a rotation refusal shows a hint while keeping the active session', async () => {
     api.orientation.mockRejectedValue(new ApiError(409, 'iOS refused', { code: 'rotation_unavailable' }));
     const view = open();
     const button = await screen.findByRole('button', { name: /rotate|obróć/i });
@@ -110,7 +110,7 @@ describe('Sterowanie iOS: cykl sesji i błędy', () => {
     view.unmount();
   });
 
-  it('przekroczenie czasu kończy wczytywanie i pozwala ponowić odczyt informacji', async () => {
+  it('a timeout ends loading and allows retrying the info read', async () => {
     api.info.mockRejectedValueOnce(new DOMException('timeout', 'TimeoutError'));
     const view = open();
     fireEvent.click(await screen.findByRole('button', { name: /^Device$|^Urządzenie$/i }));
@@ -122,7 +122,7 @@ describe('Sterowanie iOS: cykl sesji i błędy', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     view.unmount();
   });
-  it('częściowy odczyt pokazuje dostępne dane oraz ostrzeżenie', async () => {
+  it('a partial read shows the available data and a warning', async () => {
     api.info.mockResolvedValue({ deviceName: 'Test iPhone', missingSections: ['storage'] });
     const view = open();
     fireEvent.click(await screen.findByRole('button', { name: /^Device$|^Urządzenie$/i }));

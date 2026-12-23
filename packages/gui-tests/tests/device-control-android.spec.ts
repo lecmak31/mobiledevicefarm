@@ -6,9 +6,9 @@ import type { Page } from '@playwright/test';
  * but no provider serves it, so the preview cannot stream and provider-backed
  * tabs show their error/empty states. That is enough to check the screen shell,
  * the tab set per role, release, and the 404-not-403 rule. Live preview, input
- * and reboot need real hardware — see the @hardware spec and the test plan.
+ * and reboot need real hardware - see the @hardware spec and the test plan.
  *
- * NEVER click action buttons here (Reboot, Power, …) — even on a fake serial.
+ * NEVER click action buttons here (Reboot, Power, …) - even on a fake serial.
  */
 const TABS = ['Tools', 'Device', 'Files', 'Apps', 'Accessibility', 'Audit', 'Shell', 'Logcat', 'Remote debug'];
 
@@ -93,7 +93,7 @@ test.describe('Android control screen', () => {
     await expect(page.getByRole('button', { name: 'Release device' })).toHaveCount(0);
   });
 
-  test('the phone of another team is "not found" — 404, never 403', async ({ pageAs, env, apiAs }) => {
+  test('the phone of another team is "not found" - 404, never 403', async ({ pageAs, env, apiAs }) => {
     const api = await apiAs('tester');
     expect((await api.json('GET', `/devices/${env.devices.teamB}`)).status).toBe(404);
     expect((await api.json('POST', `/devices/${env.devices.teamB}/control`, {})).status).toBe(404);
@@ -114,7 +114,7 @@ test.describe('Android control screen', () => {
   });
 });
 
-test.describe('Android control screen — viewer (no device:control)', () => {
+test.describe('Android control screen - viewer (no device:control)', () => {
   test('sees device facts and a view-only explanation, no session is taken', async ({ pageAs, env, apiAs }) => {
     const page = await pageAs('viewer');
     await page.goto(`/devices/${env.devices.pixel}`);
@@ -138,7 +138,7 @@ test.describe('Android control screen — viewer (no device:control)', () => {
   });
 });
 
-test.describe('Android control screen — error states', () => {
+test.describe('Android control screen - error states', () => {
   test.afterEach(({ env }) => endSessions(env.devices.pixel));
 
   test('Accessibility tab reports a failed read instead of loading forever', async ({ pageAs, env }) => {

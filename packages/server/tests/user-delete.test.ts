@@ -20,7 +20,7 @@ const PASSWORD = 'HasloTestowe2026Dobre';
  * deleting them along with the account would erase the answer to "who held this
  * phone last week".
  */
-describe('Usuwanie konta', () => {
+describe('Account deletion', () => {
   let app: FastifyInstance;
   let adminToken: string;
 
@@ -65,7 +65,7 @@ describe('Usuwanie konta', () => {
   const register = (data: Record<string, unknown>) =>
     app.inject({ method: 'POST', url: '/api/v1/auth/signup', payload: data });
 
-  it('zwalnia adres i nazwę, więc można założyć konto na nowo', async () => {
+  it('frees the address and name, so the account can be created again', async () => {
     // This is the whole difference from deactivation and the reason it exists.
     await register({ email: 'anna@example.com', name: 'anna', password: 'MojeHaslo2026Dobre' });
     const [account] = await db.select().from(users).where(eq(users.email, 'anna@example.com'));
@@ -80,7 +80,7 @@ describe('Usuwanie konta', () => {
     expect(again.statusCode).toBe(201);
   });
 
-  it('znika z listy kont', async () => {
+  it('disappears from the account list', async () => {
     await register({ email: 'anna@example.com', name: 'anna', password: 'MojeHaslo2026Dobre' });
     const [account] = await db.select().from(users).where(eq(users.email, 'anna@example.com'));
     await remove(account.id);
@@ -90,7 +90,7 @@ describe('Usuwanie konta', () => {
     expect(names).toContain('admin');
   });
 
-  it('zostawia wiersz w bazie, żeby historia miała się do czego odwołać', async () => {
+  it('keeps the row in the database so history has something to refer to', async () => {
     await register({ email: 'anna@example.com', name: 'anna', password: 'MojeHaslo2026Dobre' });
     const [account] = await db.select().from(users).where(eq(users.email, 'anna@example.com'));
     await remove(account.id);
@@ -103,7 +103,7 @@ describe('Usuwanie konta', () => {
     expect(afterDelete.isActive).toBe(false);
   });
 
-  it('nie pozwala usunąć własnego konta', async () => {
+  it('does not allow deleting your own account', async () => {
     // An admin deleting themselves would leave the farm with nobody who can
     // change anything.
     const [me] = await db.select().from(users).where(eq(users.email, 'admin@example.com'));
@@ -111,7 +111,7 @@ describe('Usuwanie konta', () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it('nie usuwa konta, które trzyma urządzenie', async () => {
+  it('does not delete an account that holds a device', async () => {
     // Phone cleanup happens on session release — deleting the account would
     // leave the device busy and holding someone else's data.
     await register({ email: 'anna@example.com', name: 'anna', password: 'MojeHaslo2026Dobre' });
@@ -134,7 +134,7 @@ describe('Usuwanie konta', () => {
     expect(JSON.parse(res.body).error).toMatch(/urządzenie/i);
   });
 
-  it('nie usuwa kont komuś bez uprawnień', async () => {
+  it('does not let someone without permissions delete accounts', async () => {
     await createUser({ email: 'tester@example.com', name: 'tester', password: PASSWORD });
     const [target] = await db.select().from(users).where(eq(users.email, 'tester@example.com'));
     const token = await login('tester@example.com');

@@ -17,7 +17,7 @@ const PASSWORD = 'securePassword123';
  * pool which phones. A bug here doesn't end in an ugly screen but in someone
  * else's phone on your list, or cut-off access to hardware.
  */
-describe('Trasy administracyjne', () => {
+describe('Admin routes', () => {
   let app: FastifyInstance;
   let adminToken: string;
   let testerToken: string;
@@ -61,8 +61,8 @@ describe('Trasy administracyjne', () => {
 
   const actAs = (token: string) => ({ authorization: `Bearer ${token}` });
 
-  describe('użytkownicy', () => {
-    it('administrator widzi listę', async () => {
+  describe('users', () => {
+    it('admin sees the list', async () => {
       const res = await app.inject({
         method: 'GET',
         url: '/api/v1/users',
@@ -77,7 +77,7 @@ describe('Trasy administracyjne', () => {
       ]);
     });
 
-    it('nie oddaje skrótów haseł', async () => {
+    it('does not return password hashes', async () => {
       // The user list is available to roles without admin permissions, so it
       // must not carry anything it doesn't have to.
       const res = await app.inject({
@@ -90,7 +90,7 @@ describe('Trasy administracyjne', () => {
       expect(res.body).not.toContain('$argon2');
     });
 
-    it('tester nie zmieni cudzej roli', async () => {
+    it("tester cannot change someone else's role", async () => {
       const [target] = await db.select().from(users).where(eq(users.email, 'admin@example.com'));
       const res = await app.inject({
         method: 'PATCH',
@@ -102,7 +102,7 @@ describe('Trasy administracyjne', () => {
       expect(res.statusCode).toBe(403);
     });
 
-    it('administrator zmienia rolę i zespół', async () => {
+    it('admin changes role and team', async () => {
       const [target] = await db.select().from(users).where(eq(users.email, 'tester@example.com'));
       const res = await app.inject({
         method: 'PATCH',
@@ -117,7 +117,7 @@ describe('Trasy administracyjne', () => {
       expect(updated.teamId).toBe(teamId);
     });
 
-    it('odrzuca nieznaną rolę', async () => {
+    it('rejects an unknown role', async () => {
       // A role outside the list would give an account either no permissions or
       // arbitrary ones, depending on where someone later uses it.
       const [target] = await db.select().from(users).where(eq(users.email, 'tester@example.com'));
@@ -131,7 +131,7 @@ describe('Trasy administracyjne', () => {
       expect(res.statusCode).toBe(400);
     });
 
-    it('dezaktywacja odbiera dostęp', async () => {
+    it('deactivation revokes access', async () => {
       // An account can't be deleted because the audit log holds it —
       // deactivation is the only path and must actually work.
       const [target] = await db.select().from(users).where(eq(users.email, 'tester@example.com'));
@@ -151,8 +151,8 @@ describe('Trasy administracyjne', () => {
     });
   });
 
-  describe('zespoły', () => {
-    it('tester nie zakłada zespołu', async () => {
+  describe('teams', () => {
+    it('tester cannot create a team', async () => {
       const res = await app.inject({
         method: 'POST',
         url: '/api/v1/teams',
@@ -162,7 +162,7 @@ describe('Trasy administracyjne', () => {
       expect(res.statusCode).toBe(403);
     });
 
-    it('administrator zakłada, zmienia i kasuje zespół', async () => {
+    it('admin creates, renames and deletes a team', async () => {
       const createRes = await app.inject({
         method: 'POST',
         url: '/api/v1/teams',
@@ -188,7 +188,7 @@ describe('Trasy administracyjne', () => {
       expect(deleteRes.statusCode).toBe(200);
     });
 
-    it('wymaga nazwy', async () => {
+    it('requires a name', async () => {
       const res = await app.inject({
         method: 'POST',
         url: '/api/v1/teams',
@@ -198,7 +198,7 @@ describe('Trasy administracyjne', () => {
       expect(res.statusCode).toBe(400);
     });
 
-    it('zwraca 404 dla nieistniejącego zespołu', async () => {
+    it('returns 404 for a nonexistent team', async () => {
       const res = await app.inject({
         method: 'PATCH',
         url: '/api/v1/teams/00000000-0000-0000-0000-000000000000',
@@ -208,7 +208,7 @@ describe('Trasy administracyjne', () => {
       expect(res.statusCode).toBe(404);
     });
 
-    it('skasowanie zespołu odłącza ludzi i pule, zamiast ich kasować', async () => {
+    it('deleting a team detaches people and pools instead of deleting them', async () => {
       // The team disappears but accounts and hardware stay — otherwise
       // disbanding a team would wipe people's system access along with their history.
       const [pool] = await db
@@ -231,7 +231,7 @@ describe('Trasy administracyjne', () => {
     });
   });
 
-  describe('pule', () => {
+  describe('pools', () => {
     beforeEach(async () => {
       await db.insert(devices).values({
         serial: 'TEST123',
@@ -242,7 +242,7 @@ describe('Trasy administracyjne', () => {
       });
     });
 
-    it('tester nie zakłada puli', async () => {
+    it('tester cannot create a pool', async () => {
       const res = await app.inject({
         method: 'POST',
         url: '/api/v1/pools',
@@ -252,7 +252,7 @@ describe('Trasy administracyjne', () => {
       expect(res.statusCode).toBe(403);
     });
 
-    it('przypisuje urządzenie do puli', async () => {
+    it('assigns a device to a pool', async () => {
       const createRes = await app.inject({
         method: 'POST',
         url: '/api/v1/pools',
@@ -273,7 +273,7 @@ describe('Trasy administracyjne', () => {
       expect(device.poolId).toBe(poolId);
     });
 
-    it('odpina urządzenie z puli', async () => {
+    it('detaches a device from a pool', async () => {
       const [pool] = await db.insert(devicePools).values({ name: 'Pula B' }).returning();
       await db.update(devices).set({ poolId: pool.id }).where(eq(devices.serial, 'TEST123'));
 
@@ -288,7 +288,7 @@ describe('Trasy administracyjne', () => {
       expect(device.poolId).toBeNull();
     });
 
-    it('skasowanie puli zwalnia urządzenia, a nie kasuje', async () => {
+    it('deleting a pool frees its devices instead of deleting them', async () => {
       // The devices then go into quarantine: they stay, but nobody sees them
       // until an admin decides on a new assignment.
       const [pool] = await db.insert(devicePools).values({ name: 'Pula C' }).returning();
@@ -306,7 +306,7 @@ describe('Trasy administracyjne', () => {
       expect(device.poolId).toBeNull();
     });
 
-    it('zwraca 404 przy przypisywaniu nieznanego urządzenia', async () => {
+    it('returns 404 when assigning an unknown device', async () => {
       const [pool] = await db.insert(devicePools).values({ name: 'Pula D' }).returning();
       const res = await app.inject({
         method: 'POST',

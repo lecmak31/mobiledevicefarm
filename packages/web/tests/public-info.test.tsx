@@ -11,12 +11,12 @@ const { usePublicInfo, PUBLIC_INFO_STALE } = await import('../src/lib/public-inf
  * saves settings the settings context fires PUBLIC_INFO_STALE, so the new
  * announcement shows without a reload.
  */
-describe('Informacje publiczne (ogłoszenie, etykieta)', () => {
+describe('Public info (announcement, label)', () => {
   beforeEach(() => {
     info.mockReset();
   });
 
-  it('po zapisie ustawień pobiera je ponownie', async () => {
+  it('fetches it again after settings are saved', async () => {
     info.mockResolvedValueOnce({ announcement: null }).mockResolvedValueOnce({
       announcement: { text: 'Przerwa o 18:00', level: 'warning' },
     });

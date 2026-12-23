@@ -17,7 +17,7 @@ import { eq } from 'drizzle-orm';
  * command from the host) or the device dropped off the bus (which means walking
  * to the cabinet and reseating the cable).
  */
-describe('Objawy problemów z połączeniem', () => {
+describe('Connection problem symptoms', () => {
   let app: FastifyInstance;
   let token: string;
 
@@ -60,7 +60,7 @@ describe('Objawy problemów z połączeniem', () => {
    * debugging dialog or lost its cable — and digging through the log on every
    * run would be wasteful.
    */
-  it('zapisuje ostatni stan przy urządzeniu', async () => {
+  it('stores the latest state on the device', async () => {
     await db.insert(devices).values({
       serial: 'SER-STAN',
       model: 'Test',
@@ -86,7 +86,7 @@ describe('Objawy problemów z połączeniem', () => {
    * in the same millisecond. The subscriber doesn't await one message before the
    * next, so the last one published must still be the one that sticks.
    */
-  it('przy przejściach w tej samej chwili zostaje ostatni opublikowany stan', async () => {
+  it('with transitions at the same instant the last published state wins', async () => {
     await db.insert(devices).values({
       serial: 'SER-REBOOT',
       model: 'Test',
@@ -107,7 +107,7 @@ describe('Objawy problemów z połączeniem', () => {
     }
   });
 
-  it('rozróżnia zniknięcie z magistrali od zawieszonego transportu', async () => {
+  it('distinguishes disappearing from the bus from a stalled transport', async () => {
     await handleTransition({ serial: 'SER1', from: 'device', to: 'removed' });
     await handleTransition({ serial: 'SER1', from: 'device', to: 'removed' });
     await handleTransition({ serial: 'SER2', from: 'device', to: 'offline' });
@@ -119,7 +119,7 @@ describe('Objawy problemów z połączeniem', () => {
     expect(d.transitions['device → offline']).toBe(1);
   });
 
-  it('wskazuje telefon, który sprawia najwięcej kłopotu', async () => {
+  it('points to the phone causing the most trouble', async () => {
     // A single phone with a bad cable can generate most of the events — then
     // the answer is replacing the cable, not writing software.
     for (let i = 0; i < 5; i++) {
@@ -133,7 +133,7 @@ describe('Objawy problemów z połączeniem', () => {
     expect(d.byDevice['ZLY-KABEL']).toBe(5);
   });
 
-  it('zapisuje wynik próby odzyskania', async () => {
+  it('records the result of a recovery attempt', async () => {
     // Without this we can't tell whether `reconnect` does anything — and it's
     // the only way to decide whether it's worth going further.
     await handleTransition({ serial: 'SER1', from: 'offline', to: 'reconnect-sent', attempt: 1 });
@@ -145,7 +145,7 @@ describe('Objawy problemów z połączeniem', () => {
     expect(d.transitions['offline → device'], 'brak śladu, że telefon wrócił').toBe(1);
   });
 
-  it('zdarzenia są systemowe, bez przypisania do osoby', async () => {
+  it('events are system-level, not attributed to a person', async () => {
     // Nobody triggered this; attributing it to anyone would be a lie in a log
     // used to account for usage.
     await handleTransition({ serial: 'SER1', from: 'device', to: 'removed' });

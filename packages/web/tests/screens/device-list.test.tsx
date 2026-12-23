@@ -66,7 +66,7 @@ function device(over: Record<string, unknown> = {}) {
  * The screen where all work with the farm begins: it must show what's free, what's
  * someone's, and what you must not touch.
  */
-describe('Ekran listy urządzeń', () => {
+describe('Device list screen', () => {
   beforeEach(() => {
     listMock.mockReset();
     // The failed-release record survives the screen unmount, so without clearing
@@ -83,7 +83,7 @@ describe('Ekran listy urządzeń', () => {
    * message must catch the user on the list, where they'd see their phone still
    * busy anyway.
    */
-  it('mówi o nieudanym zwolnieniu telefonu', async () => {
+  it('reports a failed phone release', async () => {
     listMock.mockResolvedValue({ devices: [device({ status: 'busy' })], total: 1 });
     saveFailedRelease('SERIAL1');
 
@@ -92,7 +92,7 @@ describe('Ekran listy urządzeń', () => {
     expect(await screen.findByText(/could not release SERIAL1/i)).toBeInTheDocument();
   });
 
-  it('mówi, że sesja wygasła, gdy ekran wyszedł tu po końcu sesji', async () => {
+  it('says the session expired when the screen exited here after the session ended', async () => {
     listMock.mockResolvedValue({ devices: [device()], total: 1 });
     markSessionExpired('SERIAL1');
 
@@ -105,7 +105,7 @@ describe('Ekran listy urządzeń', () => {
     clearSessionExpired();
   });
 
-  it('opiekun sprzętu zwalnia cudzy telefon z listy', async () => {
+  it("a hardware owner releases someone else's phone from the list", async () => {
     const busy = device({
       status: 'busy',
       usedBy: { userName: 'Bob', userEmail: 'bob@x', startedAt: new Date().toISOString() },
@@ -128,7 +128,7 @@ describe('Ekran listy urządzeń', () => {
     }
   });
 
-  it('opiekun wycofuje telefon offline z listy', async () => {
+  it('a hardware owner retires an offline phone from the list', async () => {
     listMock.mockResolvedValue({ devices: [device({ status: 'offline' })], total: 1 });
     retireMock.mockResolvedValue({ device: {} });
     testRole = 'admin';
@@ -149,7 +149,7 @@ describe('Ekran listy urządzeń', () => {
     }
   });
 
-  it('zakładka „Wycofane” listuje wycofane i pozwala przywrócić', async () => {
+  it('the "Retired" tab lists retired phones and allows restoring', async () => {
     listMock.mockImplementation((params?: { retired?: string }) =>
       Promise.resolve(
         params?.retired === 'true'
@@ -171,7 +171,7 @@ describe('Ekran listy urządzeń', () => {
     }
   });
 
-  it('tester nie widzi zakładki „Wycofane”', async () => {
+  it('a tester does not see the "Retired" tab', async () => {
     // Online, because a tester hides offline by default — otherwise the row would vanish.
     listMock.mockResolvedValue({ devices: [device({ status: 'online' })], total: 1 });
     renderScreen(<DeviceList />);
@@ -179,7 +179,7 @@ describe('Ekran listy urządzeń', () => {
     expect(screen.queryByRole('button', { name: /^(wycofane|retired)$/i })).not.toBeInTheDocument();
   });
 
-  it('tester nie widzi przycisku zwolnienia cudzego telefonu', async () => {
+  it("a tester does not see the release button for someone else's phone", async () => {
     listMock.mockResolvedValue({
       devices: [
         device({
@@ -194,7 +194,7 @@ describe('Ekran listy urządzeń', () => {
     expect(screen.queryByRole('button', { name: /zwolnij|release/i })).not.toBeInTheDocument();
   });
 
-  it('nie straszy komunikatem, gdy zwolnienie się udało', async () => {
+  it('does not alarm with a message when the release succeeded', async () => {
     listMock.mockResolvedValue({ devices: [device()], total: 1 });
 
     renderScreen(<DeviceList />);
@@ -203,7 +203,7 @@ describe('Ekran listy urządzeń', () => {
     expect(screen.queryByText(/could not release/i)).not.toBeInTheDocument();
   });
 
-  it('pokazuje urządzenia z serwera', async () => {
+  it('shows devices from the server', async () => {
     listMock.mockResolvedValue({ devices: [device()], total: 1 });
     renderScreen(<DeviceList />);
 
@@ -211,7 +211,7 @@ describe('Ekran listy urządzeń', () => {
     expect(screen.getByText('SERIAL1')).toBeInTheDocument();
   });
 
-  it('nie pokazuje wierszy, gdy farma jest pusta', async () => {
+  it('shows no rows when the farm is empty', async () => {
     listMock.mockResolvedValue({ devices: [], total: 0 });
     renderScreen(<DeviceList />);
 
@@ -219,7 +219,7 @@ describe('Ekran listy urządzeń', () => {
     expect(screen.queryByText('SERIAL1')).not.toBeInTheDocument();
   });
 
-  it('oznacza urządzenie nieprzypisane', async () => {
+  it('marks an unassigned device', async () => {
     // Only an admin sees it, and it's the one place where someone decides who the
     // phone belongs to.
     listMock.mockResolvedValue({
@@ -231,7 +231,7 @@ describe('Ekran listy urządzeń', () => {
     expect(await screen.findByText(/nieprzypisane|unassigned/i)).toBeInTheDocument();
   });
 
-  it('pokazuje, kto trzyma urządzenie', async () => {
+  it('shows who holds the device', async () => {
     listMock.mockResolvedValue({
       devices: [
         device({
@@ -250,7 +250,7 @@ describe('Ekran listy urządzeń', () => {
     expect(await screen.findByText(/Anna/)).toBeInTheDocument();
   });
 
-  it('daje odnośnik do dostępnego urządzenia, a wiersz zostaje wierszem', async () => {
+  it('gives a link to an available device, and the row stays a row', async () => {
     // A clickable row is a convenience for the mouse, but it's the named link that
     // gives keyboard access and what the screen reader announces.
     listMock.mockResolvedValue({ devices: [device()], total: 1 });
@@ -262,7 +262,7 @@ describe('Ekran listy urządzeń', () => {
     expect(container.querySelector('tbody > a')).toBeNull();
   });
 
-  it('nie robi odnośnika z urządzenia zajętego przez kogoś innego', async () => {
+  it('does not make a link from a device held by someone else', async () => {
     listMock.mockResolvedValue({
       devices: [
         device({
@@ -277,7 +277,7 @@ describe('Ekran listy urządzeń', () => {
     expect(screen.queryByRole('link', { name: 'Pixel 7' })).not.toBeInTheDocument();
   });
 
-  it('nie wywraca się, gdy serwer nie odpowie', async () => {
+  it('does not crash when the server does not respond', async () => {
     // A list failure must not leave a blank screen with no information.
     listMock.mockRejectedValue(new Error('brak połączenia'));
     renderScreen(<DeviceList />);
@@ -294,20 +294,20 @@ describe('Ekran listy urządzeń', () => {
  * that screen has nothing for them — no preview, no tools — we don't send them
  * there at all, and state the reason above the list.
  */
-describe('Lista urządzeń bez prawa sterowania', () => {
+describe('Device list without control rights', () => {
   beforeEach(() => {
     testRole = 'viewer';
     listMock.mockReset().mockResolvedValue({ devices: [device()] });
   });
 
-  it('nie prowadzi na ekran urządzenia', async () => {
+  it('does not lead to the device screen', async () => {
     renderScreen(<DeviceList />);
     await screen.findByText('Pixel 7');
 
     expect(screen.queryByRole('link', { name: /Pixel 7/ })).not.toBeInTheDocument();
   });
 
-  it('mówi, dlaczego telefonu nie da się wziąć', async () => {
+  it('says why the phone cannot be taken', async () => {
     renderScreen(<DeviceList />);
 
     expect(
@@ -315,7 +315,7 @@ describe('Lista urządzeń bez prawa sterowania', () => {
     ).toBeInTheDocument();
   });
 
-  it('nie przygasza wolnych telefonów tylko z powodu roli', async () => {
+  it('does not dim free phones just because of the role', async () => {
     // The phone is free — lacking permission isn't the same as unavailability, and
     // a dimmed list would suggest a farm failure.
     renderScreen(<DeviceList />);
@@ -325,13 +325,13 @@ describe('Lista urządzeń bez prawa sterowania', () => {
   });
 });
 
-describe('Lista urządzeń dla roli z prawem sterowania', () => {
+describe('Device list for a role with control rights', () => {
   beforeEach(() => {
     testRole = 'tester';
     listMock.mockReset().mockResolvedValue({ devices: [device()] });
   });
 
-  it('prowadzi na ekran urządzenia', async () => {
+  it('leads to the device screen', async () => {
     renderScreen(<DeviceList />);
 
     expect(await screen.findByRole('link', { name: /Pixel 7/ })).toBeInTheDocument();
@@ -344,7 +344,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
    * list for weeks and mixes with the ones that matter. Tabs didn't solve it: "all"
    * shows offline too, and there's no separate "online and busy together" tab.
    */
-  describe('Ukrywanie offline', () => {
+  describe('Hiding offline', () => {
     beforeEach(() => {
       localStorage.clear();
       testRole = 'tester';
@@ -361,7 +361,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
 
     const toggle = () => screen.getByRole('switch');
 
-    it('testerowi chowa offline od wejścia', async () => {
+    it('hides offline for a tester from the start', async () => {
       listMock.mockResolvedValue(two);
       renderScreen(<DeviceList />);
 
@@ -370,7 +370,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
       expect(toggle()).not.toBeChecked();
     });
 
-    it('administratorowi pokazuje offline od wejścia', async () => {
+    it('shows offline for an admin from the start', async () => {
       // They're responsible for the hardware, so a dead phone is information to
       // them, not a nuisance.
       testRole = 'admin';
@@ -381,7 +381,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
       expect(toggle()).toBeChecked();
     });
 
-    it('przełącznik odsłania i chowa z powrotem', async () => {
+    it('the toggle reveals and hides again', async () => {
       listMock.mockResolvedValue(two);
       renderScreen(<DeviceList />);
       await screen.findByText('ZYWY');
@@ -393,7 +393,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
       expect(screen.queryByText('MARTWY')).not.toBeInTheDocument();
     });
 
-    it('zakładka Offline pokazuje je mimo ukrycia', async () => {
+    it('the Offline tab shows them despite hiding', async () => {
       // Otherwise clicking the tab would give an empty list and look like a broken
       // screen.
       listMock.mockResolvedValue(two);
@@ -405,7 +405,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
       expect(await screen.findByText('MARTWY')).toBeInTheDocument();
     });
 
-    it('licznik przy zakładce nadal mówi o farmie, nie o widoku', async () => {
+    it('the tab counter still describes the farm, not the view', async () => {
       listMock.mockResolvedValue(two);
       renderScreen(<DeviceList />);
       await screen.findByText('ZYWY');
@@ -413,7 +413,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
       expect(screen.getByRole('button', { name: /Offline \(1\)/ })).toBeInTheDocument();
     });
 
-    it('kliknięty wybór przeżywa ponowne wejście na listę', async () => {
+    it('a clicked choice survives re-entering the list', async () => {
       listMock.mockResolvedValue(two);
       const first = renderScreen(<DeviceList />);
       await screen.findByText('ZYWY');
@@ -425,7 +425,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
       expect(await screen.findByText('MARTWY')).toBeInTheDocument();
     });
 
-    it('samo wejście na listę nie utrwala ustawienia domyślnego', async () => {
+    it('just entering the list does not persist the default setting', async () => {
       // Otherwise a tester who looked at the list once would keep the hiding
       // forever — even after being promoted to a hardware-owning role.
       listMock.mockResolvedValue(two);
@@ -439,7 +439,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
       expect(await screen.findByText('MARTWY')).toBeInTheDocument();
     });
 
-    it('wybór administratora nie staje się ustawieniem testera', async () => {
+    it("an admin's choice does not become the tester's setting", async () => {
       // One machine, two logins: without separating per account, a tester arrived
       // at the list with offline revealed, though the default was to hide them.
       testRole = 'admin';
@@ -457,7 +457,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
       expect(screen.queryByText('MARTWY')).not.toBeInTheDocument();
     });
 
-    it('każde konto pamięta własne kliknięcie', async () => {
+    it('each account remembers its own click', async () => {
       listMock.mockResolvedValue(two);
       const first = renderScreen(<DeviceList />);
       await screen.findByText('ZYWY');
@@ -472,7 +472,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
       expect(screen.queryByText('MARTWY')).not.toBeInTheDocument();
     });
 
-    it('bez telefonów offline nie ma czego chować', async () => {
+    it('with no offline phones there is nothing to hide', async () => {
       listMock.mockResolvedValue({ devices: [device({ serial: 'ZYWY' })], total: 1 });
       renderScreen(<DeviceList />);
       await screen.findByText('ZYWY');
@@ -490,7 +490,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
    * OVER the device and ends with session cleanup. Naming the farm meant as many
    * takeovers as there are phones — for a purely descriptive action.
    */
-  it('pozwala opiekunowi sprzętu nadać nazwę bez wchodzenia na telefon', async () => {
+  it('lets a hardware owner set a name without entering the phone', async () => {
     testRole = 'admin';
     updateMock.mockReset().mockResolvedValue({});
     listMock.mockResolvedValue({ devices: [device()], total: 1 });
@@ -507,7 +507,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
     expect(await screen.findByText('Zakupy')).toBeInTheDocument();
   });
 
-  it('nie pokazuje edycji nazwy komuś bez prawa do sprzętu', async () => {
+  it('does not show name editing to someone without hardware rights', async () => {
     testRole = 'tester';
     listMock.mockResolvedValue({ devices: [device()], total: 1 });
     renderScreen(<DeviceList />);
@@ -516,7 +516,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
     expect(screen.queryByRole('button', { name: /zmień nazwę|rename/i })).not.toBeInTheDocument();
   });
 
-  it('puste pole przywraca model', async () => {
+  it('an empty field restores the model', async () => {
     testRole = 'admin';
     updateMock.mockReset().mockResolvedValue({});
     listMock.mockResolvedValue({
@@ -533,7 +533,7 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
     expect(updateMock.mock.calls[0][1]).toEqual({ customName: '' });
     expect(await screen.findByText('Pixel 7')).toBeInTheDocument();
   });
-  it('pokazuje kondycję i potwierdzony brak SIM iPhone’a bez temperatury', async () => {
+  it('shows health and a confirmed missing SIM for an iPhone without temperature', async () => {
     listMock.mockResolvedValue({ devices: [device({ platform: 'ios', model: 'iPhone 17', manufacturer: 'Apple',
       osVersion: '27.0', sdkVersion: null, batteryLevel: 100, batteryPowered: true, batteryTemperature: null,
       sim: { slots: [], hasCard: false },

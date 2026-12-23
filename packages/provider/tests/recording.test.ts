@@ -13,15 +13,15 @@ import {
 } from '../src/recording/registry.js';
 
 /**
- * Session action log — mapping a control message to an entry.
+ * Session action log - mapping a control message to an entry.
  *
  * The inputs have the shape of the messages the browser sends to the provider
  * (see `worker.ts:handleInput`): `touch`/`key`/`text`/`scroll` plus farm control,
  * which is NOT a trace of the tester's work.
  */
 
-describe('zeSterowania', () => {
-  it('dotknięcie zapisuje jako punkt down/up ze współrzędnymi', () => {
+describe('fromControlMessage', () => {
+  it('records a touch as a down/up point with coordinates', () => {
     expect(fromControlMessage({ type: 'touch', action: 'down', x: 0.4212, y: 0.78 })).toEqual({
       type: 'touch',
       action: 'down',
@@ -30,22 +30,22 @@ describe('zeSterowania', () => {
     });
   });
 
-  it('pomija „move" — start i koniec wystarczą do rozróżnienia gestu', () => {
+  it('skips "move" - start and end are enough to tell the gesture apart', () => {
     expect(fromControlMessage({ type: 'touch', action: 'move', x: 0.5, y: 0.5 })).toBeNull();
   });
 
-  it('wpisany tekst zapisuje w całości', () => {
+  it('records typed text in full', () => {
     expect(fromControlMessage({ type: 'text', text: 'janek@example.com' })).toEqual({
       type: 'text',
       text: 'janek@example.com',
     });
   });
 
-  it('pusty tekst nie jest akcją', () => {
+  it('empty text is not an action', () => {
     expect(fromControlMessage({ type: 'text', text: '' })).toBeNull();
   });
 
-  it('klawisz niesie kod i akcję, domyślnie down', () => {
+  it('a key carries the code and action, down by default', () => {
     expect(fromControlMessage({ type: 'key', keyCode: 66 })).toEqual({
       type: 'key',
       action: 'down',
@@ -53,7 +53,7 @@ describe('zeSterowania', () => {
     });
   });
 
-  it('przewinięcie niesie punkt i kierunek', () => {
+  it('a scroll carries the point and direction', () => {
     expect(fromControlMessage({ type: 'scroll', x: 0.5, y: 0.5, scrollX: 0, scrollY: -1 })).toEqual({
       type: 'scroll',
       x: 0.5,
@@ -63,14 +63,14 @@ describe('zeSterowania', () => {
     });
   });
 
-  it('sterowanie farmą (panele, schowek, obrót) nie trafia do dziennika', () => {
+  it('farm control (panels, clipboard, rotation) does not reach the log', () => {
     expect(fromControlMessage({ type: 'expandNotifications' })).toBeNull();
     expect(fromControlMessage({ type: 'setClipboard', text: 'x' })).toBeNull();
     expect(fromControlMessage({ type: 'rotate' })).toBeNull();
     expect(fromControlMessage({ type: 'screenPower', mode: 0 })).toBeNull();
   });
 
-  it('śmieci na wejściu dają null, nie wyjątek', () => {
+  it('garbage input gives null, not an exception', () => {
     expect(fromControlMessage(null)).toBeNull();
     expect(fromControlMessage(undefined)).toBeNull();
     expect(fromControlMessage({})).toBeNull();
@@ -78,23 +78,23 @@ describe('zeSterowania', () => {
   });
 });
 
-describe('formatujWpis', () => {
-  it('jedna linia NDJSON bez pól undefined', () => {
+describe('formatEntry', () => {
+  it('one NDJSON line without undefined fields', () => {
     const line = formatEntry({ id: 1, ts: 1725800000123, type: 'touch', action: 'down', x: 0.4, y: 0.7 });
     expect(line.endsWith('\n')).toBe(true);
     const obj = JSON.parse(line);
     // Output keys are English, `time` goes first. The time is local
-    // (timezone-dependent) — we check the pattern, then the rest after removing it.
+    // (timezone-dependent) - we check the pattern, then the rest after removing it.
     expect(Object.keys(obj)[0]).toBe('time');
     expect(obj.time).toMatch(/^\d{2}:\d{2}:\d{2}\.\d{3}$/);
     delete obj.time;
     expect(obj).toEqual({ id: 1, ts: 1725800000123, type: 'touch', action: 'down', x: 0.4, y: 0.7 });
-    // text/keyCode weren't provided — they're absent from the result
+    // text/keyCode weren't provided - they're absent from the result
     expect('text' in obj).toBe(false);
     expect('keyCode' in obj).toBe(false);
   });
 
-  it('wpis tekstu nie niesie pustych współrzędnych', () => {
+  it('a text entry carries no empty coordinates', () => {
     const obj = JSON.parse(formatEntry({ id: 2, ts: 1, type: 'text', text: 'abc' }));
     expect(obj.time).toMatch(/^\d{2}:\d{2}:\d{2}\.\d{3}$/);
     delete obj.time;
@@ -103,7 +103,7 @@ describe('formatujWpis', () => {
   });
 });
 
-describe('rejestr (zapis pliku)', () => {
+describe('registry (file writing)', () => {
   let dir: string;
 
   beforeAll(async () => {
@@ -116,7 +116,7 @@ describe('rejestr (zapis pliku)', () => {
     delete process.env.ARTIFACTS_DIR;
   });
 
-  it('zapisuje dziennik, który daje się rozpakować, z pominięciem szumu', async () => {
+  it('writes a log that decompresses, skipping noise', async () => {
     const serial = 'TESTSERIAL1';
     const sessionId = '11111111-1111-4111-8111-111111111111';
 
@@ -129,7 +129,7 @@ describe('rejestr (zapis pliku)', () => {
     const result = await stopActionRecording(serial, sessionId);
 
     expect(result).not.toBeNull();
-    expect(result!.eventCount).toBe(3); // down, up, text — move and rotate dropped out
+    expect(result!.eventCount).toBe(3); // down, up, text - move and rotate dropped out
 
     const raw = gunzipSync(fs.readFileSync(result!.filePath)).toString('utf-8');
     const entries = raw.trim().split('\n').map((l) => JSON.parse(l));
@@ -138,21 +138,21 @@ describe('rejestr (zapis pliku)', () => {
     expect(typeof entries[0].ts).toBe('number');
   });
 
-  it('domknięcie z cudzym identyfikatorem sesji nie rusza aktywnego zapisu', async () => {
+  it('a close with another session id leaves the active recording alone', async () => {
     const serial = 'TESTSERIAL2';
     const sessionId = '22222222-2222-4222-8222-222222222222';
 
     await startActionRecording(serial, sessionId);
     recordAction(serial, { type: 'text', text: 'a' });
 
-    // A late close for a different session — it should do nothing.
+    // A late close for a different session - it should do nothing.
     expect(await stopActionRecording(serial, 'inna-sesja')).toBeNull();
 
     const result = await stopActionRecording(serial, sessionId);
     expect(result!.eventCount).toBe(1);
   });
 
-  it('dopisuje nazwę trafionego elementu osobną linią z tym samym id', async () => {
+  it('appends the hit element name as a separate line with the same id', async () => {
     const serial = 'TESTSERIAL3';
     const sessionId = '33333333-3333-4333-8333-333333333333';
     const tree =
@@ -166,7 +166,7 @@ describe('rejestr (zapis pliku)', () => {
       await startActionRecording(serial, sessionId);
       // Touch at screen center (0.5, 0.5) → pixel (500, 1000) → the button.
       recordAction(serial, { type: 'touch', action: 'down', x: 0.5, y: 0.5 });
-      // Naming runs in the background — we let it finish before closing.
+      // Naming runs in the background - we let it finish before closing.
       await new Promise((r) => setTimeout(r, 20));
       const result = await stopActionRecording(serial, sessionId);
 
@@ -188,7 +188,7 @@ describe('rejestr (zapis pliku)', () => {
   });
 });
 
-describe('redakcja pól hasła', () => {
+describe('password field redaction', () => {
   let dir: string;
 
   const treeWithField = (attrs: string) =>
@@ -208,7 +208,7 @@ describe('redakcja pól hasła', () => {
       await startActionRecording(serial, sessionId, opts);
       recordAction(serial, { type: 'touch', action: 'down', x: 0.5, y: 0.5 });
       recordAction(serial, { type: 'touch', action: 'up', x: 0.5, y: 0.5 });
-      // The dump runs in the background — we wait for it to set the field latch.
+      // The dump runs in the background - we wait for it to set the field latch.
       await new Promise((r) => setTimeout(r, 20));
       recordAction(serial, { type: 'text', text: 'sekret123' });
       const result = await stopActionRecording(serial, sessionId);
@@ -228,7 +228,7 @@ describe('redakcja pól hasła', () => {
     delete process.env.ARTIFACTS_DIR;
   });
 
-  it('ukrywa tekst wpisany w pole hasła', async () => {
+  it('hides text typed into a password field', async () => {
     const entries = await run(
       'class="android.widget.EditText" resource-id="com.app:id/pin" password="true"'
     );
@@ -237,7 +237,7 @@ describe('redakcja pól hasła', () => {
     expect('text' in text).toBe(false);
   });
 
-  it('zapisuje jawnie tekst z potwierdzonego pola zwykłego', async () => {
+  it('records text in the clear from a confirmed plain field', async () => {
     const entries = await run(
       'class="android.widget.EditText" resource-id="com.app:id/email"'
     );
@@ -246,7 +246,7 @@ describe('redakcja pól hasła', () => {
     expect('hidden' in text).toBe(false);
   });
 
-  it('fail-safe: ukrywa tekst, gdy pola nie potwierdzono jako zwykłe', async () => {
+  it('fail-safe: hides text when the field was not confirmed as plain', async () => {
     // Touch on a button (not a field) → the latch stays "nieznane" → we hide.
     const entries = await run(
       'class="android.widget.Button" resource-id="com.app:id/ok" text="OK" clickable="true"'
@@ -255,13 +255,13 @@ describe('redakcja pól hasła', () => {
     expect(text.hidden).toBe(true);
   });
 
-  it('fail-safe: ukrywa tekst, gdy zrzut drzewa nie wrócił', async () => {
+  it('fail-safe: hides text when the tree dump did not return', async () => {
     const entries = await run(null);
     const text = entries.find((w) => w.type === 'text')!;
     expect(text.hidden).toBe(true);
   });
 
-  it('z wyłączoną redakcją zapisuje tekst z pola hasła jawnie (farma testowa)', async () => {
+  it('with redaction off records password field text in the clear (test farm)', async () => {
     const entries = await run(
       'class="android.widget.EditText" resource-id="com.app:id/pin" password="true"',
       { redactPassword: false }

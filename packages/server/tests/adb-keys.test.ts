@@ -32,8 +32,8 @@ function makeAdbKey(seed: number, comment = 'test@host'): string {
   return `${struct.toString('base64')} ${comment}`;
 }
 
-describe('Parsowanie kluczy ADB', () => {
-  it('wylicza odcisk i moduł z poprawnego klucza', () => {
+describe('ADB key parsing', () => {
+  it('computes the fingerprint and modulus from a valid key', () => {
     const parsed = parseAdbPublicKey(makeAdbKey(1));
 
     expect(parsed.fingerprint).toMatch(/^([0-9a-f]{2}:){15}[0-9a-f]{2}$/);
@@ -42,19 +42,19 @@ describe('Parsowanie kluczy ADB', () => {
     expect(parsed.publicKey).not.toContain(' ');
   });
 
-  it('daje ten sam odcisk dla tego samego klucza', () => {
+  it('gives the same fingerprint for the same key', () => {
     expect(parseAdbPublicKey(makeAdbKey(7)).fingerprint).toBe(
       parseAdbPublicKey(makeAdbKey(7)).fingerprint
     );
   });
 
-  it('rozróżnia różne klucze', () => {
+  it('tells different keys apart', () => {
     expect(parseAdbPublicKey(makeAdbKey(1)).fingerprint).not.toBe(
       parseAdbPublicKey(makeAdbKey(2)).fingerprint
     );
   });
 
-  it('toleruje białe znaki i brak komentarza', () => {
+  it('tolerates whitespace and a missing comment', () => {
     const key = makeAdbKey(3, '');
     expect(parseAdbPublicKey(`\n  ${key.trim()}  \n`).fingerprint).toBe(
       parseAdbPublicKey(key).fingerprint
@@ -62,20 +62,20 @@ describe('Parsowanie kluczy ADB', () => {
   });
 
   it.each([
-    ['pusty', '   '],
-    ['nie base64', 'to nie jest klucz'],
-    ['klucz OpenSSH', 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQ user@host'],
-    ['obcięta struktura', Buffer.alloc(20).toString('base64')],
+    ['empty', '   '],
+    ['not base64', 'to nie jest klucz'],
+    ['OpenSSH key', 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQ user@host'],
+    ['truncated structure', Buffer.alloc(20).toString('base64')],
     // Valid-looking base64 shorter than the 4-byte header used to throw RangeError → HTTP 500.
-    ['krótki base64 z „komentarzem”', 'this is not a key'],
-    ['krótki base64', 'QUFB'],
-    ['struktura bez modułu', Buffer.alloc(12).toString('base64')],
-  ])('odrzuca %s', (_label, input) => {
+    ['short base64 with a "comment"', 'this is not a key'],
+    ['short base64', 'QUFB'],
+    ['structure without a modulus', Buffer.alloc(12).toString('base64')],
+  ])('rejects %s', (_label, input) => {
     expect(() => parseAdbPublicKey(input)).toThrow(InvalidAdbKeyError);
   });
 });
 
-describe('Klucze ADB — API', () => {
+describe('ADB keys - API', () => {
   let app: FastifyInstance;
   let tokenA: string;
   let tokenB: string;
@@ -120,26 +120,26 @@ describe('Klucze ADB — API', () => {
       headers: { authorization: `Bearer ${token}` },
     });
 
-  it('dodaje klucz i zwraca odcisk', async () => {
+  it('adds a key and returns the fingerprint', async () => {
     const res = await addKey(tokenA, makeAdbKey(11), 'laptop');
     expect(res.statusCode).toBe(201);
     expect(JSON.parse(res.body).key.fingerprint).toMatch(/^[0-9a-f]{2}:/);
   });
 
-  it('używa komentarza z klucza, gdy nie podano nazwy', async () => {
+  it('uses the comment from the key when no name is given', async () => {
     await addKey(tokenA, makeAdbKey(12, 'user@laptop'));
     const keys = JSON.parse((await listKeys(tokenA)).body).keys;
     expect(keys[0].title).toBe('user@laptop');
   });
 
-  it('odrzuca nieprawidłowy klucz z czytelnym komunikatem', async () => {
+  it('rejects an invalid key with a readable message', async () => {
     const res = await addKey(tokenA, 'ssh-rsa AAAAB3NzaC1yc2E user@host');
     expect(res.statusCode).toBe(400);
     expect(JSON.parse(res.body).error).toContain('adbkey.pub');
     expect(JSON.parse(res.body).code).toBe('invalid_adb_key');
   });
 
-  it('nie pozwala dodać tego samego klucza dwa razy', async () => {
+  it('does not allow adding the same key twice', async () => {
     const key = makeAdbKey(13);
     expect((await addKey(tokenA, key)).statusCode).toBe(201);
     const res = await addKey(tokenA, key);
@@ -150,7 +150,7 @@ describe('Klucze ADB — API', () => {
     });
   });
 
-  it('nie pozwala zarejestrować cudzego klucza na swoim koncie', async () => {
+  it("does not allow registering someone else's key on your own account", async () => {
     // The key decides identity on connect — the same key on two accounts would
     // mean there's no telling who actually connected.
     const key = makeAdbKey(14);
@@ -161,7 +161,7 @@ describe('Klucze ADB — API', () => {
     expect(JSON.parse(res.body).code).toBe('adb_key_taken');
   });
 
-  it('pokazuje wyłącznie własne klucze', async () => {
+  it('shows only your own keys', async () => {
     await addKey(tokenA, makeAdbKey(15));
     await addKey(tokenB, makeAdbKey(16));
 
@@ -169,7 +169,7 @@ describe('Klucze ADB — API', () => {
     expect(JSON.parse((await listKeys(tokenB)).body).keys).toHaveLength(1);
   });
 
-  it('nie pozwala usunąć cudzego klucza', async () => {
+  it("does not allow deleting someone else's key", async () => {
     await addKey(tokenA, makeAdbKey(17));
     const [key] = JSON.parse((await listKeys(tokenA)).body).keys;
 
@@ -183,7 +183,7 @@ describe('Klucze ADB — API', () => {
     expect(JSON.parse((await listKeys(tokenA)).body).keys).toHaveLength(1);
   });
 
-  it('odmawia włączenia zdalnego ADB bez zarejestrowanego klucza', async () => {
+  it('refuses to enable remote ADB without a registered key', async () => {
     // The most important property of the whole feature: the bridge mustn't
     // start in open mode, as it would give anyone on the network a shell on the phone.
     await db.insert(devices).values({

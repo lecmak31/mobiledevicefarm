@@ -13,19 +13,19 @@ const { toTracked } = __testing;
  * nonexistent device (`adb: error: device 'undefined' not found`), took a port,
  * and never started the stream.
  *
- * The bug survived half a year, because the startup scan — the only path anyone
- * ran — alone read `device.id`. With a single phone plugged in before the
+ * The bug survived half a year, because the startup scan - the only path anyone
+ * ran - alone read `device.id`. With a single phone plugged in before the
  * provider started, everything worked.
  */
-describe('toTracked — mapowanie zdarzeń adbkit', () => {
-  it('czyta serial z pola id', () => {
+describe('toTracked - mapping adbkit events', () => {
+  it('reads the serial from the id field', () => {
     expect(toTracked({ id: 'RZCW82JZ5EK', type: 'device' })).toEqual({
       serial: 'RZCW82JZ5EK',
       type: 'device',
     });
   });
 
-  it('nie gubi seriala dla żadnego stanu urządzenia', () => {
+  it('keeps the serial for every device state', () => {
     // States in which adbkit can report a device. Each reaches the event
     // handlers, so each must carry a correct serial.
     const states: AdbKitDevice['type'][] = [
@@ -43,9 +43,9 @@ describe('toTracked — mapowanie zdarzeń adbkit', () => {
     }
   });
 
-  it('type adbkita nie ma pola serial', () => {
+  it('the adbkit type has no serial field', () => {
     // The real safeguard: if someone returned to device.serial, the typecheck
-    // refuses — and this test explains why.
+    // refuses - and this test explains why.
     expectTypeOf<AdbKitDevice>().toHaveProperty('id');
     expectTypeOf<AdbKitDevice>().not.toHaveProperty('serial');
   });

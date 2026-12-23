@@ -48,7 +48,7 @@ async function openTab(name: RegExp) {
 const ARTIFACTS = /^(artefakty|artifacts)$/i;
 const INTERFACE = /^(interfejs|interface)$/i;
 
-describe('Ekran ustawień farmy', () => {
+describe('Farm settings screen', () => {
   beforeEach(() => {
     saveMock.mockReset().mockResolvedValue(undefined);
     currentUser = ADMIN;
@@ -60,14 +60,14 @@ describe('Ekran ustawień farmy', () => {
     };
   });
 
-  it('pokazuje bieżące wartości', async () => {
+  it('shows current values', async () => {
     renderScreen(<FarmSettings />);
     await openTab(ARTIFACTS);
     expect(await screen.findByDisplayValue('14')).toBeInTheDocument();
     expect(screen.getByDisplayValue('3')).toBeInTheDocument();
   });
 
-  it('nie zapisuje, dopóki nic nie zmieniono', async () => {
+  it('does not save until something has changed', async () => {
     // An enabled button with no changes invites an accidental save of the whole
     // farm's settings.
     renderScreen(<FarmSettings />);
@@ -75,7 +75,7 @@ describe('Ekran ustawień farmy', () => {
     expect(saveButton).toBeDisabled();
   });
 
-  it('zapisuje dopiero po kliknięciu', async () => {
+  it('saves only after clicking', async () => {
     renderScreen(<FarmSettings />);
     await openTab(ARTIFACTS);
     const toggle = await screen.findByRole('checkbox', { name: /logcat/i });
@@ -88,7 +88,7 @@ describe('Ekran ustawień farmy', () => {
     expect(saveMock.mock.calls[0][0]['artifacts.logcat.enabled']).toBe(false);
   });
 
-  it('blokuje pola osobie bez uprawnień, ale ich nie ukrywa', async () => {
+  it('disables fields for a person without permission, but does not hide them', async () => {
     // Better to show how the farm is configured than to leave someone guessing why
     // there are no logs from their session.
     currentUser = TESTER;
@@ -99,7 +99,7 @@ describe('Ekran ustawień farmy', () => {
     expect(screen.queryByRole('button', { name: /zapisz|save/i })).not.toBeInTheDocument();
   });
 
-  it('pokazuje zakładki do ukrycia i odznacza ukryte', async () => {
+  it('shows tabs that can be hidden and unchecks hidden ones', async () => {
     settingsCtx['nav.hidden'] = ['/artifacts'];
     renderScreen(<FarmSettings />);
     await openTab(INTERFACE);
@@ -112,7 +112,7 @@ describe('Ekran ustawień farmy', () => {
     expect(unchecked.length).toBe(1);
   });
 
-  it('zdejmuje zakładkę z listy ukrytych po zaznaczeniu', async () => {
+  it('removes a tab from the hidden list after checking it', async () => {
     settingsCtx['nav.hidden'] = ['/artifacts'];
     renderScreen(<FarmSettings />);
     await openTab(INTERFACE);
@@ -129,7 +129,7 @@ describe('Ekran ustawień farmy', () => {
     expect(saveMock.mock.calls[0][0]['nav.hidden']).toEqual([]);
   });
 
-  it('przełączanie zakładek nie gubi niezapisanych zmian', async () => {
+  it('switching tabs does not lose unsaved changes', async () => {
     // There's one save shared by all sections. If a change were lost when switching
     // tabs, the user would only find out after saving — i.e. when it's already too late.
     renderScreen(<FarmSettings />);
@@ -145,7 +145,7 @@ describe('Ekran ustawień farmy', () => {
     expect(saveMock.mock.calls[0][0]['artifacts.logcat.enabled']).toBe(false);
   });
 
-  it('mówi, w której zakładce siedzi niezapisana zmiana', async () => {
+  it('says which tab holds an unsaved change', async () => {
     renderScreen(<FarmSettings />);
     await openTab(ARTIFACTS);
     await userEvent.click(await screen.findByRole('checkbox', { name: /logcat/i }));
@@ -156,7 +156,7 @@ describe('Ekran ustawień farmy', () => {
     expect(tag.closest('button')).toHaveTextContent(/artefakty|artifacts/i);
   });
 
-  it('lista pakietów przyjmuje Enter — każdy pakiet w osobnym wierszu', async () => {
+  it('the package list accepts Enter - each package on its own line', async () => {
     // Regression: onChange with `.filter(Boolean)` ate the empty line created by
     // Enter, so you couldn't type a second package on a new line.
     renderScreen(<FarmSettings />);
@@ -172,7 +172,7 @@ describe('Ekran ustawień farmy', () => {
     expect(saveMock.mock.calls[0][0]['cleanup.keepInstalled']).toEqual(['com.a', 'com.b']);
   });
 
-  it('cofnięcie zmiany gasi znacznik', async () => {
+  it('undoing a change clears the marker', async () => {
     renderScreen(<FarmSettings />);
     await openTab(ARTIFACTS);
     const toggle = await screen.findByRole('checkbox', { name: /logcat/i });

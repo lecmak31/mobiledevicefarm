@@ -14,7 +14,7 @@ async function showOffline(page: import('@playwright/test').Page, on: boolean) {
   await expect(toggle).toHaveAttribute('aria-checked', String(on));
 }
 
-test.describe('Device list — filters and search (tester)', () => {
+test.describe('Device list - filters and search (tester)', () => {
   test('search narrows the table; visibility matches the tester\'s pools', async ({ pageAs, env, apiAs }) => {
     const page = await pageAs('tester');
     await open(page, '/');
@@ -95,7 +95,7 @@ test.describe('Device list — filters and search (tester)', () => {
   });
 });
 
-test.describe('Device list — roles', () => {
+test.describe('Device list - roles', () => {
   test('viewer sees the list with an explanation and no device links', async ({ pageAs }) => {
     const page = await pageAs('viewer');
     await open(page, '/');

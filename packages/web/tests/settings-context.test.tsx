@@ -33,8 +33,8 @@ beforeEach(() => {
   api.update.mockReset();
 });
 
-describe('Kontekst ustawień farmy', () => {
-  it('wczytuje ustawienia i definicje raz', async () => {
+describe('Farm settings context', () => {
+  it('loads settings and definitions once', async () => {
     api.get.mockResolvedValue({ settings: { 'nav.hidden': ['/bookings'] }, definitions: { 'recording.maxMinutes': { type: 'number', default: 3, min: 1, max: 30 } } });
     render(<SettingsProvider><Probe /></SettingsProvider>);
     expect(probe()).toMatch(/^loading/);
@@ -43,7 +43,7 @@ describe('Kontekst ustawień farmy', () => {
     expect(api.get).toHaveBeenCalledTimes(1);
   });
 
-  it('po zapisie bierze wartości z odpowiedzi serwera, nie z wysłanych', async () => {
+  it('after saving takes values from the server response, not from what was sent', async () => {
     api.get.mockResolvedValue({ settings: { 'announcement.text': 'stary' }, definitions: {} });
     // The server trims/normalizes — the context must show what is really stored.
     api.update.mockResolvedValue({ settings: { 'announcement.text': 'z serwera' } });
@@ -55,7 +55,7 @@ describe('Kontekst ustawień farmy', () => {
     expect(probe()).toBe('ready||z serwera');
   });
 
-  it('odmowa zapisu dociera do wołającego, a kontekst zostaje bez zmian', async () => {
+  it('a save refusal reaches the caller, and the context stays unchanged', async () => {
     api.get.mockResolvedValue({ settings: { 'announcement.text': 'stary' }, definitions: {} });
     api.update.mockRejectedValue(new Error('Invalid settings'));
     render(<SettingsProvider><Probe /></SettingsProvider>);
@@ -65,19 +65,19 @@ describe('Kontekst ustawień farmy', () => {
     expect(probe()).toBe('ready||stary');
   });
 
-  it('błąd wczytania nie blokuje interfejsu — wszystkie zakładki widoczne', async () => {
+  it('a load error does not block the UI - all tabs visible', async () => {
     api.get.mockRejectedValue(new Error('offline'));
     render(<SettingsProvider><Probe /></SettingsProvider>);
     await waitFor(() => expect(probe()).toBe('ready||'));
   });
 
-  it('nav.hidden w złym kształcie znaczy „nic nie ukryte”', async () => {
+  it('malformed nav.hidden means "nothing hidden"', async () => {
     api.get.mockResolvedValue({ settings: { 'nav.hidden': '/bookings' }, definitions: {} });
     render(<SettingsProvider><Probe /></SettingsProvider>);
     await waitFor(() => expect(probe()).toBe('ready||'));
   });
 
-  it('bez dostawcy: useSettings rzuca, useSettingsOptional zwraca null', () => {
+  it('without a provider: useSettings throws, useSettingsOptional returns null', () => {
     function Optional() {
       return <p data-testid="opt">{String(useSettingsOptional())}</p>;
     }

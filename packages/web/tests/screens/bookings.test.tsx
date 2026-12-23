@@ -53,7 +53,7 @@ const BOOKING = {
  * The screen answers "when can I take this phone". The key thing is telling your
  * own booking from someone else's, since only your own may be cancelled.
  */
-describe('Ekran rezerwacji', () => {
+describe('Bookings screen', () => {
   beforeEach(() => {
     bookingList.mockReset().mockResolvedValue({ bookings: [BOOKING] });
     bookingCreate.mockReset().mockResolvedValue({ booking: BOOKING });
@@ -73,13 +73,13 @@ describe('Ekran rezerwacji', () => {
     await userEvent.click(await screen.findByRole('button', { name: /lista|list/i }));
   }
 
-  it('pokazuje rezerwacje', async () => {
+  it('shows bookings', async () => {
     renderScreen(<Bookings />);
     await waitFor(() => expect(bookingList).toHaveBeenCalled());
     expect(await screen.findAllByText(/SERIAL1|Pixel 7/)).not.toHaveLength(0);
   });
 
-  it('przełącza widok dnia, tygodnia i listy', async () => {
+  it('switches between day, week and list views', async () => {
     renderScreen(<Bookings />);
     await waitFor(() => expect(bookingList).toHaveBeenCalled());
 
@@ -90,7 +90,7 @@ describe('Ekran rezerwacji', () => {
     await waitFor(() => expect(bookingList.mock.calls.length).toBeGreaterThan(1));
   });
 
-  it('odwołuje własną rezerwację', async () => {
+  it("cancels one's own booking", async () => {
     renderScreen(<Bookings />);
     await openListView();
     await userEvent.click(await screen.findByRole('button', { name: /^(odwołaj|cancel)$/i }));
@@ -99,7 +99,7 @@ describe('Ekran rezerwacji', () => {
     await waitFor(() => expect(bookingCancel).toHaveBeenCalledWith('b1'));
   });
 
-  it('nie pozwala odwołać cudzej rezerwacji', async () => {
+  it("does not allow cancelling someone else's booking", async () => {
     // Cancelling someone else's booking takes away their planned work; the API
     // would refuse anyway, so the button must not even appear.
     bookingList.mockResolvedValue({
@@ -113,7 +113,7 @@ describe('Ekran rezerwacji', () => {
     expect(screen.queryByRole('button', { name: /^(odwołaj|cancel)$/i })).not.toBeInTheDocument();
   });
 
-  it('odwołuje całą serię osobnym poleceniem', async () => {
+  it('cancels the whole series with a separate command', async () => {
     // A recurring booking is many entries; cancelling them one by one would be a
     // quarter-hour of work.
     bookingList.mockResolvedValue({

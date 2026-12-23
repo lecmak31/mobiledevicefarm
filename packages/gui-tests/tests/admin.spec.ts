@@ -4,12 +4,12 @@ import type { Page } from '@playwright/test';
 
 /**
  * Admin CRUD through the screens. Everything created here is prefixed
- * e2e-gui-<run>- and only rows carrying that prefix are ever clicked — the real
+ * e2e-gui-<run>- and only rows carrying that prefix are ever clicked - the real
  * accounts (incl. the super-admin) are listed on the same screen.
  */
 const userRow = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text });
 
-test.describe('Admin — users', () => {
+test.describe('Admin - users', () => {
   test('create, change role and team, deactivate/activate, reset code, set password, delete', async ({ pageAs, apiAs, env }) => {
     const page = await pageAs('admin');
     const name = `e2e-gui-${env.runId}-ui-user`;
@@ -91,13 +91,13 @@ test.describe('Admin — users', () => {
     const page = await pageAs('tester');
     await page.goto('/admin/users');
     await expect(page.getByRole('navigation')).toBeVisible();
-    // Either redirected away or shown nothing to manage — never someone's account row.
+    // Either redirected away or shown nothing to manage - never someone's account row.
     await expect(page.getByText(env.users.admin.email)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Add user' })).toHaveCount(0);
   });
 });
 
-test.describe('Admin — teams', () => {
+test.describe('Admin - teams', () => {
   test('create, edit and delete a team', async ({ pageAs, env }) => {
     const page = await pageAs('admin');
     const name = `e2e-gui-${env.runId}-ui-team`;
@@ -123,7 +123,7 @@ test.describe('Admin — teams', () => {
   });
 });
 
-test.describe('Admin — pools', () => {
+test.describe('Admin - pools', () => {
   test('create a team pool, assign and remove a device, switch it to common, delete it', async ({ pageAs, apiAs, env }) => {
     const page = await pageAs('admin');
     const name = `e2e-gui-${env.runId}-ui-pool`;

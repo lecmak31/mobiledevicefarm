@@ -24,7 +24,7 @@ describe('OpenAPI', () => {
     await app.close();
   });
 
-  it('opisuje wszystkie zarejestrowane trasy', () => {
+  it('describes all registered routes', () => {
     const documented = Object.values(spec.paths).reduce(
       (n: number, ops: any) =>
         n + Object.keys(ops).filter((m) => m !== 'parameters').length,
@@ -35,7 +35,7 @@ describe('OpenAPI', () => {
     expect(documented).toBeGreaterThanOrEqual(80);
   });
 
-  it('grupuje operacje tagami zamiast zostawiać je bez przypisania', () => {
+  it('groups operations with tags instead of leaving them unassigned', () => {
     const untagged = Object.entries(spec.paths).flatMap(([path, ops]: any) =>
       Object.entries(ops)
         .filter(([, s]: any) => !s.tags?.length)
@@ -44,14 +44,14 @@ describe('OpenAPI', () => {
     expect(untagged).toEqual([]);
   });
 
-  it('deklaruje uwierzytelnianie tokenem Bearer', () => {
+  it('declares Bearer token authentication', () => {
     expect(spec.components.securitySchemes.bearerAuth).toMatchObject({
       type: 'http',
       scheme: 'bearer',
     });
   });
 
-  it('nie zostawia ścieżek z końcowym ukośnikiem', () => {
+  it('leaves no paths with a trailing slash', () => {
     // A '/' route under the prefix yields '/api/v1/devices/', but everyone
     // calls it without the slash — the docs should show the form actually used.
     const trailing = Object.keys(spec.paths).filter(
@@ -60,7 +60,7 @@ describe('OpenAPI', () => {
     expect(trailing).toEqual([]);
   });
 
-  it('opisuje pełną ścieżkę automatyzacji', () => {
+  it('describes the full automation path', () => {
     // This is why this documentation exists: without these operations the CI
     // tests can't run.
     const required = [
@@ -77,7 +77,7 @@ describe('OpenAPI', () => {
     }
   });
 
-  it('wystawia sam dokument przy API', async () => {
+  it('exposes the document itself next to the API', async () => {
     // On the API port only the document remains — it's consumed by the client
     // generator and the CI compatibility check.
     const res = await app.inject({ method: 'GET', url: '/docs/json' });
@@ -85,7 +85,7 @@ describe('OpenAPI', () => {
     expect(JSON.parse(res.body).paths['/api/v1/devices']).toBeTruthy();
   });
 
-  it('serwuje interfejs dokumentacji na osobnym serwerze', async () => {
+  it('serves the docs UI on a separate server', async () => {
     const docs = await buildDocsServer(spec);
     await docs.ready();
 
@@ -101,7 +101,7 @@ describe('OpenAPI', () => {
     await docs.close();
   });
 
-  it('serwer dokumentacji podaje ten sam dokument co API', async () => {
+  it('the docs server serves the same document as the API', async () => {
     // Two diverging sets of descriptions are worse than one — hence passing the
     // ready-made document instead of registering the routes a second time.
     const docs = await buildDocsServer(spec);

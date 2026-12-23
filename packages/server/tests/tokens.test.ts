@@ -15,7 +15,7 @@ const PASSWORD = 'HasloTestowe2026Dobre';
  * Token verification had been in the code for a long time, but there was no way
  * to obtain a token at all, so the farm couldn't be used from CI.
  */
-describe('Tokeny API', () => {
+describe('API tokens', () => {
   let app: FastifyInstance;
   let session: string;
 
@@ -54,14 +54,14 @@ describe('Tokeny API', () => {
       headers: { authorization: `Bearer ${token}` },
     });
 
-  describe('wydawanie', () => {
-    it('zwraca sekret z rozpoznawalnym prefiksem', async () => {
+  describe('issuing', () => {
+    it('returns a secret with a recognizable prefix', async () => {
       const res = await issue({ title: 'regresja nocna' });
       expect(res.statusCode).toBe(201);
       expect(JSON.parse(res.body).token).toMatch(/^mdf_[A-Za-z0-9_-]{40,}$/);
     });
 
-    it('zapisuje w bazie wyłącznie skrót, nie sekret', async () => {
+    it('stores only the hash in the database, not the secret', async () => {
       // Being able to view a token later would mean a DB leak is a leak of
       // every token.
       const { token } = JSON.parse((await issue()).body);
@@ -71,7 +71,7 @@ describe('Tokeny API', () => {
       expect(row.tokenHash).toMatch(/^[0-9a-f]{64}$/);
     });
 
-    it('nie pokazuje sekretu na liście', async () => {
+    it('does not show the secret in the list', async () => {
       await issue();
       const [entry] = JSON.parse((await list()).body).tokens;
 
@@ -84,25 +84,25 @@ describe('Tokeny API', () => {
       ]);
     });
 
-    it('wymaga tytułu', async () => {
+    it('requires a title', async () => {
       // A token with no name can't be identified during a review, so there's
       // no way to deliberately revoke it.
       expect((await issue({ title: '   ' })).statusCode).toBe(400);
     });
 
-    it.each([0, -5, 400, 1.5])('odrzuca nieprawidłowy czas życia: %s', async (days) => {
+    it.each([0, -5, 400, 1.5])('rejects an invalid lifetime: %s', async (days) => {
       expect((await issue({ expiresInDays: days })).statusCode).toBe(400);
     });
 
-    it('nadaje domyślny termin wygaśnięcia', async () => {
+    it('sets a default expiry date', async () => {
       // A non-expiring secret in CI config is a secret forever.
       const { expiresAt } = JSON.parse((await issue()).body);
       expect(new Date(expiresAt).getTime()).toBeGreaterThan(Date.now());
     });
   });
 
-  describe('używanie', () => {
-    it('uwierzytelnia żądania jak sesja', async () => {
+  describe('using', () => {
+    it('authenticates requests like a session', async () => {
       const { token } = JSON.parse((await issue()).body);
 
       const res = await app.inject({
@@ -113,7 +113,7 @@ describe('Tokeny API', () => {
       expect(res.statusCode).toBe(200);
     });
 
-    it('odnotowuje ostatnie użycie', async () => {
+    it('records the last use', async () => {
       const { token } = JSON.parse((await issue()).body);
       await app.inject({
         method: 'GET',
@@ -125,7 +125,7 @@ describe('Tokeny API', () => {
       expect(row.lastUsedAt).not.toBeNull();
     });
 
-    it('odrzuca token po terminie wygaśnięcia', async () => {
+    it('rejects a token past its expiry', async () => {
       const { token, id } = JSON.parse((await issue()).body);
       await db
         .update(accessTokens)
@@ -140,7 +140,7 @@ describe('Tokeny API', () => {
       expect(res.statusCode).toBe(401);
     });
 
-    it('przestaje działać po dezaktywacji konta', async () => {
+    it('stops working after the account is deactivated', async () => {
       const { token } = JSON.parse((await issue()).body);
       await db.update(users).set({ isActive: false });
 
@@ -152,7 +152,7 @@ describe('Tokeny API', () => {
       expect(res.statusCode).toBe(401);
     });
 
-    it('respektuje wymuszoną zmianę hasła', async () => {
+    it('respects the forced password change', async () => {
       // Without this, an account locked in the UI would keep working through a
       // previously issued token — i.e. the lock could be bypassed.
       const { token } = JSON.parse((await issue()).body);
@@ -168,8 +168,8 @@ describe('Tokeny API', () => {
     });
   });
 
-  describe('ograniczenia tokenu', () => {
-    it('nie pozwala tokenowi wydać kolejnego tokenu', async () => {
+  describe('token restrictions', () => {
+    it('does not let a token issue another token', async () => {
       // Otherwise a stolen secret could mint itself lasting access, independent
       // of the original and not revocable by taking the original away.
       const { token } = JSON.parse((await issue()).body);
@@ -179,7 +179,7 @@ describe('Tokeny API', () => {
       expect(JSON.parse(res.body).code).toBe('session_required');
     });
 
-    it('nie pozwala tokenowi odwołać istniejącego tokenu', async () => {
+    it('does not let a token revoke an existing token', async () => {
       const { token, id } = JSON.parse((await issue()).body);
 
       const res = await app.inject({
@@ -190,14 +190,14 @@ describe('Tokeny API', () => {
       expect(res.statusCode).toBe(403);
     });
 
-    it('nie pozwala tokenowi obejrzeć listy tokenów', async () => {
+    it('does not let a token view the token list', async () => {
       const { token } = JSON.parse((await issue()).body);
       expect((await list(token)).statusCode).toBe(403);
     });
   });
 
-  describe('odwoływanie', () => {
-    it('unieważnia token natychmiast', async () => {
+  describe('revoking', () => {
+    it('invalidates the token immediately', async () => {
       const { token, id } = JSON.parse((await issue()).body);
 
       await app.inject({
@@ -214,7 +214,7 @@ describe('Tokeny API', () => {
       expect(res.statusCode).toBe(401);
     });
 
-    it('nie pozwala odwołać cudzego tokenu', async () => {
+    it("does not allow revoking someone else's token", async () => {
       const { id } = JSON.parse((await issue()).body);
 
       await createUser({ email: 'inny@example.com', name: 'Inny', password: PASSWORD });
@@ -236,7 +236,7 @@ describe('Tokeny API', () => {
       expect(res.statusCode).toBe(404);
     });
 
-    it('pokazuje tylko własne tokeny', async () => {
+    it('shows only your own tokens', async () => {
       await issue({ title: 'moj' });
 
       await createUser({ email: 'inny@example.com', name: 'Inny', password: PASSWORD });

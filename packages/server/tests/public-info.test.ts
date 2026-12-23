@@ -17,7 +17,7 @@ const PASSWORD = 'HasloTestowe2026Dobre';
  * a version starts with a question the reporter can't answer) and whether
  * there's a planned outage right now.
  */
-describe('Informacja publiczna', () => {
+describe('Public info', () => {
   let app: FastifyInstance;
   let adminToken: string;
 
@@ -51,7 +51,7 @@ describe('Informacja publiczna', () => {
       payload: changes,
     });
 
-  it('podaje wersję bez tokenu', async () => {
+  it('returns the version without a token', async () => {
     const res = await info();
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
@@ -59,17 +59,17 @@ describe('Informacja publiczna', () => {
     expect(body.commit).toBeTruthy();
   });
 
-  it('podaje własną etykietę pola logowania dopiero, gdy administrator ją ustawi', async () => {
+  it('returns a custom login field label only once an admin sets it', async () => {
     expect(JSON.parse((await info()).body).identifierLabel).toBe('');
     await setSetting({ 'auth.identifierLabel': 'Login' });
     expect(JSON.parse((await info()).body).identifierLabel).toBe('Login');
   });
 
-  it('milczy o komunikacie, dopóki nikt go nie włączył', async () => {
+  it('says nothing about the announcement until someone enables it', async () => {
     expect(JSON.parse((await info()).body).announcement).toBeNull();
   });
 
-  it('nie zdradza treści przygotowanej, ale wyłączonej', async () => {
+  it('does not reveal content that is prepared but disabled', async () => {
     // A separate toggle exists so the announcement can be written ahead of
     // time. Leaking that content pre-announces an outage the world is only
     // meant to learn about once someone turns it on.
@@ -77,7 +77,7 @@ describe('Informacja publiczna', () => {
     expect(JSON.parse((await info()).body).announcement).toBeNull();
   });
 
-  it('podaje włączony komunikat razem z wagą', async () => {
+  it('returns an enabled announcement together with its level', async () => {
     await setSetting({
       'announcement.enabled': true,
       'announcement.text': 'W sobotę 12.09 od 8:00 farma niedostępna',
@@ -89,12 +89,12 @@ describe('Informacja publiczna', () => {
     });
   });
 
-  it('włączony komunikat bez treści to brak komunikatu', async () => {
+  it('an enabled announcement without text is no announcement', async () => {
     await setSetting({ 'announcement.enabled': true, 'announcement.text': '   ' });
     expect(JSON.parse((await info()).body).announcement).toBeNull();
   });
 
-  it('odrzuca wagę spoza listy i tekst ponad limit', async () => {
+  it('rejects a level outside the list and text over the limit', async () => {
     const wrongLevel = await setSetting({ 'announcement.level': 'katastrofa' });
     expect(wrongLevel.statusCode).toBe(400);
 
@@ -102,7 +102,7 @@ describe('Informacja publiczna', () => {
     expect(tooLong.statusCode).toBe(400);
   });
 
-  it('komunikatu nie ustawia ktoś bez uprawnień', async () => {
+  it('the announcement cannot be set by someone without permissions', async () => {
     await createUser({ email: 'tester@example.com', name: 'Tester', password: PASSWORD });
     const loginRes = await app.inject({
       method: 'POST',

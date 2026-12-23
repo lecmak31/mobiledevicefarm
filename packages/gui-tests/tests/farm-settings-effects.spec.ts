@@ -5,7 +5,7 @@ import { dbExec } from '../support/db-cli.js';
 /**
  * Farm settings with a VISIBLE effect: each test changes a setting through the
  * Settings screen (as an admin would), checks the effect where users see it, and
- * afterEach puts app_settings back exactly (restoreFarmSettings — the form saves
+ * afterEach puts app_settings back exactly (restoreFarmSettings - the form saves
  * every key, not only the edited one).
  *
  * These settings are farm-wide, so for a few seconds real users of this farm see
@@ -30,7 +30,7 @@ async function save(page: Page) {
   await expect(page.getByText('Settings saved.')).toBeVisible();
 }
 
-/** A browser with no session — what someone sees before signing in. */
+/** A browser with no session - what someone sees before signing in. */
 async function anonymousPage(browser: Browser, baseURL: string) {
   const ctx = await browser.newContext({ baseURL, locale: 'en-US', storageState: { cookies: [], origins: [] } });
   await ctx.addInitScript(() => {
@@ -46,7 +46,7 @@ async function login(page: Page) {
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
 }
 
-/** Opens a phone from the device list — a client-side navigation, so the app (and its loaded settings) stays. */
+/** Opens a phone from the device list - a client-side navigation, so the app (and its loaded settings) stays. */
 async function openFromList(page: Page, serial: string) {
   if (new URL(page.url()).pathname !== '/') await open(page, '/');
   await searchDevices(page);
@@ -287,7 +287,7 @@ test.describe('Farm settings → alert thresholds on the dashboard', () => {
     const offline = Number(before['alerts.offlineMinutes']);
     test.skip(temp >= 55 || battery <= 10 || offline >= 120, 'farm thresholds already beyond what this test sets');
 
-    // Real phones must not be in the band the new thresholds move — their alerts
+    // Real phones must not be in the band the new thresholds move - their alerts
     // would close now and reopen after the restore.
     const devices = [
       ...(await admin.json('GET', '/devices?limit=500')).body.devices,
@@ -365,7 +365,7 @@ test.describe('Farm settings → the form itself', () => {
     const admin = await apiAs('admin');
     const page = await pageAs('admin');
     await openSettings(page, 'Announcement');
-    // Text only — the switch stays as it is, so no banner reaches real users.
+    // Text only - the switch stays as it is, so no banner reaches real users.
     await page.getByPlaceholder(/Saturday 12\.09/).fill('e2e-gui prepared text');
     await page.getByRole('combobox', { name: 'Severity' }).selectOption('warning');
 
@@ -430,7 +430,7 @@ test.describe('Farm settings → the form itself', () => {
     const before = await currentSettings(admin);
     const page = await pageAs('admin');
     await openSettings(page, 'Artifacts');
-    // min=1 on the input is only a hint for the spinner — typing 0 is possible.
+    // min=1 on the input is only a hint for the spinner - typing 0 is possible.
     await page.locator('input[type="number"]').first().fill('0');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Invalid settings')).toBeVisible();

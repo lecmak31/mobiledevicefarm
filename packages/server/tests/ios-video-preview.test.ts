@@ -8,7 +8,7 @@ import { createUser } from './helpers/users.js';
 import { handleDeviceState } from '../src/messaging/device-subscriber.js';
 
 /** iPhone fast preview: the provider announces the H.264 WS, the ticket route hands it out. */
-describe('Szybki podgląd iPhone’a (H.264)', () => {
+describe('Fast iPhone preview (H.264)', () => {
   let app: FastifyInstance;
   let token: string;
   const realFetch = globalThis.fetch;
@@ -35,14 +35,14 @@ describe('Szybki podgląd iPhone’a (H.264)', () => {
       timestamp: Date.now(), ...extra,
     } as never);
 
-  it('bilet niesie adres H.264, gdy provider przechwytuje obraz', async () => {
+  it('the ticket carries the H.264 address when the provider captures video', async () => {
     await announce({ videoStreamUrl: 'ws://10.0.0.5:27906/devices/IOS1/video' });
     const res = await call('/api/v1/devices/IOS1/stream-ticket');
     expect(res.statusCode).toBe(200);
     expect(res.json().videoStreamUrl).toBe('ws://10.0.0.5:27906/devices/IOS1/video');
   });
 
-  it('bez przechwytywania — null, więc przeglądarka zostaje przy MJPEG', async () => {
+  it('without capture - null, so the browser stays on MJPEG', async () => {
     await announce({ videoStreamUrl: 'ws://10.0.0.5:27906/devices/IOS1/video' });
     await new Promise((r) => setTimeout(r, 2));
     await announce({});

@@ -32,13 +32,13 @@ const ENTRY = {
  * Events had been recorded for a long time; this screen is the first place they
  * can be read. It should answer "who", "on what", "did what".
  */
-describe('Ekran dziennika użycia', () => {
+describe('Usage log screen', () => {
   beforeEach(() => {
     listMock.mockReset().mockResolvedValue({ entries: [ENTRY], nextBefore: null });
     actionsMock.mockReset().mockResolvedValue({ actions: ['device.shell', 'user.login'] });
   });
 
-  it('pokazuje zdarzenie z osobą, urządzeniem i szczegółem', async () => {
+  it('shows an event with person, device and detail', async () => {
     renderScreen(<AuditLog />);
 
     expect(await screen.findByText('anna@example.com')).toBeInTheDocument();
@@ -49,7 +49,7 @@ describe('Ekran dziennika użycia', () => {
     expect(screen.getByText(/pm list packages/)).toBeInTheDocument();
   });
 
-  it('nie pokazuje identyfikatora sesji w szczegółach', async () => {
+  it('does not show the session id in the details', async () => {
     // A technical identifier: it takes half the row and tells the reader nothing.
     // It's for correlating events, not for reading.
     renderScreen(<AuditLog />);
@@ -57,7 +57,7 @@ describe('Ekran dziennika użycia', () => {
     expect(screen.queryByText(/sesja-1/)).not.toBeInTheDocument();
   });
 
-  it('wypisuje zagnieżdżone szczegóły, a nie „[object Object]"', async () => {
+  it('prints nested details, not "[object Object]"', async () => {
     // The cleanup report is an object; turned into a contentless string it says
     // nothing about what happened.
     listMock.mockResolvedValue({
@@ -70,7 +70,7 @@ describe('Ekran dziennika użycia', () => {
     expect(screen.queryByText(/\[object Object\]/)).not.toBeInTheDocument();
   });
 
-  it('filtruje po osobie', async () => {
+  it('filters by person', async () => {
     renderScreen(<AuditLog />);
     await screen.findByText('anna@example.com');
 
@@ -83,7 +83,7 @@ describe('Ekran dziennika użycia', () => {
     });
   });
 
-  it('nie wysyła pustych filtrów', async () => {
+  it('does not send empty filters', async () => {
     // An empty field means "no filter", not "empty string" — otherwise filtering
     // by address would cut everything.
     renderScreen(<AuditLog />);
@@ -97,7 +97,7 @@ describe('Ekran dziennika użycia', () => {
     expect(Object.keys(last).filter((k) => k !== 'kind')).toHaveLength(0);
   });
 
-  it('doczytuje starsze zdarzenia po identyfikatorze', async () => {
+  it('loads older events by id', async () => {
     // The log grows while you browse; paging by page number would duplicate and
     // drop entries.
     listMock.mockResolvedValueOnce({ entries: [ENTRY], nextBefore: 10 });
@@ -111,13 +111,13 @@ describe('Ekran dziennika użycia', () => {
     });
   });
 
-  it('mówi wprost, gdy nic nie pasuje', async () => {
+  it('says plainly when nothing matches', async () => {
     listMock.mockResolvedValue({ entries: [], nextBefore: null });
     renderScreen(<AuditLog />);
     expect(await screen.findByText(/brak zdarzeń|no events/i)).toBeInTheDocument();
   });
 
-  it('oznacza zdarzenia systemowe jako „System" i czyta stan połączenia', async () => {
+  it('marks system events as "System" and reads the connection state', async () => {
     // An entry with no person isn't "missing data" but a farm action — and the
     // connection state should be a sentence, not "to: offline, from: device".
     listMock.mockResolvedValue({
@@ -137,7 +137,7 @@ describe('Ekran dziennika użycia', () => {
     expect(screen.getByText(/ready → offline/)).toBeInTheDocument();
   });
 
-  it('domyślnie prosi o warstwę semantyczną, a przełącznik odsłania techniczne', async () => {
+  it('asks for the semantic layer by default, and the toggle reveals technical ones', async () => {
     // Raw HTTP routes are almost always a duplicate of a semantic event — hidden by
     // default, `kind=all` restores the full set.
     renderScreen(<AuditLog />);
@@ -151,7 +151,7 @@ describe('Ekran dziennika użycia', () => {
     });
   });
 
-  it('zwija powtórzone zdarzenia w jeden wiersz z licznikiem', async () => {
+  it('collapses repeated events into one row with a counter', async () => {
     // Several clipboard reads in a row would drown the important events — we collapse them.
     const repeated = [1, 2, 3, 4].map((n) => ({
       ...ENTRY,
@@ -166,7 +166,7 @@ describe('Ekran dziennika użycia', () => {
     expect(screen.getByRole('button', { name: /entries|wpisów/i })).toBeInTheDocument();
   });
 
-  it('pokazuje nazwę logowania w kolumnie Kto, a e-mail chowa w tooltipie', async () => {
+  it('shows the login name in the Who column and hides the e-mail in a tooltip', async () => {
     // An auditor recognizes a person by login (e.g. `xnuck`), not by address.
     listMock.mockResolvedValue({
       entries: [{ ...ENTRY, userName: 'xnuck' }],
@@ -179,7 +179,7 @@ describe('Ekran dziennika użycia', () => {
     expect(screen.queryByText('anna@example.com')).not.toBeInTheDocument();
   });
 
-  it('pokazuje nazwę urządzenia obok seriala', async () => {
+  it('shows the device name next to the serial', async () => {
     // `RZCW82JZ5EK` alone means nothing without a cheat sheet — the phone's custom name next to it.
     listMock.mockResolvedValue({
       entries: [{ ...ENTRY, deviceName: 'Pixel Anny' }],

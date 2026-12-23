@@ -7,10 +7,10 @@ import { setup, teardown, refreshPresence, type Environment } from '../fixtures.
  *
  * Adding and removing are the easy cases. Real life is a MOVE: someone goes from
  * team to team, a phone travels from pool to pool. Then one question matters,
- * asked from both sides at once — who gained the phone and who lost it. Checking
+ * asked from both sides at once - who gained the phone and who lost it. Checking
  * only one side lets through the worst bug: access left over from before.
  *
- * Separately we check moving a phone someone is holding right now — because it
+ * Separately we check moving a phone someone is holding right now - because it
  * happens by accident and must end in something predictable.
  */
 
@@ -31,7 +31,7 @@ afterAll(async () => {
  * Every scenario finds the same layout.
  *
  * Without this, the first failing test leaves a phone in someone else's pool and
- * the rest fall over for a reason unrelated to what they check — and you hunt
+ * the rest fall over for a reason unrelated to what they check - and you hunt
  * for the bug where it isn't.
  */
 beforeEach(async () => {
@@ -68,8 +68,8 @@ async function move(serial: string, poolId: string | null) {
   expect(res.status, `przeniesienie ${serial} nie powiodło się`).toBe(200);
 }
 
-describe('Przeniesienie osoby między zespołami', () => {
-  it('zmiana zespołu zabiera stary dostęp i daje nowy w jednym ruchu', async () => {
+describe('Moving a person between teams', () => {
+  it('changing team removes old access and grants new access in one step', async () => {
     const tester = s.accounts.testerA;
 
     expect(await sees(tester.token, s.devices.ofTeamA)).toBe(true);
@@ -77,7 +77,7 @@ describe('Przeniesienie osoby między zespołami', () => {
 
     await api('PATCH', `/users/${tester.id}`, { token: s.admin, body: { teamId: s.teamB } });
 
-    // The worst possible bug is access left over from before — that's why we
+    // The worst possible bug is access left over from before - that's why we
     // check both sides, not just the new one.
     expect(
       await sees(tester.token, s.devices.ofTeamA),
@@ -91,7 +91,7 @@ describe('Przeniesienie osoby między zespołami', () => {
     await api('PATCH', `/users/${tester.id}`, { token: s.admin, body: { teamId: s.teamA } });
   });
 
-  it('token API idzie za kontem, nie za zespołem z chwili wydania', async () => {
+  it('API token follows the account, not the team it had when issued', async () => {
     // A CI secret lives for months; scope must follow who someone IS today, not
     // who they were when the token was issued.
     const issued = await api('POST', '/user/tokens', {
@@ -120,38 +120,38 @@ describe('Przeniesienie osoby między zespołami', () => {
   });
 });
 
-describe('Przeniesienie telefonu między pulami', () => {
+describe('Moving a phone between pools', () => {
   /**
    * A cross product: four possible phone placements times five roles.
    *
-   * Written out explicitly rather than derived from the same rule as the code —
+   * Written out explicitly rather than derived from the same rule as the code -
    * otherwise the test would repeat the implementation's bug instead of catching it.
    */
   const placements = [
     {
-      where: 'pula wspólna',
+      where: 'shared pool',
       pool: () => s.sharedPool,
       viewer: ['testerWithoutTeam', 'testerA', 'viewerA', 'leadA', 'testerB'],
     },
     {
-      where: 'pula zespołu A',
+      where: 'team A pool',
       pool: () => s.poolA,
       viewer: ['testerA', 'viewerA', 'leadA'],
     },
     {
-      where: 'pula zespołu B',
+      where: 'team B pool',
       pool: () => s.poolB,
       viewer: ['testerB'],
     },
     {
-      where: 'kwarantanna (bez puli)',
+      where: 'quarantine (no pool)',
       pool: () => null,
       viewer: [],
     },
   ] as const;
 
   it.each(placements)(
-    'telefon w „$where" widzą dokładnie właściwe osoby',
+    'phone in "$where" is seen by exactly the right people',
     async ({ pool, viewer }) => {
       const serial = s.devices.shared;
       await move(serial, pool());
@@ -166,22 +166,22 @@ describe('Przeniesienie telefonu między pulami', () => {
         ).toBe(should);
       }
 
-      // The admin sees the phone in each of these places — otherwise they'd
+      // The admin sees the phone in each of these places - otherwise they'd
       // have no way to move it further.
       expect(await sees(s.admin, serial)).toBe(true);
     }
   );
 
-  it('po całej wędrówce telefon wraca do puli wspólnej', async () => {
+  it('after all the moves the phone returns to the shared pool', async () => {
     await move(s.devices.shared, s.sharedPool);
     expect(await sees(s.accounts.testerWithoutTeam.token, s.devices.shared)).toBe(true);
   });
 
-  it('przeniesienie nie zostawia telefonu w dwóch pulach naraz', async () => {
+  it('a move does not leave the phone in two pools at once', async () => {
     await move(s.devices.shared, s.poolA);
 
     // The assignment lives in the device column, so "two pools at once" is
-    // impossible by definition — we check that the device list says the same.
+    // impossible by definition - we check that the device list says the same.
     const stan = await api('GET', `/devices/${s.devices.shared}`, { token: s.admin });
     expect(stan.body.device.poolId).toBe(s.poolA);
 
@@ -194,10 +194,10 @@ describe('Przeniesienie telefonu między pulami', () => {
   });
 });
 
-describe('Przeniesienie telefonu, który ktoś właśnie trzyma', () => {
-  it('sesja nie zostaje po cichu w rękach osoby, która straciła dostęp', async () => {
+describe('Moving a phone someone is currently holding', () => {
+  it('session does not silently stay with a person who lost access', async () => {
     // This happens by accident: the admin tidies up pools without knowing
-    // someone is working. The result must be predictable — either the phone
+    // someone is working. The result must be predictable - either the phone
     // stays with the worker, or the session ends. What is NOT allowed: leaving
     // the device "busy" under someone who can no longer either use or release it.
     await refreshPresence(s.devices.shared);

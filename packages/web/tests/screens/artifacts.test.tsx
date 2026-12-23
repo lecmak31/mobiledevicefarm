@@ -31,13 +31,13 @@ const ARTIFACT = {
  * The log collects itself, so the screen answers two questions: what do I have and
  * can it still be downloaded. The DB entry outlives the file.
  */
-describe('Ekran artefaktów', () => {
+describe('Artifacts screen', () => {
   beforeEach(() => {
     listMock.mockReset();
     vi.stubGlobal('fetch', vi.fn());
   });
 
-  it('pokazuje zebrane logi', async () => {
+  it('shows collected logs', async () => {
     listMock.mockResolvedValue({ artifacts: [ARTIFACT] });
     renderScreen(<Artifacts />);
 
@@ -49,14 +49,14 @@ describe('Ekran artefaktów', () => {
     expect(screen.getByText('9,098')).toBeInTheDocument();
   });
 
-  it('mówi wprost, że nic nie ma', async () => {
+  it('says plainly that there is nothing', async () => {
     listMock.mockResolvedValue({ artifacts: [] });
     renderScreen(<Artifacts />);
 
     expect(await screen.findByText(/brak artefakt|no artifacts/i)).toBeInTheDocument();
   });
 
-  it('pobiera plik z nagłówkiem uwierzytelnienia', async () => {
+  it('downloads the file with the auth header', async () => {
     // A plain link won't add the header, so the download goes through fetch — and
     // that's exactly what needs checking.
     listMock.mockResolvedValue({ artifacts: [ARTIFACT] });
@@ -75,7 +75,7 @@ describe('Ekran artefaktów', () => {
     expect(options.headers.Authorization).toBe('Bearer token-testowy');
   });
 
-  it('tłumaczy, gdy plik zniknął z providera', async () => {
+  it('explains when the file is gone from the provider', async () => {
     // 410 means "the entry stayed, the file is gone". Without an explanation it
     // looks like a download failure.
     listMock.mockResolvedValue({ artifacts: [ARTIFACT] });
@@ -94,7 +94,7 @@ describe('Ekran artefaktów', () => {
  * The flat list grew faster than anything could be found in it. The screen groups
  * (by session by default) and filters by kind, person, and typed text.
  */
-describe('Artefakty — filtry i grupowanie', () => {
+describe('Artifacts - filters and grouping', () => {
   const MANY = [
     { id: 'a1', kind: 'logcat', sizeBytes: 100000, lineCount: 10, createdAt: '2026-09-04T12:00:00Z', sessionId: 's1', serial: 'SERIAL1', providerId: 'p', userEmail: 'ala@x', userName: 'Ala', sessionStartedAt: '2026-09-04T11:00:00Z' },
     { id: 'a2', kind: 'actions', sizeBytes: 2000, lineCount: 42, createdAt: '2026-09-04T12:01:00Z', sessionId: 's1', serial: 'SERIAL1', providerId: 'p', userEmail: 'ala@x', userName: 'Ala', sessionStartedAt: '2026-09-04T11:00:00Z' },
@@ -107,15 +107,15 @@ describe('Artefakty — filtry i grupowanie', () => {
     listMock.mockResolvedValue({ artifacts: MANY });
   });
 
-  it('domyślnie grupuje po sesji — oba urządzenia jako nagłówki', async () => {
+  it('groups by session by default - both devices as headers', async () => {
     renderScreen(<Artifacts />);
     expect(await screen.findByText('SERIAL1')).toBeInTheDocument();
     expect(screen.getByText('SERIAL2')).toBeInTheDocument();
-    // sesja s1 ma dwa artefakty (logcat + actions) w jednej grupie
+    // session s1 has two artifacts (logcat + actions) in one group
     expect(screen.getByRole('cell', { name: 'actions' })).toBeInTheDocument();
   });
 
-  it('filtr rodzaju zawęża do wybranego typu', async () => {
+  it('the kind filter narrows to the chosen type', async () => {
     renderScreen(<Artifacts />);
     await screen.findByText('SERIAL1');
     await userEvent.selectOptions(screen.getByLabelText(/rodzaj|type/i), 'actions');
@@ -123,7 +123,7 @@ describe('Artefakty — filtry i grupowanie', () => {
     expect(screen.queryByRole('cell', { name: 'logcat' })).not.toBeInTheDocument();
   });
 
-  it('filtr osoby pojawia się przy wielu osobach i zawęża', async () => {
+  it('the person filter appears with several people and narrows', async () => {
     renderScreen(<Artifacts />);
     await screen.findByText('SERIAL1');
     await userEvent.selectOptions(screen.getByLabelText(/osoba|user/i), 'bob@x');
@@ -131,7 +131,7 @@ describe('Artefakty — filtry i grupowanie', () => {
     expect(screen.queryByText('SERIAL1')).not.toBeInTheDocument();
   });
 
-  it('szukanie po numerze urządzenia zawęża grupy', async () => {
+  it('searching by device serial narrows the groups', async () => {
     renderScreen(<Artifacts />);
     await screen.findByText('SERIAL1');
     await userEvent.type(screen.getByPlaceholderText(/szukaj|search/i), 'SERIAL2');

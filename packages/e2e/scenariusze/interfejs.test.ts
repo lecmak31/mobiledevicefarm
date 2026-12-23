@@ -7,7 +7,7 @@ import { setup, teardown, refreshPresence, type Environment } from '../fixtures.
  * Whether the UI shows exactly what the API allows.
  *
  * Two mistakes are equally costly here. "Too much" is a tab or button that leads
- * straight into a denial message — the user loses time and trust in the tool.
+ * straight into a denial message - the user loses time and trust in the tool.
  * "Too little" is a hidden feature the person is entitled to, so they go ask the
  * admin instead of just using it.
  *
@@ -35,7 +35,7 @@ async function jako(email: string, password: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(`${WEB}/login`);
-  // The login field accepts a name too, so it is `type="text"` — address it by id.
+  // The login field accepts a name too, so it is `type="text"` - address it by id.
   await page.fill('#login-email', email);
   await page.fill('#login-password', password);
   await page.click('button[type="submit"]');
@@ -49,8 +49,8 @@ async function tabs(page: Page): Promise<string[]> {
   );
 }
 
-describe('Pasek nawigacji zgodny z rolą', () => {
-  it('tester nie dostaje zakładek administratora', async () => {
+describe('Navigation bar matches the role', () => {
+  it('tester gets no admin tabs', async () => {
     const page = await jako(s.accounts.testerA.email, s.accounts.testerA.password);
     const visible = await tabs(page);
 
@@ -62,8 +62,8 @@ describe('Pasek nawigacji zgodny z rolą', () => {
     await page.context().close();
   });
 
-  it('lider zespołu też nie zarządza kontami', async () => {
-    // `team-lead` has `user:view` but not `user:manage` — an admin tab would
+  it('team lead does not manage accounts either', async () => {
+    // `team-lead` has `user:view` but not `user:manage` - an admin tab would
     // lead them to a screen where they can do nothing.
     const page = await jako(s.accounts.leadA.email, s.accounts.leadA.password);
     const visible = await tabs(page);
@@ -74,15 +74,15 @@ describe('Pasek nawigacji zgodny z rolą', () => {
   });
 });
 
-describe('Lista urządzeń pokazuje to samo co API', () => {
+describe('Device list shows the same as the API', () => {
   const cases = [
-    { who: 'tester zespołu A', account: () => s.accounts.testerA },
-    { who: 'tester zespołu B', account: () => s.accounts.testerB },
-    { who: 'tester bez zespołu', account: () => s.accounts.testerWithoutTeam },
-    { who: 'viewer zespołu A', account: () => s.accounts.viewerA },
+    { who: 'team A tester', account: () => s.accounts.testerA },
+    { who: 'team B tester', account: () => s.accounts.testerB },
+    { who: 'tester without a team', account: () => s.accounts.testerWithoutTeam },
+    { who: 'team A viewer', account: () => s.accounts.viewerA },
   ];
 
-  it.each(cases)('$who — ekran i API mówią to samo', async ({ account }) => {
+  it.each(cases)('$who - screen and API agree', async ({ account }) => {
     const k = account();
     const zApi = (await api('GET', '/devices?limit=200', { token: k.token })).body.devices
       .map((d: any) => d.serial)
@@ -103,8 +103,8 @@ describe('Lista urządzeń pokazuje to samo co API', () => {
   });
 });
 
-describe('Rola bez sterowania', () => {
-  it('viewer nie dostaje odnośnika do ekranu urządzenia', async () => {
+describe('Role without control', () => {
+  it('viewer gets no link to the device screen', async () => {
     const page = await jako(s.accounts.viewerA.email, s.accounts.viewerA.password);
     await page.waitForTimeout(2500);
 
@@ -115,7 +115,7 @@ describe('Rola bez sterowania', () => {
     await page.context().close();
   });
 
-  it('viewer widzi wyjaśnienie zamiast pustej listy', async () => {
+  it('viewer sees an explanation instead of an empty list', async () => {
     const page = await jako(s.accounts.viewerA.email, s.accounts.viewerA.password);
     const text = await page.evaluate(() => document.body.innerText);
     expect(text).toMatch(/not taking phones over|nie przejmować telefonów/i);
@@ -123,8 +123,8 @@ describe('Rola bez sterowania', () => {
   });
 });
 
-describe('Pulpit', () => {
-  it('tester widzi liczby, ale nie ranking osób', async () => {
+describe('Dashboard', () => {
+  it('tester sees the numbers but not the user ranking', async () => {
     // The ranking is colleagues' data; hardware numbers are work info. A panel
     // without permission should disappear, not blank out the whole dashboard.
     const page = await jako(s.accounts.testerA.email, s.accounts.testerA.password);
@@ -138,8 +138,8 @@ describe('Pulpit', () => {
   });
 });
 
-describe('Przejęcie urządzenia od początku do końca', () => {
-  it('tester przejmuje telefon i oddaje go', async () => {
+describe('Device takeover end to end', () => {
+  it('tester takes over a phone and releases it', async () => {
     await refreshPresence(s.devices.ofTeamA);
     const token = s.accounts.testerA.token;
 

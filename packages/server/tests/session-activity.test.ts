@@ -16,7 +16,7 @@ import { handleHeartbeat } from '../src/messaging/device-subscriber.js';
  * mid-work and looked like a crash. A session should expire when nobody is
  * using it, not simply from age.
  */
-describe('Przedłużanie sesji aktywnością', () => {
+describe('Extending sessions through activity', () => {
   let app: FastifyInstance;
   let token: string;
   let deviceId: string;
@@ -86,7 +86,7 @@ describe('Przedłużanie sesji aktywnością', () => {
     return s;
   };
 
-  it('nie zamyka długiej sesji, w której ktoś właśnie pracuje', async () => {
+  it('does not close a long session someone is actively working in', async () => {
     // Heart of the bug: two hours of work, last activity a minute ago.
     const s = await session(1, 120);
 
@@ -94,7 +94,7 @@ describe('Przedłużanie sesji aktywnością', () => {
     expect((await state(s.id)).status).toBe('active');
   });
 
-  it('zamyka sesję, w której nic się nie dzieje, i oddaje urządzenie', async () => {
+  it('closes a session with no activity and returns the device', async () => {
     const s = await session(45, 120);
 
     expect(await expireIdleSessions(30)).toBe(1);
@@ -109,7 +109,7 @@ describe('Przedłużanie sesji aktywnością', () => {
     expect(d.status).toBe('online');
   });
 
-  it('czynność na urządzeniu przedłuża sesję', async () => {
+  it('an action on the device extends the session', async () => {
     const s = await session(45, 120);
 
     await app.inject({
@@ -125,7 +125,7 @@ describe('Przedłużanie sesji aktywnością', () => {
     );
   });
 
-  it('samo odpytywanie o stan nie przedłuża sesji', async () => {
+  it('merely polling for state does not extend the session', async () => {
     // The device screen polls state every 15 s. If that counted as work, a
     // tab left open overnight would hold the phone until morning.
     const s = await session(45, 120);
@@ -141,7 +141,7 @@ describe('Przedłużanie sesji aktywnością', () => {
     expect(await expireIdleSessions(30)).toBe(1);
   });
 
-  it('dotyk w podglądzie i ruch po adb przedłużają sesję', async () => {
+  it('a touch in the preview and adb traffic extend the session', async () => {
     // Work done only in the stream view or console leaves no request on the
     // server — the provider reports it in the heartbeat.
     const s = await session(45, 120);
@@ -154,7 +154,7 @@ describe('Przedłużanie sesji aktywnością', () => {
     );
   });
 
-  it('heartbeat bez aktywności niczego nie przedłuża', async () => {
+  it('a heartbeat without activity extends nothing', async () => {
     // The phone beats every five seconds whether or not anyone is there.
     // If a bare heartbeat counted as work, the limit would never fire.
     const s = await session(45, 120);
@@ -172,7 +172,7 @@ describe('Przedłużanie sesji aktywnością', () => {
    * This path used to only flip the status in the DB — the phone was left with
    * apps open and a video playing, and nobody around to notice it.
    */
-  it('sprząta urządzenie przy wygaśnięciu z bezczynności', async () => {
+  it('cleans up the device on idle expiry', async () => {
     const calls: string[] = [];
     globalThis.fetch = (async (url: any) => {
       calls.push(String(url));
@@ -202,7 +202,7 @@ describe('Przedłużanie sesji aktywnością', () => {
     expect((after.metadata as any)?.cleanup?.stopped).toContain('com.google.android.youtube');
   });
 
-  it('awaria sprzątania nie blokuje zwolnienia urządzenia', async () => {
+  it('a cleanup failure does not block releasing the device', async () => {
     // A phone cut off from the provider still has to return to the pool —
     // otherwise one failure removes the device from the farm for good.
     globalThis.fetch = (async () => {
@@ -217,7 +217,7 @@ describe('Przedłużanie sesji aktywnością', () => {
     expect(d.status).toBe('online');
   });
 
-  it('heartbeat iOS zapisuje SIM i baterię, a częściowy odczyt zachowuje poprzednie wartości', async () => {
+  it('iOS heartbeat stores SIM and battery, and a partial read keeps the previous values', async () => {
     await db.update(devices).set({ platform: 'ios' }).where(eq(devices.id, deviceId));
     await handleHeartbeat({ serial: 'TEST123', timestamp: Date.now(), health: {
       batteryLevel: 100, batteryPowered: true, batteryTemperature: null, storageUsedPercent: 16,

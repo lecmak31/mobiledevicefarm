@@ -17,7 +17,7 @@ const PASSWORD = 'securePassword123';
  * basis, so it's worth checking they count what they promise and survive an
  * empty farm.
  */
-describe('Analityka', () => {
+describe('Analytics', () => {
   let app: FastifyInstance;
   let token: string;
   let userId: string;
@@ -64,7 +64,7 @@ describe('Analityka', () => {
       headers: { authorization: `Bearer ${token}` },
     });
 
-  it('liczy urządzenia według stanu', async () => {
+  it('counts devices by state', async () => {
     const res = await callApi('live');
     expect(res.statusCode).toBe(200);
 
@@ -75,7 +75,7 @@ describe('Analityka', () => {
     expect(counts.offline).toBe(1);
   });
 
-  it('pokazuje trwające sesje razem z osobą', async () => {
+  it('shows ongoing sessions together with the person', async () => {
     // Without a name "one session" says nothing — you can't tell who to ask
     // to release the phone.
     await db.insert(deviceSessions).values({
@@ -92,7 +92,7 @@ describe('Analityka', () => {
     expect(activeSessions[0].userName).toBe('QA');
   });
 
-  it('podsumowuje zakończone sesje', async () => {
+  it('summarizes finished sessions', async () => {
     const now = Date.now();
     await db.insert(deviceSessions).values([
       {
@@ -112,7 +112,7 @@ describe('Analityka', () => {
     expect(summary.avgDurationSecs).toBe(1800);
   });
 
-  it('podaje medianę i p90 obok średniej', async () => {
+  it('reports median and p90 alongside the mean', async () => {
     // The average is inflated by a handful of long sessions; median and p90 show the spread.
     const now = Date.now();
     await db.insert(deviceSessions).values(
@@ -130,7 +130,7 @@ describe('Analityka', () => {
     expect(summary.p90DurationSecs).toBe(3240);
   });
 
-  it('rozdziela offline od bez-autoryzacji i liczy pokrycie SIM', async () => {
+  it('separates offline from unauthorized and counts SIM coverage', async () => {
     // A phone waiting for debugging consent has status 'offline' but
     // connection_state = 'unauthorized' — that's a different caretaker action,
     // so fleet health counts them separately.
@@ -162,7 +162,7 @@ describe('Analityka', () => {
     ]);
   });
 
-  it('grupuje flotę po modelu i wersji Androida', async () => {
+  it('groups the fleet by model and Android version', async () => {
     await db.update(devices).set({ osVersion: '14' }).where(eq(devices.serial, 'ONLINE1'));
     await db.update(devices).set({ osVersion: '14' }).where(eq(devices.serial, 'BUSY1'));
     await db.update(devices).set({ osVersion: '13' }).where(eq(devices.serial, 'OFF1'));
@@ -180,7 +180,7 @@ describe('Analityka', () => {
     expect(os['13']).toBe(1);
   });
 
-  it('znosi pustą farmę', async () => {
+  it('handles an empty farm', async () => {
     // A freshly stood-up farm has not a single session; the dashboard must
     // still render rather than crash on a divide-by-zero or an empty result.
     await db.delete(deviceSessions);
@@ -192,7 +192,7 @@ describe('Analityka', () => {
     }
   });
 
-  it('zwraca komplet pól, których oczekuje pulpit', async () => {
+  it('returns the full set of fields the dashboard expects', async () => {
     // A missing field used to end not in an error but a blank screen — the
     // dashboard crashed reading a nested value.
     const sessions = JSON.parse((await callApi('sessions')).body);
@@ -204,13 +204,13 @@ describe('Analityka', () => {
     expect(utilization).toHaveProperty('unusedLast7Days');
   });
 
-  it('ogranicza listę najczęściej używanych', async () => {
+  it('limits the most-used list', async () => {
     const res = await callApi('top-devices?limit=1');
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body).topDevices.length).toBeLessThanOrEqual(1);
   });
 
-  it('nie wpuszcza bez tokenu', async () => {
+  it('rejects requests without a token', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/v1/analytics/live' });
     expect(res.statusCode).toBe(401);
   });
@@ -223,7 +223,7 @@ describe('Analityka', () => {
  * counts over the same table, so without the same filter the dashboard happily
  * prints serial numbers of phones that aren't on the list.
  */
-describe('Analityka respektuje widoczność', () => {
+describe('Analytics respects visibility', () => {
   let app: FastifyInstance;
   let otherToken: string;
 
@@ -263,7 +263,7 @@ describe('Analityka respektuje widoczność', () => {
     otherToken = JSON.parse(login.body).accessToken;
   });
 
-  it('nie liczy urządzeń spoza zakresu', async () => {
+  it('does not count devices outside the scope', async () => {
     const res = await app.inject({
       method: 'GET',
       url: '/api/v1/analytics/live',
@@ -273,7 +273,7 @@ describe('Analityka respektuje widoczność', () => {
     expect(JSON.parse(res.body).devices.total).toBe(1);
   });
 
-  it('nie wypisuje numerów seryjnych cudzych telefonów', async () => {
+  it("does not list serial numbers of another team's phones", async () => {
     const [device] = await db.select().from(devices).where(eq(devices.serial, 'TAJNY-A'));
     const [user] = await db.select().from(users).where(eq(users.email, 'obcy@example.com'));
     await db.insert(deviceSessions).values({
@@ -297,7 +297,7 @@ describe('Analityka respektuje widoczność', () => {
     }
   });
 
-  it('nie liczy cudzych sesji w podsumowaniu', async () => {
+  it("does not count another team's sessions in the summary", async () => {
     // The summary and the per-person ranking describe work on devices someone
     // can't see — that reveals who's working on what in another team.
     const [device] = await db.select().from(devices).where(eq(devices.serial, 'TAJNY-A'));

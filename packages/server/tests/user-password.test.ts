@@ -18,7 +18,7 @@ const NEW_PASSWORD = 'NoweHaslo2026Dobre';
  * this route the only way out was deleting the account and registering again —
  * which also loses the role and team assignment.
  */
-describe('Nadanie hasła przez administratora', () => {
+describe('Password set by an admin', () => {
   let app: FastifyInstance;
   let adminToken: string;
   let accountId: string;
@@ -57,14 +57,14 @@ describe('Nadanie hasła przez administratora', () => {
       payload: { password },
     });
 
-  it('pozwala zalogować się nowym hasłem, a starym już nie', async () => {
+  it('allows logging in with the new password, but no longer with the old one', async () => {
     expect((await setPassword(accountId, NEW_PASSWORD)).statusCode).toBe(200);
 
     expect((await login('anna', NEW_PASSWORD)).statusCode).toBe(200);
     expect((await login('anna', 'StareHaslo2026Dobre')).statusCode).toBe(401);
   });
 
-  it('wymusza zmianę przy najbliższym logowaniu', async () => {
+  it('forces a change at the next login', async () => {
     // A password set by someone else is known at least to that someone — the
     // same principle behind an admin creating an account.
     await setPassword(accountId, NEW_PASSWORD);
@@ -72,7 +72,7 @@ describe('Nadanie hasła przez administratora', () => {
     expect(updated.mustChangePassword).toBe(true);
   });
 
-  it('nie zmienia tędy własnego hasła', async () => {
+  it('does not change your own password this way', async () => {
     // The change-password screen, which asks for the old one, is for that.
     // Otherwise a hijacked admin session could change the admin's password
     // without knowing the previous one.
@@ -80,7 +80,7 @@ describe('Nadanie hasła przez administratora', () => {
     expect((await setPassword(me.id, 'coKolwiek8')).statusCode).toBe(400);
   });
 
-  it('trzyma tę samą granicę długości co reszta farmy', async () => {
+  it('keeps the same length limit as the rest of the farm', async () => {
     // An admin-set password = the same strong policy as a self-change
     // (min 12 + blocklist). Short and obvious ones are rejected, strong passes.
     expect((await setPassword(accountId, 'krotkie8')).statusCode).toBe(400);
@@ -88,12 +88,12 @@ describe('Nadanie hasła przez administratora', () => {
     expect((await setPassword(accountId, NEW_PASSWORD)).statusCode).toBe(200);
   });
 
-  it('nie nadaje hasła komuś bez uprawnień', async () => {
+  it('does not let someone without permissions set a password', async () => {
     const token = JSON.parse((await login('anna', 'StareHaslo2026Dobre')).body).accessToken;
     expect((await setPassword(accountId, 'noweHaslo8', token)).statusCode).toBe(403);
   });
 
-  it('nie nadaje hasła kontu usuniętemu', async () => {
+  it('does not set a password for a deleted account', async () => {
     await app.inject({
       method: 'DELETE',
       url: `/api/v1/users/${accountId}`,

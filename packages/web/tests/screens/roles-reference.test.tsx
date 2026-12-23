@@ -18,8 +18,8 @@ import { pl } from '../../src/lib/i18n/pl.js';
  * A second, hand-written list would drift at the first permission change and lie
  * with full confidence.
  */
-describe('Zestawienie ról', () => {
-  it('wymienia wszystkie role, które istnieją w systemie', async () => {
+describe('Role reference', () => {
+  it('lists every role that exists in the system', async () => {
     renderScreen(<RolesReference />);
     await userEvent.click(screen.getByRole('button'));
 
@@ -28,7 +28,7 @@ describe('Zestawienie ról', () => {
     }
   });
 
-  it('pokazuje uprawnienia po ludzku, nie jako nazwy techniczne', async () => {
+  it('shows permissions in plain language, not as technical names', async () => {
     renderScreen(<RolesReference />);
     await userEvent.click(screen.getByRole('button'));
 
@@ -37,7 +37,7 @@ describe('Zestawienie ról', () => {
     expect(screen.queryByText('device:control')).not.toBeInTheDocument();
   });
 
-  it('mówi wprost, czego viewer NIE może', async () => {
+  it('says plainly what a viewer can NOT do', async () => {
     // This is the sentence that was missing: a role without control looks
     // full-fledged until someone tries to take a phone.
     renderScreen(<RolesReference />);
@@ -46,7 +46,7 @@ describe('Zestawienie ról', () => {
     expect(screen.getByText(/CANNOT take over/i)).toBeInTheDocument();
   });
 
-  it('jest zwinięte, dopóki ktoś go nie otworzy', () => {
+  it('is collapsed until someone opens it', () => {
     // The accounts screen is for managing accounts; a wall of text at the top
     // would get in the way of daily work.
     renderScreen(<RolesReference />);
@@ -62,17 +62,17 @@ describe('Zestawienie ról', () => {
  * key — i.e. the reference would start speaking technical jargon exactly where it
  * was meant to explain.
  */
-describe('Opisy uprawnień', () => {
+describe('Permission descriptions', () => {
   const all = new Set(Object.values(ROLE_PERMISSIONS).flat());
 
-  it.each([...all])('uprawnienie %s ma opis w obu językach', (permission) => {
+  it.each([...all])('permission %s has a description in both languages', (permission) => {
     const key = `perm.${permission}` as keyof typeof en;
 
     expect(en[key], `brak opisu EN dla ${permission}`).toBeTruthy();
     expect(pl[key], `brak opisu PL dla ${permission}`).toBeTruthy();
   });
 
-  it.each([...USER_ROLES])('rola %s ma opis w obu językach', (role) => {
+  it.each([...USER_ROLES])('role %s has a description in both languages', (role) => {
     const key = `role.${role}.description` as keyof typeof en;
 
     expect(en[key], `brak opisu EN dla roli ${role}`).toBeTruthy();

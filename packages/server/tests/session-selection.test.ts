@@ -15,7 +15,7 @@ import { devices, deviceSessions } from '../src/db/schema.js';
  * cleanup took the state snapshot from the wrong session, so the phone returned
  * to the pool with the previous tester's settings.
  */
-describe('Wybór sesji urządzenia', () => {
+describe('Device session selection', () => {
   let app: FastifyInstance;
   let token: string;
   let deviceId: string;
@@ -63,7 +63,7 @@ describe('Wybór sesji urządzenia', () => {
       .from(deviceSessions)
       .where(and(eq(deviceSessions.deviceId, deviceId), eq(deviceSessions.status, 'active')));
 
-  it('ponowne przejęcie nie zostawia dwóch aktywnych sesji', async () => {
+  it('acquiring again does not leave two active sessions', async () => {
     // A leftover active session isn't just a mess in the stats: the next
     // release can hit exactly that one.
     await app.inject({
@@ -80,7 +80,7 @@ describe('Wybór sesji urządzenia', () => {
     expect(await active()).toHaveLength(1);
   });
 
-  it('po zwolnieniu nie zostaje żadna aktywna sesja', async () => {
+  it('no active session remains after release', async () => {
     await app.inject({
       method: 'POST',
       url: '/api/v1/devices/TEST123/control',
@@ -97,7 +97,7 @@ describe('Wybór sesji urządzenia', () => {
     expect(await active()).toHaveLength(0);
   });
 
-  it('zwolniona sesja ma zapisany czas trwania', async () => {
+  it('a released session has its duration recorded', async () => {
     // Without this, usage stats count sessions with no length and analytics
     // shows an average of nothing.
     const res = await app.inject({
@@ -121,7 +121,7 @@ describe('Wybór sesji urządzenia', () => {
     expect(session.durationSecs).not.toBeNull();
   });
 
-  it('dwa równoległe przejęcia dają jedną sesję', async () => {
+  it('two concurrent acquires give one session', async () => {
     // React strict mode mounts the screen twice, so two requests fire at once.
     // An "is anyone already holding it" check in app code doesn't catch this:
     // both see no session. A DB index enforces it.
@@ -142,7 +142,7 @@ describe('Wybór sesji urządzenia', () => {
     expect(await active()).toHaveLength(1);
   });
 
-  it('drugie zwolnienie nie jest błędem', async () => {
+  it('a second release is not an error', async () => {
     // Leaving the screen releases the device; clicking "Release" right after
     // hit a missing session and showed an error, even though the goal was met.
     await app.inject({
@@ -175,7 +175,7 @@ describe('Wybór sesji urządzenia', () => {
    * session of their own, so the route answered "already released" and did
    * nothing. The device stayed busy until the idle limit.
    */
-  it('administrator zwalnia cudzą sesję', async () => {
+  it("an admin releases someone else's session", async () => {
     const colleague = await createUser({
       email: 'kolega@example.com',
       name: 'Kolega',
@@ -211,7 +211,7 @@ describe('Wybór sesji urządzenia', () => {
     expect(admin.id).toBeTruthy();
   });
 
-  it('zwykły użytkownik nie zwalnia cudzej sesji', async () => {
+  it("a regular user cannot release someone else's session", async () => {
     // Emergency release is for admins; a colleague can't interrupt someone
     // else's work with one click.
     const colleague = await createUser({

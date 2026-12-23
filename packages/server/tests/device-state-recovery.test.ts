@@ -20,7 +20,7 @@ import {
  * Redis is mocked here — we check the server's decisions (what to restore, what
  * not to overwrite), not Redis itself.
  */
-describe('Odzyskiwanie stanu urządzeń', () => {
+describe('Device state recovery', () => {
   const SERIAL = 'TEST123';
 
   function snapshot(overrides: Record<string, unknown> = {}) {
@@ -82,7 +82,7 @@ describe('Odzyskiwanie stanu urządzeń', () => {
     await closeDatabase();
   });
 
-  it('odtwarza urządzenie z migawki przy starcie', async () => {
+  it('restores a device from the snapshot on startup', async () => {
     await insertDevice('offline');
 
     const applied = await reconcileFromSnapshots(
@@ -97,7 +97,7 @@ describe('Odzyskiwanie stanu urządzeń', () => {
     expect(row.streamUrl).toBe('ws://127.0.0.1:28004');
   });
 
-  it('zakłada urządzenie, którego serwer nigdy nie widział', async () => {
+  it('creates a device the server has never seen', async () => {
     const applied = await reconcileFromSnapshots(
       fakeSnapshots({ [`mdf:device:${SERIAL}`]: snapshot() })
     );
@@ -106,7 +106,7 @@ describe('Odzyskiwanie stanu urządzeń', () => {
     expect((await statusOf()).model).toBe('Pixel 7');
   });
 
-  it('jedna niepoprawna migawka nie blokuje pozostałych', async () => {
+  it('one invalid snapshot does not block the others', async () => {
     const applied = await reconcileFromSnapshots(
       fakeSnapshots({
         'mdf:device:ZEPSUTA': '{to nie jest json',
@@ -118,7 +118,7 @@ describe('Odzyskiwanie stanu urządzeń', () => {
     expect((await statusOf()).status).toBe('online');
   });
 
-  it('heartbeat przywraca urządzenie oznaczone jako offline', async () => {
+  it('heartbeat restores a device marked offline', async () => {
     // The reaper marks missing heartbeats as offline; when they return and the
     // state announcement was lost, nothing else would bring the device back up.
     await insertDevice('offline');
@@ -133,7 +133,7 @@ describe('Odzyskiwanie stanu urządzeń', () => {
     expect(row.streamUrl).toBe('ws://127.0.0.1:28004');
   });
 
-  it('heartbeat nie rusza urządzenia w czyjejś sesji', async () => {
+  it("heartbeat does not touch a device in someone's session", async () => {
     // The provider knows nothing of sessions and has "online" in its snapshot.
     // Restoring it on every heartbeat would take a busy phone every five seconds.
     await insertDevice('busy');
@@ -147,7 +147,7 @@ describe('Odzyskiwanie stanu urządzeń', () => {
     expect(snapshots.reads).toEqual([]);
   });
 
-  it('ogłoszenie „online” nie zwalnia zajętego urządzenia', async () => {
+  it('an "online" announcement does not free a busy device', async () => {
     await insertDevice('busy');
 
     await handleDeviceState(JSON.parse(snapshot()));
@@ -158,7 +158,7 @@ describe('Odzyskiwanie stanu urządzeń', () => {
     expect(row.streamUrl).toBe('ws://127.0.0.1:28004');
   });
 
-  it('ogłoszenie „offline” zdejmuje zajęte urządzenie z listy', async () => {
+  it('an "offline" announcement takes a busy device off the list', async () => {
     // A phone that really is gone should disappear — otherwise it would stay on
     // the list as busy with nobody on it.
     await insertDevice('busy');
@@ -168,7 +168,7 @@ describe('Odzyskiwanie stanu urządzeń', () => {
     expect((await statusOf()).status).toBe('offline');
   });
 
-  it('starsza migawka nie nadpisuje świeższego ogłoszenia', async () => {
+  it('an older snapshot does not overwrite a fresher announcement', async () => {
     // Recovery runs in parallel with the listener, so the order can be the
     // reverse of when the messages were created.
     const nowTs = Date.now();
@@ -182,11 +182,11 @@ describe('Odzyskiwanie stanu urządzeń', () => {
     expect((await statusOf()).status).toBe('offline');
   });
 
-  it('nie robi nic, gdy w Redisie nie ma migawek', async () => {
+  it('does nothing when Redis has no snapshots', async () => {
     expect(await reconcileFromSnapshots(fakeSnapshots({}))).toBe(0);
   });
 
-  it('pusty heartbeat nie kasuje raz odczytanych model, OS i SDK', async () => {
+  it('an empty heartbeat does not erase the already read model, OS and SDK', async () => {
     // getprop on a busy phone can be momentarily empty. Such a heartbeat must
     // not erase what's already known — otherwise model, OS and SDK vanish from
     // the list.

@@ -115,7 +115,7 @@ function renderControl() {
         <I18nProvider>
           <Routes>
             <Route path="/devices/:serial" element={<DeviceControl />} />
-            {/* Wyjście z ekranu prowadzi na listę — test musi mieć dokąd wyjść. */}
+            {/* Leaving the screen leads to the list - the test needs somewhere to go. */}
             <Route path="/" element={<div data-testid="lista" />} />
           </Routes>
         </I18nProvider>
@@ -149,7 +149,7 @@ async function openTab(name: RegExp) {
  * the test checks that a tab opens at all and sends what it promises — because a
  * bug in any of them ends as "nothing happens".
  */
-describe('Ekran sterowania urządzeniem', () => {
+describe('Device control screen', () => {
   beforeEach(() => {
     Object.values(api).forEach((f) => (f as ReturnType<typeof vi.fn>).mockReset?.());
 
@@ -195,13 +195,13 @@ describe('Ekran sterowania urządzeniem', () => {
     api.listReverses.mockResolvedValue({ reverses: [] });
   });
 
-  it('wczytuje urządzenie i pokazuje podgląd', async () => {
+  it('loads the device and shows the preview', async () => {
     renderControl();
     expect(await screen.findByTestId('podglad')).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith('SERIAL1');
   });
 
-  it('wysyła klawisz z zakładki narzędzi', async () => {
+  it('sends a key from the Tools tab', async () => {
     renderControl();
     await screen.findByTestId('podglad');
 
@@ -209,7 +209,7 @@ describe('Ekran sterowania urządzeniem', () => {
     await waitFor(() => expect(api.keyevent).toHaveBeenCalled());
   });
 
-  it('Tab przy fokusie na ramce idzie do telefonu, a Shift+Tab z niej wychodzi', async () => {
+  it('Tab with focus on the frame goes to the phone, and Shift+Tab leaves it', async () => {
     // The frame calls `keyevent(...).catch(...)` — the stub must be a promise.
     api.keyevent.mockResolvedValue({});
     renderControl();
@@ -225,7 +225,7 @@ describe('Ekran sterowania urządzeniem', () => {
     expect(api.keyevent).not.toHaveBeenCalled();
   });
 
-  it('wpisuje tekst na urządzeniu', async () => {
+  it('types text on the device', async () => {
     renderControl();
     await screen.findByTestId('podglad');
 
@@ -235,7 +235,7 @@ describe('Ekran sterowania urządzeniem', () => {
     await waitFor(() => expect(api.scrcpyText).toHaveBeenCalledWith('SERIAL1', 'abc'));
   });
 
-  it('otwiera zakładkę informacji o urządzeniu', async () => {
+  it('opens the device info tab', async () => {
     renderControl();
     await screen.findByTestId('podglad');
 
@@ -243,7 +243,7 @@ describe('Ekran sterowania urządzeniem', () => {
     await waitFor(() => expect(api.getInfo).toHaveBeenCalledWith('SERIAL1'));
   });
 
-  it('otwiera zakładkę plików i wchodzi do katalogu', async () => {
+  it('opens the files tab and enters a directory', async () => {
     renderControl();
     await screen.findByTestId('podglad');
 
@@ -252,7 +252,7 @@ describe('Ekran sterowania urządzeniem', () => {
     expect(await screen.findByText('pobrane')).toBeInTheDocument();
   });
 
-  it('błąd instalacji APK pokazuje dialog aplikacji, nie natywny alert', async () => {
+  it('an APK install error shows the app dialog, not a native alert', async () => {
     // Install goes through a raw fetch (not the mocked api) — we fake an error
     // response and check the message is surfaced through the app dialog.
     const origFetch = globalThis.fetch;
@@ -281,7 +281,7 @@ describe('Ekran sterowania urządzeniem', () => {
     }
   });
 
-  it('restart do recovery ostrzega i wysyła tryb', async () => {
+  it('reboot to recovery warns and sends the mode', async () => {
     renderControl();
     await screen.findByTestId('podglad'); // Tools tab by default
     await userEvent.click(screen.getByRole('button', { name: /^(reboot|restart)$/i }));
@@ -297,7 +297,7 @@ describe('Ekran sterowania urządzeniem', () => {
     await waitFor(() => expect(api.reboot).toHaveBeenCalledWith('SERIAL1', 'recovery'));
   });
 
-  it('zwykły restart do systemu nie wysyła trybu', async () => {
+  it('a plain reboot to system sends no mode', async () => {
     renderControl();
     await screen.findByTestId('podglad');
     await userEvent.click(screen.getByRole('button', { name: /^(reboot|restart)$/i }));
@@ -306,7 +306,7 @@ describe('Ekran sterowania urządzeniem', () => {
     await waitFor(() => expect(api.reboot).toHaveBeenCalledWith('SERIAL1', undefined));
   });
 
-  it('po restarcie pokazuje nakładkę na podglądzie zamiast zamrożonej klatki', async () => {
+  it('after a reboot shows an overlay on the preview instead of a frozen frame', async () => {
     renderControl();
     await screen.findByTestId('podglad');
     await userEvent.click(screen.getByRole('button', { name: /^(reboot|restart)$/i }));
@@ -318,7 +318,7 @@ describe('Ekran sterowania urządzeniem', () => {
     ).toBeInTheDocument();
   });
 
-  it('otwiera zakładkę aplikacji', async () => {
+  it('opens the apps tab', async () => {
     renderControl();
     await screen.findByTestId('podglad');
 
@@ -326,7 +326,7 @@ describe('Ekran sterowania urządzeniem', () => {
     await waitFor(() => expect(api.listApps).toHaveBeenCalled());
   });
 
-  it('wynosi przypięte aplikacje (z ustawień) na górę listy', async () => {
+  it('lifts pinned apps (from settings) to the top of the list', async () => {
     // Pinning is configured in farm settings (apps.pinned), matched by package
     // prefix.
     pinnedApps = ['com.example.shop'];
@@ -349,7 +349,7 @@ describe('Ekran sterowania urządzeniem', () => {
     ).toBeTruthy();
   });
 
-  it('wykonuje polecenie w powłoce', async () => {
+  it('runs a shell command', async () => {
     renderControl();
     await screen.findByTestId('podglad');
 
@@ -361,7 +361,7 @@ describe('Ekran sterowania urządzeniem', () => {
     expect(await screen.findByText(/wynik polecenia/)).toBeInTheDocument();
   });
 
-  it('pobiera logcat', async () => {
+  it('downloads logcat', async () => {
     renderControl();
     await screen.findByTestId('podglad');
 
@@ -369,7 +369,7 @@ describe('Ekran sterowania urządzeniem', () => {
     await waitFor(() => expect(api.logcat).toHaveBeenCalled());
   });
 
-  it('otwiera zakładkę dostępności i przełącza czytnik', async () => {
+  it('opens the accessibility tab and toggles the screen reader', async () => {
     renderControl();
     await screen.findByTestId('podglad');
 
@@ -382,7 +382,7 @@ describe('Ekran sterowania urządzeniem', () => {
     await waitFor(() => expect(api.setAccessibility).toHaveBeenCalledWith('SERIAL1', { talkback: true }));
   });
 
-  it('włączenie TalkBacka przy wyłączonym dźwięku proponuje podsłuch i włącza go po potwierdzeniu', async () => {
+  it('enabling TalkBack with audio off offers listening in and turns it on after confirmation', async () => {
     // The screen reader speaks aloud — without audio in the preview you hear nothing.
     renderControl();
     await screen.findByTestId('podglad');
@@ -405,7 +405,7 @@ describe('Ekran sterowania urządzeniem', () => {
     expect(screen.getByText(/sound: on|dźwięk: wł/i)).toBeInTheDocument();
   });
 
-  it('odmowa w propozycji dźwięku nie włącza podsłuchu (TalkBack i tak działa)', async () => {
+  it('declining the audio offer does not turn on listening (TalkBack works anyway)', async () => {
     renderControl();
     await screen.findByTestId('podglad');
     await openTab(/^(dostępność|accessibility)$/i);
@@ -423,7 +423,7 @@ describe('Ekran sterowania urządzeniem', () => {
     expect(screen.getByText(/sound: off|dźwięk: wył/i)).toBeInTheDocument();
   });
 
-  it('wyłączenie TalkBacka proponuje zdjęcie dźwięku, który sam pod niego włączył', async () => {
+  it('disabling TalkBack offers to turn off the audio it turned on itself', async () => {
     renderControl();
     await screen.findByTestId('podglad');
     await openTab(/^(dostępność|accessibility)$/i);
@@ -447,7 +447,7 @@ describe('Ekran sterowania urządzeniem', () => {
     expect(screen.getByText(/sound: off|dźwięk: wył/i)).toBeInTheDocument();
   });
 
-  it('nie proponuje zdjęcia dźwięku włączonego niezależnie od TalkBacka', async () => {
+  it('does not offer to turn off audio enabled independently of TalkBack', async () => {
     renderControl();
     await screen.findByTestId('podglad');
 
@@ -484,7 +484,7 @@ describe('Ekran sterowania urządzeniem', () => {
    * display size and reaction times. The test guards what's easiest to break — the
    * shape of the request sent to the phone.
    */
-  it('liczy rozmiar wyświetlacza z gęstości fabrycznej, a domyślny resetuje', async () => {
+  it('computes display size from the factory density, and resets the default', async () => {
     renderControl();
     await screen.findByTestId('podglad');
     await openTab(/^(dostępność|accessibility)$/i);
@@ -504,7 +504,7 @@ describe('Ekran sterowania urządzeniem', () => {
     );
   });
 
-  it('czas na reakcję wysyła null zamiast zgadywanej liczby', async () => {
+  it('"Time to take action": picking 30 s sends 30000 ms', async () => {
     renderControl();
     await screen.findByTestId('podglad');
     await openTab(/^(dostępność|accessibility)$/i);
@@ -516,7 +516,7 @@ describe('Ekran sterowania urządzeniem', () => {
     );
   });
 
-  it('nie ściska przełącznika, gdy opis jest długi', async () => {
+  it('does not squeeze the toggle when the description is long', async () => {
     renderControl();
     await screen.findByTestId('podglad');
 
@@ -531,7 +531,7 @@ describe('Ekran sterowania urządzeniem', () => {
     expect(talkback.className).toBe(shortDesc.className);
   });
 
-  it('otwiera zakładkę zdalnego debugowania', async () => {
+  it('opens the remote debugging tab', async () => {
     renderControl();
     await screen.findByTestId('podglad');
 
@@ -547,7 +547,7 @@ describe('Ekran sterowania urządzeniem', () => {
    * broken from outside — yet the command sits right there on screen, ready to
    * select.
    */
-  it('mówi, co zrobić, gdy schowka nie ma', async () => {
+  it('says what to do when there is no clipboard', async () => {
     api.getRemoteDebugStatus.mockResolvedValue({
       enabled: true,
       connectCommand: 'adb connect 192.168.1.50:5555',
@@ -573,7 +573,7 @@ describe('Ekran sterowania urządzeniem', () => {
    * The release stub deliberately never resolves: if the screen waited on it again,
    * the test would hang on a list that isn't there.
    */
-  it('wychodzi na listę, nie czekając na zwolnienie urządzenia', async () => {
+  it('goes to the list without waiting for the device release', async () => {
     api.release.mockImplementation(() => new Promise(() => {}));
 
     renderControl();
@@ -597,7 +597,7 @@ describe('Ekran sterowania urządzeniem', () => {
     expect(api.release).toHaveBeenCalledWith('SERIAL1');
   });
 
-  it('zwolnienie z oceną wysyła feedback (a bez oceny — nie)', async () => {
+  it('release with a rating sends feedback (and without a rating - does not)', async () => {
     renderControl();
     await screen.findByTestId('podglad');
     await new Promise((r) => setTimeout(r, 300)); // wait out the deferred release
@@ -626,7 +626,7 @@ describe('Ekran sterowania urządzeniem', () => {
    * (sms.reader.enabled), the default "Open URL" (apps.openUrlDefault) and the
    * recording limit (recording.maxMinutes, reported back by the server).
    */
-  it('bez sms.reader.enabled nie ma zakładki SMS', async () => {
+  it('without sms.reader.enabled there is no SMS tab', async () => {
     renderControl();
     await screen.findByTestId('podglad');
     expect(screen.getByRole('button', { name: /^(narzędzia|tools)$/i })).toBeInTheDocument();
@@ -634,7 +634,7 @@ describe('Ekran sterowania urządzeniem', () => {
     expect(api.getSms).not.toHaveBeenCalled();
   });
 
-  it('z sms.reader.enabled pokazuje zakładkę SMS z wiadomościami i kodem do skopiowania', async () => {
+  it('with sms.reader.enabled shows the SMS tab with messages and a code to copy', async () => {
     farmSettings = { 'sms.reader.enabled': true };
     api.getSms.mockResolvedValue({
       messages: [{ address: 'SKLEP', body: 'Twój kod: 482913', date: Date.now() }],
@@ -648,7 +648,7 @@ describe('Ekran sterowania urządzeniem', () => {
     expect(screen.getByRole('button', { name: /482913/ })).toBeInTheDocument();
   });
 
-  it('wyłączony na serwerze czytnik SMS (403) mówi, że trzeba go włączyć', async () => {
+  it('an SMS reader disabled on the server (403) says it must be enabled', async () => {
     // The UI copy promises the toggle is in Settings — see the report: it is not.
     farmSettings = { 'sms.reader.enabled': true };
     api.getSms.mockRejectedValue(Object.assign(new Error('403'), { status: 403 }));
@@ -658,7 +658,7 @@ describe('Ekran sterowania urządzeniem', () => {
     expect(await screen.findByText(/sms reader is disabled|czytnik sms/i)).toBeInTheDocument();
   });
 
-  it('osoba bez sterowania nie dostaje zakładki SMS, nawet gdy czytnik jest włączony', async () => {
+  it('a person without control gets no SMS tab, even when the reader is enabled', async () => {
     farmSettings = { 'sms.reader.enabled': true };
     testRole = 'viewer';
     renderControl();
@@ -666,7 +666,7 @@ describe('Ekran sterowania urządzeniem', () => {
     expect(screen.queryByRole('button', { name: /^sms$/i })).not.toBeInTheDocument();
   });
 
-  it('pole „Otwórz URL” startuje z adresem z apps.openUrlDefault i wraca do niego po otwarciu', async () => {
+  it('the "Open URL" field starts with the address from apps.openUrlDefault and returns to it after opening', async () => {
     farmSettings = { 'apps.openUrlDefault': 'https://portal.example.com/builds' };
     api.openUrl.mockResolvedValue({ ok: true });
     renderControl();
@@ -683,7 +683,7 @@ describe('Ekran sterowania urządzeniem', () => {
     await waitFor(() => expect(field).toHaveValue('https://portal.example.com/builds'));
   });
 
-  describe('„Otwórz URL” — wpisywanie i błędy', () => {
+  describe('"Open URL" - typing and errors', () => {
     const typeAndOpen = async (value: string) => {
       const field = await screen.findByPlaceholderText('https://example.com');
       await userEvent.clear(field);
@@ -696,7 +696,7 @@ describe('Ekran sterowania urządzeniem', () => {
       ['  example.org/a?b=1  ', 'https://example.org/a?b=1'],
       ['httpbin.org', 'https://httpbin.org'],
       ['myapp://screen/42', 'myapp://screen/42'],
-    ])('%j otwiera %s', async (typed, expected) => {
+    ])('%j opens %s', async (typed, expected) => {
       api.openUrl.mockResolvedValue({ ok: true });
       renderControl();
       await screen.findByTestId('podglad');
@@ -704,7 +704,7 @@ describe('Ekran sterowania urządzeniem', () => {
       await waitFor(() => expect(api.openUrl).toHaveBeenCalledWith('SERIAL1', expected));
     });
 
-    it('zły adres: komunikat pod polem w stylu aplikacji, nic nie idzie na telefon', async () => {
+    it('bad address: an app-style message below the field, nothing goes to the phone', async () => {
       const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
       renderControl();
       await screen.findByTestId('podglad');
@@ -719,7 +719,7 @@ describe('Ekran sterowania urządzeniem', () => {
       alertSpy.mockRestore();
     });
 
-    it('błąd z telefonu: powiadomienie aplikacji z przyczyną zamiast systemowego okienka', async () => {
+    it('error from the phone: an app notice with the cause instead of a system popup', async () => {
       const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
       api.openUrl.mockRejectedValue({ status: 422, message: 'No app on the phone can open this address' });
       renderScreen(<Notices />);
@@ -733,13 +733,13 @@ describe('Ekran sterowania urządzeniem', () => {
     });
   });
 
-  it('bez apps.openUrlDefault pole „Otwórz URL” jest puste', async () => {
+  it('without apps.openUrlDefault the "Open URL" field is empty', async () => {
     renderControl();
     await screen.findByTestId('podglad');
     expect(await screen.findByPlaceholderText('https://example.com')).toHaveValue('');
   });
 
-  it('nagrywanie pokazuje limit minut, który zwrócił serwer (recording.maxMinutes)', async () => {
+  it('recording shows the minute limit returned by the server (recording.maxMinutes)', async () => {
     // The server answers with min(farm setting, what this Android allows) in seconds.
     api.startRecording.mockResolvedValue({ message: 'ok', maxDuration: 600, deviceMax: 1800, resolution: '480p' });
     renderControl();
@@ -759,7 +759,7 @@ describe('Ekran sterowania urządzeniem', () => {
  * same modal as "Release", and after confirming it leads where the operator wanted,
  * not hard-coded to the list.
  */
-describe('Strażnik nawigacji', () => {
+describe('Nav guard', () => {
   function renderWithGuard() {
     return render(
       <MemoryRouter initialEntries={['/devices/SERIAL1']}>
@@ -779,7 +779,7 @@ describe('Strażnik nawigacji', () => {
     );
   }
 
-  it('przejmuje przejście przez pasek modalem, zamiast zwolnić po cichu', async () => {
+  it('intercepts navigation via the bar with a modal instead of releasing quietly', async () => {
     renderWithGuard();
     await screen.findByTestId('podglad');
     await new Promise((r) => setTimeout(r, 300)); // wait out the deferred release
@@ -793,7 +793,7 @@ describe('Strażnik nawigacji', () => {
     expect(api.release).not.toHaveBeenCalled();
   });
 
-  it('po potwierdzeniu zwalnia i idzie tam, gdzie operator chciał', async () => {
+  it('after confirmation releases and goes where the operator wanted', async () => {
     renderWithGuard();
     await screen.findByTestId('podglad');
     await new Promise((r) => setTimeout(r, 300));
@@ -808,7 +808,7 @@ describe('Strażnik nawigacji', () => {
     expect(api.release).toHaveBeenCalledWith('SERIAL1');
   });
 
-  it('rezygnacja z modalu zostawia na miejscu i nie zwalnia', async () => {
+  it('cancelling the modal stays put and does not release', async () => {
     renderWithGuard();
     await screen.findByTestId('podglad');
     await new Promise((r) => setTimeout(r, 300));
@@ -832,8 +832,8 @@ describe('Strażnik nawigacji', () => {
  * It showed with two tabs: closing the second one blocked the device for everyone,
  * even though nobody was using it.
  */
-describe('Zwolnienie przy zamknięciu karty', () => {
-  it('wysyła DELETE z nagłówkiem uwierzytelnienia', async () => {
+describe('Release when the tab closes', () => {
+  it('sends DELETE with the auth header', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -861,7 +861,7 @@ describe('Zwolnienie przy zamknięciu karty', () => {
    * serial so a second click returns to the open window instead of multiplying
    * previews of the same phone.
    */
-  it('otwiera podgląd w osobnym oknie, jedno okno na telefon', async () => {
+  it('opens the preview in a separate window, one window per phone', async () => {
     const open = vi.fn();
     vi.stubGlobal('open', open);
     renderControl();
@@ -885,7 +885,7 @@ describe('Zwolnienie przy zamknięciu karty', () => {
    * release button. The test guards the adjacency so the row doesn't return at the
    * next layout change.
    */
-  it('trzyma osobne okno w pasku nagłówka, nie nad podglądem', async () => {
+  it('keeps the separate window in the header bar, not above the preview', async () => {
     renderControl();
 
     const separate = await screen.findByRole('button', { name: /separate window/i });
@@ -894,7 +894,7 @@ describe('Zwolnienie przy zamknięciu karty', () => {
     expect(separate.parentElement).toBe(releaseBtn.parentElement);
   });
 
-  it('nie proponuje osobnego okna przy cudzej sesji', async () => {
+  it("does not offer a separate window for someone else's session", async () => {
     api.get.mockResolvedValue({
       device: {
         id: 'd1', serial: 'SERIAL1', model: 'Pixel 7', manufacturer: 'Google',
@@ -917,7 +917,7 @@ describe('Zwolnienie przy zamknięciu karty', () => {
    * first action needing a session ended with the baffling "no access to the
    * stream".
    */
-  it('mówi o przejęciu urządzenia i nie zwalnia cudzej sesji', async () => {
+  it('reports the device takeover and does not release the other session', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     api.get.mockResolvedValue({
       device: {
@@ -953,7 +953,7 @@ describe('Zwolnienie przy zamknięciu karty', () => {
     vi.useRealTimers();
   });
 
-  it('pozwala przejąć urządzenie ponownie', async () => {
+  it('lets you take over the device again', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     api.get.mockResolvedValue({
       device: {
@@ -986,7 +986,7 @@ describe('Zwolnienie przy zamknięciu karty', () => {
     expect(screen.queryByText(/taken over elsewhere/i)).not.toBeInTheDocument();
   });
 
-  it('po odpięciu pokazuje nakładkę od razu, a po 15 s wraca na listę i zwalnia sesję', async () => {
+  it('after unplugging shows the overlay at once, and after 15 s returns to the list and releases the session', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     // Not left to an earlier test: release() must resolve, or endOnDisconnect throws.
     api.release.mockResolvedValue({});
@@ -1026,7 +1026,7 @@ describe('Zwolnienie przy zamknięciu karty', () => {
     vi.useRealTimers();
   });
 
-  describe('restart zlecony przez operatora', () => {
+  describe('reboot ordered by the operator', () => {
     const deviceWith = (extra: Record<string, unknown>) => ({
       device: {
         id: 'd1', serial: 'SERIAL1', model: 'Pixel 7', manufacturer: 'Google',
@@ -1061,7 +1061,7 @@ describe('Zwolnienie przy zamknięciu karty', () => {
       vi.useRealTimers();
     });
 
-    it('nie kończy sesji w trakcie restartu i nie mówi o odpiętym telefonie', async () => {
+    it('does not end the session during a reboot and does not report an unplugged phone', async () => {
       await rebootAndLoseDevice();
       await vi.advanceTimersByTimeAsync(20_000);
 
@@ -1070,7 +1070,7 @@ describe('Zwolnienie przy zamknięciu karty', () => {
       expect(screen.queryByText(/device disconnected|urządzenie odłączone/i)).not.toBeInTheDocument();
     });
 
-    it('powrót strumienia po restarcie czyści nakładkę i zostawia sesję', async () => {
+    it('the stream returning after a reboot clears the overlay and keeps the session', async () => {
       await rebootAndLoseDevice();
       api.get.mockResolvedValue(deviceWith({ status: 'online' }));
       act(() => { screenViewerCallbacks.onConnected?.(); });
@@ -1081,7 +1081,7 @@ describe('Zwolnienie przy zamknięciu karty', () => {
       expect(screen.queryByText(/device disconnected|urządzenie odłączone/i)).not.toBeInTheDocument();
     });
 
-    it('gdy telefon nie wróci, po limicie restartu rusza odliczanie i sesja zostaje zwolniona', async () => {
+    it('when the phone does not come back, the countdown starts after the reboot limit and the session is released', async () => {
       await rebootAndLoseDevice();
       await vi.advanceTimersByTimeAsync(120_000);
       await screen.findByText(/device disconnected|urządzenie odłączone/i);
@@ -1103,7 +1103,7 @@ describe('Zwolnienie przy zamknięciu karty', () => {
  * what to do. The screen should say it in plain terms and not offer actions that
  * will be refused anyway.
  */
-describe('Urządzenie oglądane rolą bez sterowania', () => {
+describe('Device viewed by a role without control', () => {
   beforeEach(() => {
     Object.values(api).forEach((f) => (f as ReturnType<typeof vi.fn>).mockReset?.());
     api.get.mockResolvedValue({
@@ -1122,7 +1122,7 @@ describe('Urządzenie oglądane rolą bez sterowania', () => {
     testRole = 'viewer';
   });
 
-  it('wyjaśnia ograniczenie zamiast pokazywać błąd uprawnień', async () => {
+  it('explains the restriction instead of showing a permission error', async () => {
     renderControl();
 
     expect(await screen.findByText(/cannot take over this phone/i)).toBeInTheDocument();
@@ -1130,7 +1130,7 @@ describe('Urządzenie oglądane rolą bez sterowania', () => {
     expect(screen.queryByText(/Insufficient permissions/i)).not.toBeInTheDocument();
   });
 
-  it('nie próbuje przejmować urządzenia', async () => {
+  it('does not try to take over the device', async () => {
     // The request would come back 403 anyway — all it gave was a contentless message.
     renderControl();
     await screen.findByText(/cannot take over this phone/i);
@@ -1138,7 +1138,7 @@ describe('Urządzenie oglądane rolą bez sterowania', () => {
     expect(api.acquire).not.toHaveBeenCalled();
   });
 
-  it('nie proponuje zakładek, które zmieniają coś na telefonie', async () => {
+  it('does not offer tabs that change something on the phone', async () => {
     renderControl();
     await screen.findByText(/cannot take over this phone/i);
 
@@ -1149,14 +1149,14 @@ describe('Urządzenie oglądane rolą bez sterowania', () => {
 });
 
 /** Loading the device: only a 404 means "not found" — anything else shows its own cause. */
-describe('Błąd wczytania urządzenia', () => {
-  it('404 to „nie znaleziono”', async () => {
+describe('Device load error', () => {
+  it('404 means "not found"', async () => {
     api.get.mockRejectedValue({ status: 404, message: 'Device not found' });
     renderControl();
     expect(await screen.findByText(/device not found|nie znaleziono urządzenia/i)).toBeInTheDocument();
   });
 
-  it('inny błąd pokazuje swoją przyczynę zamiast „nie znaleziono”', async () => {
+  it('another error shows its own cause instead of "not found"', async () => {
     api.get.mockRejectedValue({ status: 502, message: 'The phone provider is unavailable' });
     renderControl();
     expect(await screen.findByText('The phone provider is unavailable')).toBeInTheDocument();

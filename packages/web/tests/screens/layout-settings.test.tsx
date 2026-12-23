@@ -49,8 +49,8 @@ beforeEach(() => {
   api.info.mockReset().mockResolvedValue(INFO(null));
 });
 
-describe('Pasek nawigacji a nav.hidden', () => {
-  it('ukryte zakładki znikają z paska — także administratorowi', async () => {
+describe('Nav bar and nav.hidden', () => {
+  it('hidden tabs disappear from the bar - for an admin too', async () => {
     api.get.mockResolvedValue({ settings: { 'nav.hidden': ['/bookings', '/admin/teams'] }, definitions: {} });
     renderShell();
     await waitFor(() => expect(tabLabels()).not.toContain('Bookings'));
@@ -59,7 +59,7 @@ describe('Pasek nawigacji a nav.hidden', () => {
     expect(tabLabels()).toContain('Settings');
   });
 
-  it('pusta lista albo brak ustawień zostawia wszystkie zakładki', async () => {
+  it('an empty list or no settings keeps all tabs', async () => {
     api.get.mockRejectedValue(new Error('offline'));
     renderShell();
     await waitFor(() => expect(api.get).toHaveBeenCalled());
@@ -67,7 +67,7 @@ describe('Pasek nawigacji a nav.hidden', () => {
     expect(tabLabels()).toContain('Artifacts');
   });
 
-  it('osoba bez uprawnień administratora też nie widzi ukrytej zakładki', async () => {
+  it('a person without admin rights does not see a hidden tab either', async () => {
     currentUser = TESTER;
     api.get.mockResolvedValue({ settings: { 'nav.hidden': ['/artifacts'] }, definitions: {} });
     renderShell();
@@ -76,7 +76,7 @@ describe('Pasek nawigacji a nav.hidden', () => {
     expect(tabLabels()).not.toContain('Users'); // admin-only, independent of nav.hidden
   });
 
-  it('zapis na ekranie ustawień od razu chowa zakładkę w pasku', async () => {
+  it('saving on the settings screen hides the tab in the bar right away', async () => {
     // The settings context exists so the bar follows a save without a reload.
     renderShell(<FarmSettings />);
     await waitFor(() => expect(tabLabels()).toContain('Bookings'));
@@ -93,8 +93,8 @@ describe('Pasek nawigacji a nav.hidden', () => {
   });
 });
 
-describe('Komunikat pod nagłówkiem', () => {
-  it('pokazuje komunikat pod nagłówkiem, a nie w nim', async () => {
+describe('Announcement below the header', () => {
+  it('shows the announcement below the header, not inside it', async () => {
     api.info.mockResolvedValue(INFO({ text: 'Przerwa w sobotę', level: 'warning' }));
     renderShell();
     const bar = (await screen.findByText('Przerwa w sobotę')).closest('[role="status"]')!;
@@ -105,7 +105,7 @@ describe('Komunikat pod nagłówkiem', () => {
     expect(bar.className).not.toMatch(/rounded-lg/);
   });
 
-  it('bez komunikatu (wyłączony albo pusty) nie ma paska', async () => {
+  it('without an announcement (disabled or empty) there is no bar', async () => {
     renderShell();
     await waitFor(() => expect(api.info).toHaveBeenCalled());
     expect(screen.queryByRole('status')).not.toBeInTheDocument();

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { upstreamUrlFor, injectPolyfill } from '../src/android/devtools-frontend.js';
 
-describe('DevTools frontend proxy — path guard', () => {
+describe('DevTools frontend proxy - path guard', () => {
   it('maps a revision path to Google\'s per-revision build', () => {
     expect(upstreamUrlFor('/devtools-ui/@abc1234/entrypoints/inspector/inspector.js')).toBe(
       'https://chrome-devtools-frontend.appspot.com/serve_rev/@abc1234/entrypoints/inspector/inspector.js'
@@ -17,7 +17,7 @@ describe('DevTools frontend proxy — path guard', () => {
   });
 });
 
-describe('DevTools frontend — randomUUID polyfill', () => {
+describe('DevTools frontend - randomUUID polyfill', () => {
   it('loads the polyfill before the frontend module', () => {
     const out = injectPolyfill('<head><script type="module" src="./entrypoints/inspector/inspector.js"></script>');
     expect(out.indexOf('mdf-polyfill.js')).toBeGreaterThan(-1);

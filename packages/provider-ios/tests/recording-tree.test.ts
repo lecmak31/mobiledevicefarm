@@ -4,18 +4,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-describe('Dziennik akcji iOS nie blokuje gestów', () => {
-  it('drzewo pobiera się dopiero po przerwie w gestach i tylko gdy ekran mógł się zmienić', () => {
+describe('iOS action log does not block gestures', () => {
+  it('the tree is fetched only after a pause in gestures and only when the screen may have changed', () => {
     const t = 100_000;
-    expect(treeRefreshDue(t, t - 200, 0, false)).toBe(false);                 // gest przed chwilą
-    expect(treeRefreshDue(t, t - TREE_IDLE_MS, 0, false)).toBe(true);         // cisza → pobierz
-    expect(treeRefreshDue(t, t - TREE_IDLE_MS, t - 100, false)).toBe(false);  // drzewo już po ostatnim geście
-    expect(treeRefreshDue(t, t - TREE_IDLE_MS, 0, true)).toBe(false);         // pobieranie trwa
+    expect(treeRefreshDue(t, t - 200, 0, false)).toBe(false);                 // gesture just now
+    expect(treeRefreshDue(t, t - TREE_IDLE_MS, 0, false)).toBe(true);         // idle → fetch
+    expect(treeRefreshDue(t, t - TREE_IDLE_MS, t - 100, false)).toBe(false);  // tree already fetched after the last gesture
+    expect(treeRefreshDue(t, t - TREE_IDLE_MS, 0, true)).toBe(false);         // fetch in progress
   });
 
   afterEach(() => { vi.useRealTimers(); });
 
-  it('domyślnie dziennik w ogóle nie odpytuje WDA o drzewo (bywa > 30 s)', async () => {
+  it('by default the log never queries WDA for the tree (can take > 30 s)', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'Date'] });
     delete process.env.IOS_ACTION_LABELS;
     process.env.ARTIFACTS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mdf-rec-'));
@@ -33,7 +33,7 @@ describe('Dziennik akcji iOS nie blokuje gestów', () => {
     expect(log).not.toContain('tajne');
   });
 
-  it('z IOS_ACTION_LABELS=1 tapnięcie nie odpytuje WDA, a nazwę bierze z drzewa sprzed dotknięcia', async () => {
+  it('with IOS_ACTION_LABELS=1 a tap does not query WDA and takes the name from the tree before the touch', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'Date'] });
     process.env.IOS_ACTION_LABELS = '1';
     process.env.ARTIFACTS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'mdf-rec-'));
@@ -45,14 +45,14 @@ describe('Dziennik akcji iOS nie blokuje gestów', () => {
     });
     const sid = '123e4567-e89b-12d3-a456-426614174000';
     startRecording('U', sid, false);
-    vi.advanceTimersByTime(TREE_IDLE_MS + 600);   // cisza po starcie → jedno pobranie drzewa
+    vi.advanceTimersByTime(TREE_IDLE_MS + 600);   // idle after start → one tree fetch
     await Promise.resolve(); await Promise.resolve();
     expect(calls).toBe(1);
 
     noteInput('U');
     recordAction('U', { type: 'tap', x: 150, y: 120, width: 400, height: 800 });
     await Promise.resolve();
-    expect(calls).toBe(1);                         // gest nie wywołał /source
+    expect(calls).toBe(1);                         // the gesture did not call /source
 
     const result = await stopRecording('U', sid);
     const log = readActionLog(sid)!.toString();

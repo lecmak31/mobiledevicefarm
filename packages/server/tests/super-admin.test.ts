@@ -15,7 +15,7 @@ const NEW_PASSWORD = 'NoweHaslo2026Dobre';
  * take over a super-admin (set its password, issue a reset code), remove one, or
  * simply promote itself. Only a super-admin may touch a super-admin or grant the role.
  */
-describe('Ochrona konta super-administratora', () => {
+describe('Super-admin account protection', () => {
   let app: FastifyInstance;
   let adminId: string;
   let superId: string;
@@ -52,7 +52,7 @@ describe('Ochrona konta super-administratora', () => {
 
   const roleOf = async (id: string) => (await db.select().from(users).where(eq(users.id, id)))[0];
 
-  it('admin nie przejmie konta super-admina (hasło, kod resetu)', async () => {
+  it('an admin cannot take over a super-admin account (password, reset code)', async () => {
     const pass = await call(adminToken, 'POST', `/api/v1/users/${superId}/password`, { password: NEW_PASSWORD });
     expect(pass.statusCode).toBe(403);
     expect(JSON.parse(pass.body).code).toBe('super_admin_protected');
@@ -61,7 +61,7 @@ describe('Ochrona konta super-administratora', () => {
     expect(code.statusCode).toBe(403);
   });
 
-  it('admin nie zdezaktywuje, nie zdegraduje i nie usunie super-admina', async () => {
+  it('an admin cannot deactivate, demote or delete a super-admin', async () => {
     expect((await call(adminToken, 'PATCH', `/api/v1/users/${superId}`, { isActive: false })).statusCode).toBe(403);
     expect((await call(adminToken, 'PATCH', `/api/v1/users/${superId}`, { role: 'viewer' })).statusCode).toBe(403);
     expect((await call(adminToken, 'DELETE', `/api/v1/users/${superId}`)).statusCode).toBe(403);
@@ -72,7 +72,7 @@ describe('Ochrona konta super-administratora', () => {
     expect(after.deletedAt).toBeNull();
   });
 
-  it('admin nie nada roli super-admin — ani sobie, ani innym, ani nowemu kontu', async () => {
+  it('an admin cannot grant the super-admin role - not to themselves, others, or a new account', async () => {
     const self = await call(adminToken, 'PATCH', `/api/v1/users/${adminId}`, { role: 'super-admin' });
     expect(self.statusCode).toBe(403);
     expect(JSON.parse(self.body).code).toBe('role_not_allowed');
@@ -87,12 +87,12 @@ describe('Ochrona konta super-administratora', () => {
     expect((await db.select().from(users).where(eq(users.email, 'new@example.com'))).length).toBe(0);
   });
 
-  it('admin dalej zarządza zwykłymi kontami', async () => {
+  it('an admin still manages regular accounts', async () => {
     expect((await call(adminToken, 'PATCH', `/api/v1/users/${testerId}`, { role: 'team-lead' })).statusCode).toBe(200);
     expect((await call(adminToken, 'POST', `/api/v1/users/${testerId}/password`, { password: NEW_PASSWORD })).statusCode).toBe(200);
   });
 
-  it('super-admin może zarządzać super-adminami i nadawać rolę', async () => {
+  it('a super-admin can manage super-admins and grant the role', async () => {
     expect((await call(superToken, 'PATCH', `/api/v1/users/${adminId}`, { role: 'super-admin' })).statusCode).toBe(200);
     expect((await call(superToken, 'PATCH', `/api/v1/users/${adminId}`, { role: 'admin' })).statusCode).toBe(200);
     expect((await call(superToken, 'POST', `/api/v1/users/${adminId}/password`, { password: NEW_PASSWORD })).statusCode).toBe(200);

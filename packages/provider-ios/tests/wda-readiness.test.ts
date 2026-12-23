@@ -1,27 +1,27 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { waitForWda } from '../src/wda-readiness.js';
 
-describe('Gotowość WDA', () => {
+describe('WDA readiness', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
-  it('uznaje odpowiedź WDA za gotowość także po zakończeniu launchera', async () => {
+  it('treats a WDA response as ready even after the launcher exited', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}')));
     await expect(waitForWda('http://localhost/status', 6000, {
       exitCode: 0, signalCode: null,
     })).resolves.toBeUndefined();
   });
 
-  it('zgłasza nieudany start, gdy launcher umarł, a WDA nie odpowiada', async () => {
+  it('reports a failed start when the launcher died and WDA does not respond', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('connection reset')));
     await expect(waitForWda('http://localhost/status', 6000, {
       exitCode: 65, signalCode: null,
     })).rejects.toThrow(/code: 65/);
   });
 
-  it('czeka na usługę po przejściowym błędzie', async () => {
+  it('waits for the service after a transient error', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn()
       .mockRejectedValueOnce(new Error('connection reset'))
@@ -31,7 +31,7 @@ describe('Gotowość WDA', () => {
     await expect(result).resolves.toBeUndefined();
   });
 
-  it('przekroczenie budżetu jest błędem, a nie udanym wznowieniem', async () => {
+  it('exceeding the time budget is an error, not a successful resume', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 503 })));
     const result = expect(waitForWda('http://localhost/status', 6000))

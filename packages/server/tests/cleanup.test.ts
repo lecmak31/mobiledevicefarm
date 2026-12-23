@@ -15,7 +15,7 @@ import { users, devices, deviceSessions, auditLogs } from '../src/db/schema.js';
  * property: a provider failure must not block releasing the device, or the user
  * would be stuck with a phone they can't hand back.
  */
-describe('Sprzątanie urządzenia po sesji', () => {
+describe('Device cleanup after a session', () => {
   let app: FastifyInstance;
   let accessToken: string;
   let providerCalls: { url: string; body: unknown }[];
@@ -104,7 +104,7 @@ describe('Sprzątanie urządzenia po sesji', () => {
       headers: { authorization: `Bearer ${accessToken}` },
     });
 
-  it('zapisuje migawkę pakietów przy przejęciu urządzenia', async () => {
+  it('saves a package snapshot when the device is acquired', async () => {
     stubProvider({ packages: ['com.example.app'] });
 
     const res = await acquire();
@@ -115,7 +115,7 @@ describe('Sprzątanie urządzenia po sesji', () => {
     expect(providerCalls.some((c) => c.url.endsWith('/packages'))).toBe(true);
   });
 
-  it('wysyła migawkę do providera przy zwalnianiu i zapisuje raport', async () => {
+  it('sends the snapshot to the provider on release and saves the report', async () => {
     stubProvider({ packages: ['com.example.app'] });
     await acquire();
 
@@ -136,7 +136,7 @@ describe('Sprzątanie urządzenia po sesji', () => {
     ]);
   });
 
-  it('bez migawki nie odinstalowuje, ale i tak ucisza telefon', async () => {
+  it('without a snapshot does not uninstall, but still silences the phone', async () => {
     /**
      * Without a reference point, removing "everything not on the list" would
      * wipe apps permanently installed by the admin — so the snapshot governs
@@ -162,7 +162,7 @@ describe('Sprzątanie urządzenia po sesji', () => {
     ).toBeNull();
   });
 
-  it('zwalnia urządzenie nawet gdy provider nie odpowiada', async () => {
+  it('releases the device even when the provider does not respond', async () => {
     stubProvider({ packages: ['com.example.app'] });
     await acquire();
 
@@ -178,7 +178,7 @@ describe('Sprzątanie urządzenia po sesji', () => {
     expect(device.status).toBe('online');
   });
 
-  it('odnotowuje wynik sprzątania w audycie', async () => {
+  it('records the cleanup result in the audit log', async () => {
     stubProvider({ packages: [] });
     await acquire();
     stubProvider({ packages: ['com.example.smiec'] });

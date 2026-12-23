@@ -17,7 +17,7 @@ import { users } from '../src/db/schema.js';
 const PASSWORD = 'HasloAdmina2026Mocne';
 const NEW_PASSWORD = 'NoweHaslo2026Mocne';
 
-describe('Reset hasła kodem jednorazowym', () => {
+describe('Password reset with a one-time code', () => {
   let app: FastifyInstance;
   let adminToken: string;
   let olaId: string;
@@ -50,20 +50,20 @@ describe('Reset hasła kodem jednorazowym', () => {
     olaId = k.id;
   });
 
-  it('kod od admina pozwala ustawić nowe hasło; stare przestaje działać', async () => {
+  it('a code from an admin allows setting a new password; the old one stops working', async () => {
     const code = await generateCode(olaId);
     expect((await reset('ola', code, NEW_PASSWORD)).statusCode).toBe(200);
     expect((await login('ola', NEW_PASSWORD)).statusCode).toBe(200);
     expect((await login('ola', 'startoweHaslo')).statusCode).toBe(401);
   });
 
-  it('kod jest jednorazowy — drugi reset tym samym kodem odrzucony', async () => {
+  it('the code is single-use - a second reset with the same code is rejected', async () => {
     const code = await generateCode(olaId);
     expect((await reset('ola', code, NEW_PASSWORD)).statusCode).toBe(200);
     expect((await reset('ola', code, 'InneHaslo2026Mocne')).statusCode).toBe(400);
   });
 
-  it('nie zdradza, czy login istnieje — zły kod i nieznany login dają ten sam błąd', async () => {
+  it('does not reveal whether the login exists - a wrong code and an unknown login give the same error', async () => {
     const wrongCode = await reset('ola', 'deadbeefdeadbeef', NEW_PASSWORD);
     const unknown = await reset('nieistnieje', 'deadbeefdeadbeef', NEW_PASSWORD);
     expect(wrongCode.statusCode).toBe(400);
@@ -71,13 +71,13 @@ describe('Reset hasła kodem jednorazowym', () => {
     expect(JSON.parse(wrongCode.body).error).toBe(JSON.parse(unknown.body).error);
   });
 
-  it('nowe hasło musi spełniać mocną politykę', async () => {
+  it('the new password must meet the strong policy', async () => {
     const code = await generateCode(olaId);
     expect((await reset('ola', code, 'krotkie8')).statusCode).toBe(400); // < 12
     expect((await reset('ola', code, 'password123')).statusCode).toBe(400); // oczywiste
   });
 
-  it('wygenerowanie kodu wymaga uprawnień admina', async () => {
+  it('generating a code requires admin permissions', async () => {
     const olaToken = JSON.parse((await login('ola', 'startoweHaslo')).body).accessToken;
     const res = await app.inject({
       method: 'POST',

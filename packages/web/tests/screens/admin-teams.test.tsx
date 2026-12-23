@@ -27,7 +27,7 @@ const TEAM = { id: 'z1', name: 'Zespół A', description: 'Testy retail', member
  * A team decides which device pools its members see — deleting it removes people's
  * access to hardware, so it can't be a single click without asking.
  */
-describe('Ekran zespołów', () => {
+describe('Teams screen', () => {
   beforeEach(() => {
     list.mockReset().mockResolvedValue({ teams: [TEAM] });
     create.mockReset().mockResolvedValue({ team: TEAM });
@@ -35,12 +35,12 @@ describe('Ekran zespołów', () => {
     remove.mockReset().mockResolvedValue(undefined);
   });
 
-  it('pokazuje zespoły', async () => {
+  it('shows teams', async () => {
     renderScreen(<AdminTeams />);
     expect(await screen.findByText('Zespół A')).toBeInTheDocument();
   });
 
-  it('zakłada zespół', async () => {
+  it('creates a team', async () => {
     renderScreen(<AdminTeams />);
     const fields = await screen.findAllByRole('textbox');
     await userEvent.type(fields[0], 'Zespół B');
@@ -50,7 +50,7 @@ describe('Ekran zespołów', () => {
     expect(create.mock.calls[0][0]).toBe('Zespół B');
   });
 
-  it('zmienia nazwę zespołu', async () => {
+  it('renames a team', async () => {
     renderScreen(<AdminTeams />);
     await userEvent.click(await screen.findByRole('button', { name: /edytuj|edit/i }));
 
@@ -62,7 +62,7 @@ describe('Ekran zespołów', () => {
     await waitFor(() => expect(update).toHaveBeenCalled());
   });
 
-  it('pyta o potwierdzenie przed usunięciem', async () => {
+  it('asks for confirmation before deleting', async () => {
     renderScreen(<AdminTeams />);
 
     await userEvent.click(await screen.findByRole('button', { name: /usuń|delete/i }));

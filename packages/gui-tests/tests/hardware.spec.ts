@@ -1,13 +1,13 @@
 import { test, expect } from '../support/fixtures.js';
 
 /**
- * @hardware — REAL phones. Excluded by grepInvert and skipped unless
+ * @hardware - REAL phones. Excluded by grepInvert and skipped unless
  * GUI_HARDWARE=1. Each test takes a real session, so run only when nobody else
  * is using the rack, with the serials of phones you may take:
  *
  *   GUI_HARDWARE=1 GUI_ANDROID_SERIAL=<serial> GUI_IOS_SERIAL=<udid> pnpm test:gui -- --grep @hardware
  *
- * Never reboots, never unplugs — those stay manual (notes/en/test-plan.md).
+ * Never reboots, never unplugs - those stay manual (notes/en/test-plan.md).
  */
 const hardware = process.env.GUI_HARDWARE === '1';
 const android = process.env.GUI_ANDROID_SERIAL;

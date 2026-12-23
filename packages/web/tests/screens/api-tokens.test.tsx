@@ -32,19 +32,19 @@ const TOKEN = {
  * hash. Revoking deletes the token irreversibly, so the confirmation prompt isn't
  * decoration.
  */
-describe('Ekran tokenów API', () => {
+describe('API tokens screen', () => {
   beforeEach(() => {
     listMock.mockReset().mockResolvedValue({ tokens: [TOKEN] });
     createMock.mockReset();
     revokeMock.mockReset().mockResolvedValue(undefined);
   });
 
-  it('pokazuje istniejące tokeny', async () => {
+  it('shows existing tokens', async () => {
     renderScreen(<ApiTokens />);
     expect(await screen.findByText('CI nocne')).toBeInTheDocument();
   });
 
-  it('pokazuje sekret i gotowe wywołanie po utworzeniu', async () => {
+  it('shows the secret and a ready command after creation', async () => {
     // There won't be a second chance, so besides the secret itself the screen also
     // gives a ready command to paste into CI.
     createMock.mockResolvedValue({ token: 'mdf_pelny_sekret_123', apiToken: TOKEN });
@@ -58,7 +58,7 @@ describe('Ekran tokenów API', () => {
     expect(occurrences.some((e) => e.textContent?.includes('curl'))).toBe(true);
   });
 
-  it('pyta o potwierdzenie przed unieważnieniem', async () => {
+  it('asks for confirmation before revoking', async () => {
     // The token is deleted irreversibly and everything using it stops working —
     // there's no undo, so a click in the row only opens the dialog.
     renderScreen(<ApiTokens />);
@@ -68,7 +68,7 @@ describe('Ekran tokenów API', () => {
     expect(revokeMock).not.toHaveBeenCalled();
   });
 
-  it('unieważnia po potwierdzeniu w dialogu', async () => {
+  it('revokes after confirmation in the dialog', async () => {
     renderScreen(<ApiTokens />);
 
     await userEvent.click(await screen.findByRole('button', { name: /unieważnij|revoke/i }));
@@ -77,7 +77,7 @@ describe('Ekran tokenów API', () => {
     await waitFor(() => expect(revokeMock).toHaveBeenCalledWith('t1'));
   });
 
-  it('wyróżnia token po terminie ważności', async () => {
+  it('highlights an expired token', async () => {
     // An expired token looks like any other on the list but doesn't work — the date
     // alone doesn't say that.
     listMock.mockResolvedValue({

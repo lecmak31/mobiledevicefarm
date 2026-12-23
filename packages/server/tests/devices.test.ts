@@ -80,8 +80,8 @@ describe('Device Routes (integration)', () => {
     });
   });
 
-  describe('stabilność kolejności', () => {
-    it('zwraca urządzenia w tej samej kolejności przy powtórzonych zapytaniach', async () => {
+  describe('order stability', () => {
+    it('returns devices in the same order on repeated requests', async () => {
       // Without ORDER BY, PostgreSQL returns rows in physical order, which
       // shifts on every UPDATE. The heartbeat rewrites a device's row every 5 s,
       // so a list refreshed every 3 s jumped around in front of the user.
@@ -113,7 +113,7 @@ describe('Device Routes (integration)', () => {
       expect(await fetchOrder()).toEqual(first);
     });
 
-    it('sortuje po modelu, a serial rozstrzyga remisy', async () => {
+    it('sorts by model, with serial breaking ties', async () => {
       // Two units of the same model must have a stable order relative to each
       // other — the model alone isn't enough for that.
       const pool = await commonPoolId();
@@ -162,7 +162,7 @@ describe('Device Routes (integration)', () => {
     });
   });
 
-  describe('Wycofanie urządzenia (retire/restore)', () => {
+  describe('Device retirement (retire/restore)', () => {
     // Retiring requires the device:manage permission — i.e. an admin.
     async function getAdminToken(): Promise<string> {
       await createUser(
@@ -184,7 +184,7 @@ describe('Device Routes (integration)', () => {
         .where(eq(devices.serial, 'TEST123'));
     }
 
-    it('wycofuje offline: znika z listy, jest pod ?retired=true, ma retiredAt', async () => {
+    it('retires an offline device: gone from the list, listed under ?retired=true, has retiredAt', async () => {
       const tok = await getAdminToken();
       await setOffline();
       const del = await app.inject({
@@ -210,7 +210,7 @@ describe('Device Routes (integration)', () => {
       expect(JSON.parse(retiredRes.body).devices.some((d: any) => d.serial === 'TEST123')).toBe(true);
     });
 
-    it('nie wycofuje urządzenia, które nie jest offline', async () => {
+    it('does not retire a device that is not offline', async () => {
       const tok = await getAdminToken();
       // TEST123 starts out as online
       const del = await app.inject({
@@ -221,7 +221,7 @@ describe('Device Routes (integration)', () => {
       expect(del.statusCode).toBe(409);
     });
 
-    it('zwykły użytkownik nie może wycofać urządzenia', async () => {
+    it('a regular user cannot retire a device', async () => {
       await setOffline();
       const del = await app.inject({
         method: 'DELETE',
@@ -231,7 +231,7 @@ describe('Device Routes (integration)', () => {
       expect(del.statusCode).toBe(403);
     });
 
-    it('przywraca wycofane — wraca na listę', async () => {
+    it('restores a retired device - it returns to the list', async () => {
       const tok = await getAdminToken();
       await setOffline();
       await app.inject({
@@ -316,7 +316,7 @@ describe('Device Routes (integration)', () => {
       expect(afterBody.activeSession).toBeNull();
     });
 
-    it('zwolnienie rozłącza widzów strumienia na providerze', async () => {
+    it('release disconnects stream viewers on the provider', async () => {
       // Control goes over a WebSocket straight to the provider, and the ticket
       // only protects establishing the connection. Without disconnecting, a
       // separate open window kept clicking on the phone after the session was

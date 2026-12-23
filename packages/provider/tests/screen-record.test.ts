@@ -9,10 +9,10 @@ import { isKnownAudioCodec, encodeResetVideo } from '../src/android/scrcpy.js';
 /**
  * Recording limit read from `screenrecord`'s help text.
  *
- * The texts below are copied verbatim from two phones in the farm — the only
+ * The texts below are copied verbatim from two phones in the farm - the only
  * source of truth about what a given binary will accept.
  */
-describe('Limit nagrywania', () => {
+describe('Recording limit', () => {
   const ANDROID_13 = `
 Usage: screenrecord [options] <filename>
 
@@ -42,28 +42,28 @@ Options:
     specify the physical display ID to record.
 `;
 
-  it('starszy Android: twarde 180 sekund', () => {
+  it('older Android: a hard 180 seconds', () => {
     expect(parseMaxSeconds(ANDROID_13)).toBe(LEGACY_MAX_SECONDS);
   });
 
-  it('nowszy Android: limit da się znieść', () => {
+  it('newer Android: the limit can be removed', () => {
     expect(parseMaxSeconds(ANDROID_16)).toBe(MODERN_MAX_SECONDS);
   });
 
-  it('rozpoznaje zdanie rozbite na dwie linie', () => {
-    // The help wraps it exactly here, so the match must span the line break —
+  it('recognizes the sentence split across two lines', () => {
+    // The help wraps it exactly here, so the match must span the line break -
     // otherwise every phone would look old.
     expect(ANDROID_16).toContain('Set to 0\n    to remove');
     expect(parseMaxSeconds(ANDROID_16)).toBe(MODERN_MAX_SECONDS);
   });
 
-  it('pusta odpowiedź to wartość bezpieczna', () => {
+  it('an empty answer means the safe value', () => {
     // Too high a limit ends in an error and no file, too low only in a shorter
-    // clip — so with no data we pick the lower one.
+    // clip - so with no data we pick the lower one.
     expect(parseMaxSeconds('')).toBe(LEGACY_MAX_SECONDS);
   });
 
-  it('nie daje się zwieść samemu słowu z pomocy', () => {
+  it('is not fooled by a lone word from the help', () => {
     expect(parseMaxSeconds('--time-limit TIME\n  Default / maximum is 180. Set to 0 for nothing.')).toBe(
       LEGACY_MAX_SECONDS
     );
@@ -77,18 +77,18 @@ Options:
  * identifier characters, and packets follow. Leaving those four bytes in the
  * stream would shift everything and the parser would see garbage.
  */
-describe('Kodek gniazda audio', () => {
-  it('rozpoznaje opus', () => {
+describe('Audio socket codec', () => {
+  it('recognizes opus', () => {
     expect(isKnownAudioCodec(Buffer.from('opus', 'latin1'))).toBe(true);
   });
 
-  it('rozpoznaje pozostałe kodeki scrcpy', () => {
+  it('recognizes the other scrcpy codecs', () => {
     for (const codec of ['aac ', 'flac', 'raw ']) {
       expect(isKnownAudioCodec(Buffer.from(codec, 'latin1')), codec).toBe(true);
     }
   });
 
-  it('odrzuca sygnał nieudanego przechwycenia', () => {
+  it('rejects the failed-capture signal', () => {
     // Android below 11 can't capture audio; scrcpy signals this with a value
     // outside the list, and we then skip the whole audio stream.
     expect(isKnownAudioCodec(Buffer.from([0, 0, 0, 0]))).toBe(false);
@@ -99,18 +99,18 @@ describe('Kodek gniazda audio', () => {
  * Control message numbers.
  *
  * The values come from ControlMessage.java in scrcpy 4.1. A wrong number
- * produces no error — the server just does something else or nothing, which is
+ * produces no error - the server just does something else or nothing, which is
  * the worst kind of fault to track down. Hence this test on the newest number
  * we started using.
  */
-describe('Komunikaty sterujące scrcpy', () => {
-  it('RESET_VIDEO ma numer 17 i jest jednobajtowy', () => {
+describe('scrcpy control messages', () => {
+  it('RESET_VIDEO is number 17 and one byte long', () => {
     expect(encodeResetVideo()).toEqual(Buffer.from([17]));
   });
 });
 
-describe('Sprzątanie przekierowań portów', () => {
-  it('rozpoznaje wyłącznie własne wpisy wskazanego urządzenia', () => {
+describe('Port forward cleanup', () => {
+  it('matches only its own entries for the given device', () => {
     // `adb forward --list` covers all devices and all tools on the host.
     // Removing someone else's entry would drop their connection mid-work, so
     // the match must be narrow.
@@ -133,13 +133,13 @@ describe('Sprzątanie przekierowań portów', () => {
 /**
  * Response to a rotation request.
  *
- * Rotation succeeds only when the foreground app allows landscape — the
+ * Rotation succeeds only when the foreground app allows landscape - the
  * launcher usually doesn't. You can't predict it from outside, but you can tell
  * after the fact: a real rotation changes the capture session, and scrcpy then
  * sends a session packet with the new size.
  */
-describe('Rozpoznanie udanego obrotu', () => {
-  it('pakiet sesji po obrocie zmienia rozmiar na zamieniony', () => {
+describe('Detecting a successful rotation', () => {
+  it('the session packet after rotation swaps the size', () => {
     const before = { width: 368, height: 800 };
     const after = { width: 800, height: 368 };
 
@@ -147,7 +147,7 @@ describe('Rozpoznanie udanego obrotu', () => {
     expect(after.height).toBe(before.width);
   });
 
-  it('brak pakietu sesji znaczy, że nic się nie obróciło', () => {
+  it('no session packet means nothing rotated', () => {
     // This is the only signal we have: silence on the stream.
     const packageNames: unknown[] = [];
     expect(packageNames.length > 0).toBe(false);

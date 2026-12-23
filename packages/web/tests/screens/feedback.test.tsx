@@ -36,14 +36,14 @@ const ENTRY = {
  * Here an admin reviews ratings and comments and checks off what's already been
  * taken into account — so the test guards displaying an entry and changing its status.
  */
-describe('Ekran feedbacku', () => {
+describe('Feedback screen', () => {
   beforeEach(() => {
     listMock.mockReset().mockResolvedValue({ entries: [ENTRY], nextBefore: null });
     summaryMock.mockReset().mockResolvedValue({ total: 3, avgRating: 3.7, low: 1, new: 2 });
     setStatusMock.mockReset().mockResolvedValue({ id: 5, status: 'reviewed' });
   });
 
-  it('pokazuje wpis z osobą, urządzeniem, komentarzem i skrótem', async () => {
+  it('shows an entry with person, device, comment and summary', async () => {
     renderScreen(<Feedback />);
     expect(await screen.findByText('anna')).toBeInTheDocument();
     expect(screen.getByText('Pixel Anny')).toBeInTheDocument();
@@ -51,14 +51,14 @@ describe('Ekran feedbacku', () => {
     expect(screen.getByText(/3 responses|3 odpowiedzi/i)).toBeInTheDocument();
   });
 
-  it('oznacza wpis jako przejrzany', async () => {
+  it('marks an entry as reviewed', async () => {
     renderScreen(<Feedback />);
     await screen.findByText('anna');
     await userEvent.click(screen.getByRole('button', { name: /^(new|nowy)$/i }));
     await waitFor(() => expect(setStatusMock).toHaveBeenCalledWith(5, 'reviewed'));
   });
 
-  it('nie wysyła pustych filtrów przy szukaniu', async () => {
+  it('does not send empty filters when searching', async () => {
     renderScreen(<Feedback />);
     await screen.findByText('anna');
     await userEvent.click(screen.getByRole('button', { name: /szukaj|search/i }));

@@ -7,10 +7,10 @@ import { planAudioPlayback, MAX_AUDIO_LEAD_S } from '../src/components/device/au
  * An Opus frame lasts 20 ms, so the numbers below are on that scale.
  * The key property: latency must not become permanent.
  */
-describe('Planowanie odtwarzania dźwięku', () => {
+describe('Audio playback scheduling', () => {
   const FRAME = 0.02;
 
-  it('układa ramki jedna za drugą', () => {
+  it('lays frames one after another', () => {
     const a = planAudioPlayback(1.0, 0, FRAME);
     expect(a.playAt).toBe(1.0);
 
@@ -19,13 +19,13 @@ describe('Planowanie odtwarzania dźwięku', () => {
     expect(b.dropBacklog).toBe(false);
   });
 
-  it('nie cofa odtwarzania w przeszłość', () => {
+  it('does not schedule playback in the past', () => {
     // After a gap the queue is older than the clock; playing "backwards" doesn't exist.
     const plan = planAudioPlayback(5.0, 4.5, FRAME);
     expect(plan.playAt).toBe(5.0);
   });
 
-  it('porzuca zaległość, gdy kolejka urosła', () => {
+  it('drops the backlog when the queue has grown', () => {
     // Half a second of scheduled audio is already an audible lag of speech
     // behind the image.
     const plan = planAudioPlayback(10.0, 10.5, FRAME);
@@ -34,13 +34,13 @@ describe('Planowanie odtwarzania dźwięku', () => {
     expect(plan.nextTime).toBe(10.02);
   });
 
-  it('nie porzuca przy niewielkim wyprzedzeniu', () => {
+  it('does not drop on a small lead', () => {
     // A buffer of a few frames is needed so the audio doesn't crackle.
     const plan = planAudioPlayback(10.0, 10.1, FRAME);
     expect(plan.dropBacklog).toBe(false);
   });
 
-  it('opóźnienie nie utrwala się mimo powtarzających się zatorów', () => {
+  it('the delay does not build up despite repeated stalls', () => {
     // A stall every few frames: without dropping the backlog the lead would grow
     // without bound. This is exactly that bug.
     let next = 0;
@@ -59,7 +59,7 @@ describe('Planowanie odtwarzania dźwięku', () => {
     expect(max).toBeLessThanOrEqual(MAX_AUDIO_LEAD_S + FRAME);
   });
 
-  it('próg da się zmienić', () => {
+  it('the threshold can be changed', () => {
     expect(planAudioPlayback(1, 1.05, FRAME, 0.02).dropBacklog).toBe(true);
     expect(planAudioPlayback(1, 1.05, FRAME, 1).dropBacklog).toBe(false);
   });

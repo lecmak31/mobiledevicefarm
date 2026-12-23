@@ -1,76 +1,79 @@
-# Protokół chudego kanału wejścia (Fast Input)
+# Thin input channel protocol (Fast Input)
 
-Binarny protokół między providerem (host, Node) a agentem w telefonie (dodatek
-w forku WebDriverAgent). Cel: **jak najkrótsza ścieżka** dla dotyku — trwałe
-gniazdo TCP zamiast żądania HTTP na każdy tap, bez JSON i bez czekania na
-„quiescence".
+A binary protocol between the provider (host, Node) and the agent on the phone
+(an add-on in the WebDriverAgent fork). Goal: **the shortest possible path** for
+touch - a persistent TCP socket instead of an HTTP request per tap, no JSON and
+no waiting for "quiescence".
 
-Transport: **TCP**, jedno trwałe połączenie. Host łączy się przez `go-ios
-forward <port_hosta> <port_telefonu>` (analogicznie do `adb forward`). Agent
-nasłuchuje na porcie na telefonie (domyślnie **8300**).
+Transport: **TCP**, a single persistent connection. The host connects through
+`go-ios forward <host_port> <phone_port>` (analogous to `adb forward`). The agent
+listens on a port on the phone (default **8300**).
 
-## Ramka
+## Frame
 
-Każda komenda to jedna ramka:
+Each command is one frame:
 
 ```
-[type: u8][len: u16 BE][payload: len bajtów]
+[type: u8][len: u16 BE][payload: len bytes]
 ```
 
-- `type` — rodzaj komendy (niżej),
-- `len` — długość payloadu w bajtach (0–65535),
-- liczby zmiennoprzecinkowe: **float32 big-endian** (IEEE-754),
-- współrzędne: **w punktach ekranu** (nie znormalizowane) — mapowanie z pikseli
-  podglądu robi host, bo tylko on zna wymiary wideo. Agent dostaje gotowe punkty.
+- `type` - the command kind (see below),
+- `len` - payload length in bytes (0-65535),
+- floating-point numbers: **float32 big-endian** (IEEE-754),
+- coordinates: **in screen points** (not normalized) - mapping from preview
+  pixels is done by the host, because only the host knows the video dimensions.
+  The agent receives ready-made points.
 
-Po wykonaniu każdej komendy wejścia (TAP/SWIPE/PRESS) agent odsyła **1 bajt ACK
-`0x06`** — z kierunku serwer→klient, więc nie myli się z komendą PRESS (0x06)
-idącą klient→serwer. Provider może go zignorować (tryb fire-and-forget) albo użyć
-do pacingu/pomiaru opóźnienia. `INFO` (0x30) odsyła osobną ramkę odpowiedzi.
+After executing each input command (TAP/SWIPE/PRESS) the agent sends back a
+**1-byte ACK `0x06`** - in the server→client direction, so it is not confused
+with the PRESS command (0x06) going client→server. The provider may ignore it
+(fire-and-forget mode) or use it for pacing/latency measurement. `INFO` (0x30)
+sends back a separate response frame.
 
-## Komendy
+## Commands
 
-| type | nazwa | payload | znaczenie |
+| type | name | payload | meaning |
 |------|-------|---------|-----------|
-| 0x01 | TAP | `f32 x, f32 y` | dotknięcie i puszczenie w punkcie |
-| 0x05 | SWIPE | `f32 x1, y1, x2, y2, durMs` | przeciągnięcie z x1,y1 do x2,y2 w durMs ms |
-| 0x06 | PRESS | `f32 x, y, durMs` | długie przytrzymanie w punkcie przez durMs ms |
-| 0x10 | TEXT | `u16 len, utf8[len]` | wpisanie tekstu (wymaga fokusa klawiatury) |
-| 0x20 | BUTTON | `u8 button` | klawisz sprzętowy: 0=home |
-| 0x30 | INFO | — | zapytanie o rozmiar/orientację → odpowiedź |
+| 0x01 | TAP | `f32 x, f32 y` | touch down and release at a point |
+| 0x05 | SWIPE | `f32 x1, y1, x2, y2, durMs` | drag from x1,y1 to x2,y2 over durMs ms |
+| 0x06 | PRESS | `f32 x, y, durMs` | long press at a point for durMs ms |
+| 0x10 | TEXT | `u16 len, utf8[len]` | type text (requires keyboard focus) |
+| 0x20 | BUTTON | `u8 button` | hardware button: 0=home |
+| 0x30 | INFO | - | query size/orientation → response |
 
-### Eksperymentalne (do weryfikacji na urządzeniu)
+### Experimental (to be verified on a device)
 
-Dla **płynnego śledzenia palca na żywo** (down → wiele move → up rozłożone w
-czasie, nie jeden gest). Wymaga stanu trwałego zdarzenia
-(`beginsPersistentState`/`endsPersistentState`) — działa w teorii, ale trzeba
-potwierdzić empirycznie. W trybie pewnym host używa `SWIPE` zamiast tego.
+For **smooth live finger tracking** (down → many moves → up spread over time,
+not a single gesture). Requires a persistent event state
+(`beginsPersistentState`/`endsPersistentState`) - works in theory, but needs
+empirical confirmation. In reliable mode the host uses `SWIPE` instead.
 
-| type | nazwa | payload | znaczenie |
+| type | name | payload | meaning |
 |------|-------|---------|-----------|
-| 0x02 | DOWN | `u8 finger, f32 x, y` | palec w dół |
-| 0x03 | MOVE | `u8 finger, f32 x, y` | palec przesuwa się |
-| 0x04 | UP | `u8 finger, f32 x, y` | palec w górę |
+| 0x02 | DOWN | `u8 finger, f32 x, y` | finger down |
+| 0x03 | MOVE | `u8 finger, f32 x, y` | finger moves |
+| 0x04 | UP | `u8 finger, f32 x, y` | finger up |
 
-### Odpowiedź INFO (0x30)
+### INFO response (0x30)
 
-Agent odsyła ramkę:
+The agent sends back the frame:
 
 ```
 [type=0x30][len=9][f32 width][f32 height][u8 orientation]
 ```
 
-- `width`/`height` — rozmiar ekranu w punktach,
-- `orientation` — 1=portrait, 2=portrait-upside-down, 3=landscape-left,
-  4=landscape-right (wg `UIInterfaceOrientation`).
+- `width`/`height` - screen size in points,
+- `orientation` - 1=portrait, 2=portrait-upside-down, 3=landscape-left,
+  4=landscape-right (per `UIInterfaceOrientation`).
 
-## Uwagi projektowe
+## Design notes
 
-- **Współrzędne w punktach, nie znormalizowane** — bo host i tak zna wymiary
-  wideo (przechwyt CoreMediaIO) i robi mapowanie raz; agent zostaje głupi i szybki.
-- **Fire-and-forget z ACK** — do sterowania na żywo provider strzela komendy bez
-  czekania (~µs na dyspozycję), a bajt ACK (0x06) po wykonaniu jest opcjonalny:
-  pochłaniany przy fire-and-forget, przydatny do pomiaru (zmierzone: nasz kanał
-  ~7 µs wysłania vs ~564 ms round-trip WDA HTTP).
-- **Jedno połączenie na urządzenie** — nowe połączenie zastępuje poprzednie
-  (provider trzyma jedno). To pasuje do modelu „jeden worker na telefon".
+- **Coordinates in points, not normalized** - the host knows the video
+  dimensions anyway (CoreMediaIO capture) and does the mapping once; the agent
+  stays dumb and fast.
+- **Fire-and-forget with ACK** - for live control the provider fires commands
+  without waiting (~µs per dispatch), and the ACK byte (0x06) after execution is
+  optional: swallowed in fire-and-forget mode, useful for measurement (measured:
+  our channel ~7 µs to send vs ~564 ms round-trip for WDA HTTP).
+- **One connection per device** - a new connection replaces the previous one
+  (the provider holds one). This fits the "one worker per phone" model.

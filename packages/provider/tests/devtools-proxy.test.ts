@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { AddressInfo } from 'node:net';
 
-// The forward removal shells out to adb — not in tests.
+// The forward removal shells out to adb - not in tests.
 vi.mock('node:child_process', async (orig) => ({
   ...(await orig<typeof import('node:child_process')>()),
   execSync: vi.fn(() => Buffer.from('')),

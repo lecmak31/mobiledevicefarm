@@ -7,7 +7,7 @@ import { resetDatabase, commonPoolId } from './helpers/db.js';
 import { createUser } from './helpers/users.js';
 
 /** Accessibility navigation on an iPhone: only the session holder, only known actions. */
-describe('Nawigacja po elementach iPhone’a (serwer)', () => {
+describe('iPhone element navigation (server)', () => {
   let app: FastifyInstance;
   let token: string;
   let sent: unknown[];
@@ -32,12 +32,12 @@ describe('Nawigacja po elementach iPhone’a (serwer)', () => {
   });
   const call = (url: string, payload?: object) => app.inject({ method: 'POST', url, headers: { authorization: `Bearer ${token}` }, payload });
 
-  it('bez sesji — 403, nic nie idzie do telefonu', async () => {
+  it('without a session - 403, nothing goes to the phone', async () => {
     expect((await call('/api/v1/ios/IOS1/ax-nav', { action: 'next' })).statusCode).toBe(403);
     expect(sent).toEqual([]);
   });
 
-  it('z sesją: znane akcje przechodzą, nieznane — 400', async () => {
+  it('with a session: known actions pass, unknown ones get 400', async () => {
     expect((await call('/api/v1/ios/IOS1/acquire')).statusCode).toBeLessThan(300);
     const ok = await call('/api/v1/ios/IOS1/ax-nav', { action: 'next', extra: 'x' });
     expect(ok.statusCode).toBe(200);

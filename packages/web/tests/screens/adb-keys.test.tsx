@@ -31,20 +31,20 @@ const KEY = {
  * precondition for working with CI. Deleting a key cuts off access from that
  * machine — hence the confirmation.
  */
-describe('Ekran kluczy ADB', () => {
+describe('ADB keys screen', () => {
   beforeEach(() => {
     listMock.mockReset().mockResolvedValue({ keys: [KEY] });
     addMock.mockReset().mockResolvedValue({ key: KEY });
     removeMock.mockReset().mockResolvedValue(undefined);
   });
 
-  it('pokazuje klucze po odcisku', async () => {
+  it('shows keys by fingerprint', async () => {
     renderScreen(<AdbKeys />);
     expect(await screen.findByText('ab:cd:ef:12:34')).toBeInTheDocument();
     expect(screen.getByText('Laptop służbowy')).toBeInTheDocument();
   });
 
-  it('dodaje klucz wklejony z pliku', async () => {
+  it('adds a key pasted from a file', async () => {
     renderScreen(<AdbKeys />);
 
     const field = await screen.findByPlaceholderText(/QAAAA/);
@@ -55,7 +55,7 @@ describe('Ekran kluczy ADB', () => {
     expect(addMock.mock.calls[0][0]).toContain('QAAAAB3NzaC1');
   });
 
-  it('pyta o potwierdzenie przed usunięciem', async () => {
+  it('asks for confirmation before deleting', async () => {
     // Deleting a key cuts off access from a machine someone is working on right
     // now — a click in the row only opens the dialog, it deletes nothing itself.
     renderScreen(<AdbKeys />);
@@ -65,7 +65,7 @@ describe('Ekran kluczy ADB', () => {
     expect(removeMock).not.toHaveBeenCalled();
   });
 
-  it('usuwa po potwierdzeniu w dialogu', async () => {
+  it('deletes after confirmation in the dialog', async () => {
     renderScreen(<AdbKeys />);
 
     await userEvent.click(await screen.findByRole('button', { name: /usuń|remove|delete/i }));
@@ -74,7 +74,7 @@ describe('Ekran kluczy ADB', () => {
     await waitFor(() => expect(removeMock).toHaveBeenCalledWith('k1'));
   });
 
-  it('pokazuje błąd zamiast milczeć, gdy klucz jest nieprawidłowy', async () => {
+  it('shows an error instead of staying silent when the key is invalid', async () => {
     addMock.mockRejectedValue(new Error('Nieprawidłowy format klucza'));
     renderScreen(<AdbKeys />);
 

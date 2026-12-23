@@ -15,17 +15,17 @@ import {
 /**
  * Logcat capture.
  *
- * We replace `adb` with a script on PATH — we test our own stream handling
+ * We replace `adb` with a script on PATH - we test our own stream handling
  * (compression, line counting, file closing), not ADB's behavior.
  *
  * The key property: after it ends, the file must decompress. We used to finish
- * without waiting for the stream to close and the gzip would be cut mid-block —
+ * without waiting for the stream to close and the gzip would be cut mid-block -
  * the size looked reasonable but the content was lost.
  */
-describe('Zbieranie logcatu', () => {
+describe('Logcat capture', () => {
   /**
    * Waits for data from the mock instead of sleeping a fixed number of
-   * milliseconds — a fixed `sleep` was sometimes too short on the first run and
+   * milliseconds - a fixed `sleep` was sometimes too short on the first run and
    * the test could fail for no reason.
    */
   async function waitForLine(sessionId: string, count: number) {
@@ -45,7 +45,7 @@ describe('Zbieranie logcatu', () => {
 
     const bin = path.join(tmp, 'bin');
     await fsp.mkdir(bin, { recursive: true });
-    // Mock adb: prints a few lines and waits to be killed — exactly how
+    // Mock adb: prints a few lines and waits to be killed - exactly how
     // `adb logcat` behaves during a session.
     await fsp.writeFile(
       path.join(bin, 'adb'),
@@ -62,7 +62,7 @@ describe('Zbieranie logcatu', () => {
     await fsp.rm(tmp, { recursive: true, force: true });
   });
 
-  it('zapisuje log, który daje się rozpakować', async () => {
+  it('writes a log that decompresses', async () => {
     const handle = await startLogcatCapture('SERIAL1', 'sesja-1');
     expect(handle).not.toBeNull();
 
@@ -79,20 +79,20 @@ describe('Zbieranie logcatu', () => {
     expect(text).toContain('linia trzecia');
   });
 
-  it('zwraca null dla nieznanej sesji', async () => {
+  it('returns null for an unknown session', async () => {
     // The server asks to stop even when the capture never started (the provider
     // may have restarted in the meantime).
     expect(await stopLogcatCapture('nie-ma-takiej')).toBeNull();
   });
 
-  it('ponowne uruchomienie tej samej sesji nie tworzy drugiego zbierania', async () => {
+  it('restarting the same session does not create a second capture', async () => {
     const a = await startLogcatCapture('SERIAL1', 'sesja-2');
     const b = await startLogcatCapture('SERIAL1', 'sesja-2');
     expect(b).toBe(a);
     await stopLogcatCapture('sesja-2');
   });
 
-  it('zatrzymuje proces adb po zakończeniu', async () => {
+  it('stops the adb process when finished', async () => {
     // Without this every session would leave a hanging logcat process.
     await startLogcatCapture('SERIAL1', 'sesja-3');
     await waitForLine('sesja-3', 3);
@@ -103,9 +103,9 @@ describe('Zbieranie logcatu', () => {
     await stopLogcatCapture('sesja-4');
   });
 
-  it('nowe zbieranie zamyka poprzednie dla tego samego urządzenia', async () => {
+  it('a new capture closes the previous one for the same device', async () => {
     // One device has one session at a time. Two parallel captures are always a
-    // leftover, and each holds an `adb logcat` process and grows on disk —
+    // leftover, and each holds an `adb logcat` process and grows on disk -
     // after a few sessions a dozen were left hanging.
     await startLogcatCapture('SERIAL1', 'stara-sesja');
     await waitForLine('stara-sesja', 3);
@@ -118,7 +118,7 @@ describe('Zbieranie logcatu', () => {
     await stopLogcatCapture('nowa-sesja');
   });
 
-  it('nie rusza zbierania z innego urządzenia', async () => {
+  it('leaves a capture from another device alone', async () => {
     await startLogcatCapture('SERIAL1', 'sesja-A');
     await startLogcatCapture('SERIAL2', 'sesja-B');
 
@@ -129,7 +129,7 @@ describe('Zbieranie logcatu', () => {
     await stopLogcatCapture('sesja-B');
   });
 
-  it('kasuje pliki starsze niż okres retencji', async () => {
+  it('deletes files older than the retention period', async () => {
     const dir = artifactsDir();
     await fsp.mkdir(dir, { recursive: true });
 
@@ -146,7 +146,7 @@ describe('Zbieranie logcatu', () => {
     expect(fs.existsSync(fresh)).toBe(true);
   });
 
-  it('nie wywraca się, gdy katalogu artefaktów nie ma', async () => {
+  it('does not crash when the artifacts directory is missing', async () => {
     process.env.ARTIFACTS_DIR = path.join(tmp, 'nie-ma-takiego');
     expect(await pruneArtifacts(14)).toBe(0);
   });
@@ -154,12 +154,12 @@ describe('Zbieranie logcatu', () => {
   /**
    * A late chunk from the adb buffer.
    *
-   * `proc.kill()` doesn't take effect immediately — data buffered by the OS can
+   * `proc.kill()` doesn't take effect immediately - data buffered by the OS can
    * arrive after the gzip is closed. Writing to a closed stream emits an error,
    * and an unhandled "error" event takes down the ENTIRE provider process along
    * with every phone. This is how the farm went down in production.
    */
-  it('nie przewraca providera, gdy adb dośle dane po zamknięciu', async () => {
+  it('does not crash the provider when adb sends data after close', async () => {
     await startLogcatCapture('SERIAL-LATE', 'sesja-spozniona');
     await waitForLine('sesja-spozniona', 3);
 
@@ -170,7 +170,7 @@ describe('Zbieranie logcatu', () => {
     const errors: unknown[] = [];
     gzip.on('error', (e) => errors.push(e));
 
-    // We hit the window between `gzip.end()` and the file closing — outside it
+    // We hit the window between `gzip.end()` and the file closing - outside it
     // the write passes without echo and the failure doesn't reproduce.
     const closing = stopLogcatCapture('sesja-spozniona');
     expect(() =>

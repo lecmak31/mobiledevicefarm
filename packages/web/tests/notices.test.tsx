@@ -4,7 +4,7 @@ import { I18nProvider } from '../src/lib/i18n/index.js';
 import { Notices, notifyError, notifyInfo, resetNotices, NOTICE_MS } from '../src/lib/notices.js';
 
 /** In-app notices (instead of `alert()`). */
-describe('Powiadomienia', () => {
+describe('Notices', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     resetNotices();
@@ -19,7 +19,7 @@ describe('Powiadomienia', () => {
     vi.useRealTimers();
   });
 
-  it('obszar dla czytnika ekranu istnieje, zanim przyjdzie pierwszy komunikat', () => {
+  it('the screen reader region exists before the first message arrives', () => {
     const region = screen.getByTestId('notices');
     expect(region).toHaveAttribute('aria-live', 'polite');
     expect(region).toBeEmptyDOMElement();
@@ -27,14 +27,14 @@ describe('Powiadomienia', () => {
     expect(region).toHaveTextContent('Zapisano');
   });
 
-  it('błąd to role=alert z przyczyną z serwera; zwykły błąd JS nie pokazuje szczegółów', () => {
+  it("an error is role=alert with the server's cause; a plain JS error shows no details", () => {
     act(() => notifyError('Nie udało się', { status: 422, message: 'Żadna aplikacja nie otworzy adresu' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Żadna aplikacja nie otworzy adresu');
     act(() => notifyError('Inny błąd', new TypeError('x is undefined')));
     expect(screen.getByText('Inny błąd').closest('[role=alert]')).not.toHaveTextContent('x is undefined');
   });
 
-  it('ten sam błąd kilka razy to jedno powiadomienie z licznikiem', () => {
+  it('the same error several times is one notice with a counter', () => {
     act(() => {
       notifyError('Nie udało się');
       notifyError('Nie udało się');
@@ -44,12 +44,12 @@ describe('Powiadomienia', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('×3');
   });
 
-  it('najwyżej trzy naraz — najstarsze ustępuje', () => {
+  it('at most three at once - the oldest gives way', () => {
     act(() => ['a', 'b', 'c', 'd'].forEach((t) => notifyError(t)));
     expect(screen.getAllByRole('alert').map((n) => n.querySelector('p')?.textContent)).toEqual(['b', 'c', 'd']);
   });
 
-  it('znika sam po czasie, ale nie wtedy, gdy ktoś go czyta (mysz albo fokus)', () => {
+  it('disappears by itself after a while, but not while someone is reading it (mouse or focus)', () => {
     act(() => notifyError('Czytam to'));
     const notice = screen.getByRole('alert');
     fireEvent.mouseEnter(notice);
@@ -67,7 +67,7 @@ describe('Powiadomienia', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Fokus');
   });
 
-  it('informacja znika szybciej niż błąd; × zamyka od razu', () => {
+  it('info disappears faster than an error; × closes it at once', () => {
     act(() => notifyInfo('Zapisano'));
     act(() => vi.advanceTimersByTime(NOTICE_MS.info));
     expect(screen.queryByText('Zapisano')).toBeNull();

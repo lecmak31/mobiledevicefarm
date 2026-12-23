@@ -26,7 +26,7 @@ const DUMP_RECENTS = `
  * The same phone, with an app opened via a LINK.
  *
  * The dump then describes the task as `intent=`, not `baseIntent=`. The first
- * parser version read only `baseIntent` and let YouTube slip through — exactly
+ * parser version read only `baseIntent` and let YouTube slip through - exactly
  * the case this was built for. The entry is taken from a live farm.
  */
 const DUMP_FROM_LINK = `
@@ -35,18 +35,18 @@ const DUMP_FROM_LINK = `
     intent={act=android.intent.action.VIEW dat=https://www.youtube.com/... flg=0x10000000 cmp=com.google.android.youtube/.UrlActivity}
 `;
 
-describe('Wybór aplikacji do zamknięcia', () => {
-  it('łapie aplikację otwartą odnośnikiem, nie tylko z pulpitu', () => {
+describe('Choosing apps to close', () => {
+  it('catches an app opened via a link, not only from the launcher', () => {
     expect(packagesFromRecents(DUMP_FROM_LINK)).toEqual(['com.google.android.youtube']);
   });
 
-  it('nie bierze nazwy powinowactwa zadania za pakiet', () => {
-    // `A=10095:android.task.camera` is a task name, not a package —
+  it('does not mistake a task affinity name for a package', () => {
+    // `A=10095:android.task.camera` is a task name, not a package -
     // force-stop on it would hit nothing and clutter the report.
     expect(packagesFromRecents(DUMP_RECENTS)).not.toContain('android.task.camera');
   });
 
-  it('czyta pakiety z listy ostatnich', () => {
+  it('reads packages from the recents list', () => {
     expect(packagesFromRecents(DUMP_RECENTS)).toEqual([
       'com.android.settings',
       'com.google.android.youtube',
@@ -55,11 +55,11 @@ describe('Wybór aplikacji do zamknięcia', () => {
     ]);
   });
 
-  it('pusty zrzut nie wywraca odczytu', () => {
+  it('an empty dump does not break parsing', () => {
     expect(packagesFromRecents('')).toEqual([]);
   });
 
-  it('nie zamyka pulpitu ani klawiatury', () => {
+  it('does not close the launcher or the keyboard', () => {
     // Killing the launcher or keyboard leaves a phone the next person can't do
     // anything with, and the farm has no way to fix it remotely.
     const toClose_ = toStop(
@@ -72,7 +72,7 @@ describe('Wybór aplikacji do zamknięcia', () => {
     expect(toClose_).toContain('com.google.android.youtube');
   });
 
-  it('szanuje białą listę administratora', () => {
+  it('respects the admin allowlist', () => {
     // A phone prepared with a company tool running must not lose it on every
     // release.
     const result = toStop(
@@ -84,7 +84,7 @@ describe('Wybór aplikacji do zamknięcia', () => {
     expect(result).toEqual(['com.google.android.youtube']);
   });
 
-  it('nigdy nie rusza części systemu, nawet bez białej listy', () => {
+  it('never touches system components, even without an allowlist', () => {
     const result = toStop(
       ['android', 'com.android.systemui', 'com.android.phone', 'com.google.android.youtube'],
       [],
@@ -98,12 +98,12 @@ describe('Wybór aplikacji do zamknięcia', () => {
 /**
  * Uninstalling apps installed during the session.
  *
- * We delete only what was added relative to the claim-time snapshot — apps
+ * We delete only what was added relative to the claim-time snapshot - apps
  * installed permanently by an admin (present in the snapshot) stay. A separate
  * "don't remove" allowlist lets a build installed during the session be kept too.
  */
-describe('Odinstalowanie po sesji', () => {
-  it('usuwa apki wgrane w sesji, a wcześniejsze zostawia', () => {
+describe('Uninstalling after a session', () => {
+  it('removes apps installed during the session, keeps earlier ones', () => {
     const result = toUninstall(
       ['com.stale.narzedzie', 'com.wgrana.wsesji'],
       ['com.stale.narzedzie'], // claim-time snapshot
@@ -112,7 +112,7 @@ describe('Odinstalowanie po sesji', () => {
     expect(result).toEqual(['com.wgrana.wsesji']);
   });
 
-  it('nie usuwa apki z białej listy „nie odinstalowywać", mimo że doszła w sesji', () => {
+  it('does not remove an app on the "do not uninstall" allowlist, even if added during the session', () => {
     const result = toUninstall(
       ['com.wgrana.wsesji', 'com.chroniony.build'],
       [],
@@ -121,7 +121,7 @@ describe('Odinstalowanie po sesji', () => {
     expect(result).toEqual(['com.wgrana.wsesji']);
   });
 
-  it('bez migawki nie usuwa niczego', () => {
+  it('removes nothing without a snapshot', () => {
     expect(toUninstall(['com.cokolwiek'], null, [])).toEqual([]);
   });
 });

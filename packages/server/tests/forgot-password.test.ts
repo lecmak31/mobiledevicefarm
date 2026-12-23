@@ -26,7 +26,7 @@ import { createUser } from './helpers/users.js';
 
 const NEW_PASSWORD = 'NoweHaslo2026Mocne';
 
-describe('Reset hasła po e-mailu', () => {
+describe('Password reset by email', () => {
   let app: FastifyInstance;
 
   beforeAll(async () => { app = await buildApp(); });
@@ -46,7 +46,7 @@ describe('Reset hasła po e-mailu', () => {
     await createUser({ email: 'ola@example.com', name: 'ola', password: 'startoweHaslo' });
   });
 
-  it('wysyła kod na istniejący adres i tym kodem da się ustawić nowe hasło', async () => {
+  it('sends a code to an existing address and the code can set a new password', async () => {
     const res = await forgot('ola@example.com');
     expect(res.statusCode).toBe(200);
     expect(sendMailMock).toHaveBeenCalledTimes(1);
@@ -60,7 +60,7 @@ describe('Reset hasła po e-mailu', () => {
     expect((await login('ola', NEW_PASSWORD)).statusCode).toBe(200);
   });
 
-  it('nie zdradza, czy adres ma konto — nieznany adres daje tę samą odpowiedź i nic nie wysyła', async () => {
+  it('does not reveal whether the address has an account - an unknown address gets the same response and nothing is sent', async () => {
     const known = await forgot('ola@example.com');
     sendMailMock.mockClear();
     const unknown = await forgot('nikt@example.com');
@@ -69,14 +69,14 @@ describe('Reset hasła po e-mailu', () => {
     expect(sendMailMock).not.toHaveBeenCalled();
   });
 
-  it('gdy poczta wyłączona — 200 bez wysyłki', async () => {
+  it('when email is disabled - 200 without sending', async () => {
     emailEnabledMock.mockReturnValue(false);
     const res = await forgot('ola@example.com');
     expect(res.statusCode).toBe(200);
     expect(sendMailMock).not.toHaveBeenCalled();
   });
 
-  it('odrzuca niepoprawny adres', async () => {
+  it('rejects an invalid address', async () => {
     expect((await forgot('to-nie-email')).statusCode).toBe(400);
   });
 });

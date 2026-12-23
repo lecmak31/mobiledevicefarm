@@ -58,7 +58,7 @@ describe('Auth Routes (integration)', () => {
       expect(body.user.role).toBe('viewer');
     });
 
-    it('odrzuca zakładanie konta bez zalogowania', async () => {
+    it('rejects account creation without logging in', async () => {
       // This is the heart of the change: the route used to be open, so anyone
       // on the network created an account and grabbed any phone the same minute.
       const res = await app.inject({
@@ -74,7 +74,7 @@ describe('Auth Routes (integration)', () => {
       expect(res.statusCode).toBe(401);
     });
 
-    it('odrzuca zakładanie konta przez zwykłego użytkownika', async () => {
+    it('rejects account creation by a regular user', async () => {
       await createUser(
         { email: 'zwykly@example.com', name: 'Zwykły', password: 'securePassword123' },
         { role: 'tester' }
@@ -100,7 +100,7 @@ describe('Auth Routes (integration)', () => {
       expect(res.statusCode).toBe(403);
     });
 
-    it('administrator nadaje rolę i wymusza zmianę hasła', async () => {
+    it('admin assigns a role and forces a password change', async () => {
       const res = await app.inject({
         method: 'POST',
         url: '/api/v1/auth/register',
@@ -126,7 +126,7 @@ describe('Auth Routes (integration)', () => {
       expect(JSON.parse(login.body).user.mustChangePassword).toBe(true);
     });
 
-    it('odrzuca nieznaną rolę', async () => {
+    it('rejects an unknown role', async () => {
       const res = await app.inject({
         method: 'POST',
         url: '/api/v1/auth/register',
@@ -415,7 +415,7 @@ describe('Auth Routes (integration)', () => {
    * supply anything and tell from the 403 that such an address exists on the
    * farm. The staff roster is information in itself.
    */
-  it('wyłączone konto nie zdradza się przy złym haśle', async () => {
+  it('a disabled account does not reveal itself on a wrong password', async () => {
     await createUser({
       email: 'wylaczony@example.com',
       name: 'Wyłączony',
@@ -437,7 +437,7 @@ describe('Auth Routes (integration)', () => {
     expect(wrongPassword.body).toBe(nonexistent.body);
   });
 
-  it('wyłączone konto z właściwym hasłem dostaje konkretny powód', async () => {
+  it('a disabled account with the correct password gets a specific reason', async () => {
     // Someone who knows the password should learn the problem is the account,
     // not the password — otherwise they'll reset it over and over.
     await createUser({

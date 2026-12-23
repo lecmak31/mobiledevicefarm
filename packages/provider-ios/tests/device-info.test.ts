@@ -8,8 +8,8 @@ function usbRunner(): InfoRunner {
   return vi.fn(async (_binary, args) => args.includes('com.apple.mobile.battery') ? battery
     : args.includes('com.apple.disk_usage') ? storage : hardware);
 }
-describe('Informacje iOS bez oczekiwania na tunel', () => {
-  it('czyta sprzęt, baterię i dysk z USB, zachowując wartości false i liczby', async () => {
+describe('iOS device info without waiting for the tunnel', () => {
+  it('reads hardware, battery and storage over USB, keeping false values and numbers', async () => {
     const run = usbRunner();
     const info = await readIosDeviceInfo('IOS1', {}, run);
     expect(info).toMatchObject({ productType: 'iPhone18,3', osVersion: '27.0', cpu: 'arm64e',
@@ -18,7 +18,7 @@ describe('Informacje iOS bez oczekiwania na tunel', () => {
     });
     expect(vi.mocked(run).mock.calls.every(call => call[0] === 'ideviceinfo')).toBe(true);
   });
-  it('gdy brakuje narzędzia USB, nadal obsługuje dotychczasowy odczyt go-ios', async () => {
+  it('when the USB tool is missing, still supports the existing go-ios read', async () => {
     const run: InfoRunner = vi.fn(async (binary, args) => {
       if (binary === 'ideviceinfo') throw new Error('ENOENT');
       return JSON.stringify(args[0] === 'info' ? { ProductType: 'iPhone18,3' }
@@ -30,7 +30,7 @@ describe('Informacje iOS bez oczekiwania na tunel', () => {
       storage: { totalBytes: 100, freeBytes: 40 }, missingSections: [],
     });
   });
-  it('błąd dysku nie blokuje wyświetlenia sprzętu i baterii', async () => {
+  it('a storage error does not block showing hardware and battery', async () => {
     const run: InfoRunner = async (binary, args, env, timeout) => {
       if (args.includes('com.apple.disk_usage') || args[0] === 'diskspace') throw new Error('RSD unavailable');
       return usbRunner()(binary, args, env, timeout);
@@ -39,11 +39,11 @@ describe('Informacje iOS bez oczekiwania na tunel', () => {
       productType: 'iPhone18,3', battery: { level: 80 }, storage: null, missingSections: ['storage'],
     });
   });
-  it('zatrzymuje proces, który nigdy nie kończy odczytu', async () => {
+  it('kills a process that never finishes reading', async () => {
     await expect(runInfoCommand(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], process.env, 100))
       .rejects.toMatchObject({ killed: true, signal: 'SIGKILL' });
   });
-  it('dekoduje zagnieżdżony plist operatorów i przekazuje go do odczytu SIM', async () => {
+  it('decodes the nested carrier plist and passes it to the SIM read', async () => {
     const run: InfoRunner = vi.fn(async (binary, args) => binary === 'plutil'
       ? JSON.stringify({ ProductType: 'iPhone18,3', CarrierBundleInfoArray: [{
         SIMStatus: 'kCTSIMSupportSIMStatusReady', CarrierName: 'Orange', IsEmbedded: true,

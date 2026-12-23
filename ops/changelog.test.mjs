@@ -22,13 +22,13 @@ Fixes.
 - two
 `;
 
-test('wpis wersji bez nagłówka i bez sąsiadów', () => {
+test('version entry without its heading or neighbouring entries', () => {
   assert.equal(entryOf(LOG, '0.5.2'), 'Fixes.\n\n- one');
   assert.equal(entryOf(LOG, 'v0.5.1'), '- two');
   assert.equal(entryOf(LOG, '0.5.20'), null);
 });
 
-test('szkic trafia nad najnowszy wpis i blokuje wydanie, dopóki ktoś go nie przepisze', () => {
+test('draft goes above the newest entry and blocks the release until someone rewrites it', () => {
   const draft = withDraft(LOG, ['fix: coś']);
   assert.ok(draft.indexOf('## Unreleased') < draft.indexOf('## v0.5.2'));
   assert.ok(draft.startsWith('# Changelog\n\nIntro.'));
@@ -40,13 +40,13 @@ test('szkic trafia nad najnowszy wpis i blokuje wydanie, dopóki ktoś go nie pr
   assert.match(stamped(written, '0.5.3', '2026-11-08'), /## v0\.5\.3 - 2026-11-08\n\n- New button\./);
 });
 
-test('każdy tag ma opis w CHANGELOG.md', () => {
+test('every tag has a CHANGELOG entry', () => {
   const changelog = readFileSync(path.join(OPS, '..', 'CHANGELOG.md'), 'utf8');
   const tags = execFileSync('git', ['tag', '--list', 'v*'], { cwd: OPS, encoding: 'utf8' }).split('\n').filter(Boolean);
   for (const tag of tags) assert.ok(entryOf(changelog, tag), `${tag} has no CHANGELOG entry`);
 });
 
-test('release.sh: bez opisu nie wydaje, z opisem - tag niesie opis zmian', () => {
+test('release.sh: refuses to release without an entry; with one, the tag carries the release notes', () => {
   const repo = mkdtempSync(path.join(tmpdir(), 'mdf-release-'));
   // Its own identity: a CI runner has no global git user, and `git tag -a` needs one.
   const ident = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };

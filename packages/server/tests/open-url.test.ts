@@ -9,7 +9,7 @@ import { devices } from '../src/db/schema.js';
 const PASSWORD = 'securePassword123';
 
 /** "Open URL in browser": the server normalizes and checks before the phone sees it. */
-describe('Otwieranie adresu na telefonie', () => {
+describe('Opening a URL on the phone', () => {
   let app: FastifyInstance;
   let token: string;
   let sent: unknown[];
@@ -55,12 +55,12 @@ describe('Otwieranie adresu na telefonie', () => {
   const open = (url: string, payload?: object) =>
     app.inject({ method: 'POST', url, headers: { authorization: `Bearer ${token}` }, payload });
 
-  it('dopisuje https:// i obcina spacje, zanim adres trafi na telefon', async () => {
+  it('prepends https:// and trims spaces before the URL reaches the phone', async () => {
     expect((await open('/api/v1/devices/TEST123/open-url', { url: '  example.com/a?b=1  ' })).statusCode).toBe(200);
     expect(sent).toEqual([{ url: 'https://example.com/a?b=1' }]);
   });
 
-  it('link do aplikacji idzie bez zmian', async () => {
+  it('an app link goes through unchanged', async () => {
     await open('/api/v1/devices/TEST123/open-url', { url: 'myapp://screen/42' });
     expect(sent).toEqual([{ url: 'myapp://screen/42' }]);
   });
@@ -70,7 +70,7 @@ describe('Otwieranie adresu na telefonie', () => {
     ['file:///data/data', 'url_scheme_blocked'],
     ['exa mple.com', 'invalid_url'],
     ['', 'invalid_url'],
-  ])('odrzuca %j (%s) i nie pyta telefonu', async (url, code) => {
+  ])('rejects %j (%s) and does not query the phone', async (url, code) => {
     const res = await open('/api/v1/devices/TEST123/open-url', { url });
     expect(res.statusCode).toBe(400);
     expect(res.json().code).toBe(code);
@@ -93,12 +93,12 @@ describe('Otwieranie adresu na telefonie', () => {
       }) as typeof fetch;
     });
 
-    it('bez własnej sesji adres nie trafia na telefon', async () => {
+    it('without your own session the URL does not reach the phone', async () => {
       expect((await open('/api/v1/ios/IOS1/openurl', { url: 'example.com' })).statusCode).toBe(403);
       expect(iosSent).toEqual([]);
     });
 
-    it('ta sama normalizacja co na Androidzie i blokada javascript:', async () => {
+    it('same normalization as on Android, and javascript: is blocked', async () => {
       expect((await open('/api/v1/ios/IOS1/acquire')).statusCode).toBeLessThan(300);
       expect((await open('/api/v1/ios/IOS1/openurl', { url: ' example.com ' })).statusCode).toBe(200);
       expect(iosSent).toEqual([{ url: 'https://example.com' }]);
@@ -110,7 +110,7 @@ describe('Otwieranie adresu na telefonie', () => {
     });
   });
 
-  it('przekazuje, że na telefonie nic nie otworzy adresu', async () => {
+  it('reports that nothing on the phone can open the URL', async () => {
     providerAnswer = () => Response.json({ error: 'Error: Activity not started, unable to resolve Intent', code: 'url_not_handled' }, { status: 422 });
     const res = await open('/api/v1/devices/TEST123/open-url', { url: 'myapp://x' });
     expect(res.statusCode).toBe(422);

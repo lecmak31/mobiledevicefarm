@@ -8,12 +8,12 @@ import { setup, teardown, refreshPresence, testEmail, RUN_ID, type Environment }
  * The permission matrix answers "is it allowed". This is about something else:
  * whether the PATH a person actually walks works along its whole length. The
  * admin creates an account, someone logs in for the first time, gets a team,
- * takes a phone, works, hands it back — and then the admin changes their scope
+ * takes a phone, works, hands it back - and then the admin changes their scope
  * and that has to show.
  *
  * Each scenario checks the EFFECT on the user's side, not just the response
  * code: after reassignment the phone must appear or vanish from the list, after
- * release return to the pool, after a role is revoked — stop being available.
+ * release return to the pool, after a role is revoked - stop being available.
  */
 
 let s: Environment;
@@ -34,14 +34,14 @@ const serials = async (token: string) =>
     .map((d: any) => d.serial)
     .filter((x: string) => x.startsWith('E2E-'));
 
-describe('Ścieżka nowej osoby w zespole', () => {
+describe('Path of a new team member', () => {
   const email = testEmail('nowy-tester');
   const name = `e2e-${RUN_ID}-nowy-tester`;
   const firstPassword = 'E2ePierwszeHaslo2026!';
   const ownPassword = 'E2eWlasneHaslo2026!';
   let accountId: string;
 
-  it('administrator zakłada konto, a nie użytkownik sam', async () => {
+  it('the admin creates the account, not the user themselves', async () => {
     // Self-registration is disabled: the farm grants access to other people's
     // phones, so an account must be created by an admin's decision.
     const withoutToken = await api('POST', '/auth/register', {
@@ -57,8 +57,8 @@ describe('Ścieżka nowej osoby w zespole', () => {
     accountId = res.body.user.id;
   });
 
-  it('pierwsze logowanie wymaga zmiany hasła', async () => {
-    // A password set by the admin is known to the admin — until we change it,
+  it('first login requires a password change', async () => {
+    // A password set by the admin is known to the admin - until we change it,
     // the account belongs to no one.
     const res = await api('POST', '/auth/login', {
       body: { email, password: firstPassword },
@@ -67,7 +67,7 @@ describe('Ścieżka nowej osoby w zespole', () => {
     expect(res.body.user.mustChangePassword).toBe(true);
   });
 
-  it('po zmianie hasła stare przestaje działać', async () => {
+  it('after a password change the old one stops working', async () => {
     const token = (await api('POST', '/auth/login', { body: { email, password: firstPassword } })).body
       .accessToken;
 
@@ -85,12 +85,12 @@ describe('Ścieżka nowej osoby w zespole', () => {
     expect(fresh.body.user.mustChangePassword).toBe(false);
   });
 
-  it('bez zespołu widzi wyłącznie pulę wspólną', async () => {
+  it('without a team sees only the shared pool', async () => {
     const token = await login(email, ownPassword);
     expect(await serials(token)).toEqual(['E2E-WSPOLNE']);
   });
 
-  it('dodanie do zespołu odsłania telefony tego zespołu', async () => {
+  it('joining a team reveals that team\'s phones', async () => {
     await api('PATCH', `/users/${accountId}`, {
       token: s.admin,
       body: { teamId: s.teamA },
@@ -101,14 +101,14 @@ describe('Ścieżka nowej osoby w zespole', () => {
     expect((await serials(token)).sort()).toEqual(['E2E-WSPOLNE', 'E2E-ZESPOL-A']);
   });
 
-  it('wyjęcie z zespołu zabiera dostęp z powrotem', async () => {
+  it('leaving the team takes the access away again', async () => {
     await api('PATCH', `/users/${accountId}`, { token: s.admin, body: { teamId: null } });
 
     const token = await login(email, ownPassword);
     expect(await serials(token)).toEqual(['E2E-WSPOLNE']);
   });
 
-  it('wyłączone konto nie wchodzi na farmę', async () => {
+  it('a disabled account cannot enter the farm', async () => {
     await api('PATCH', `/users/${accountId}`, { token: s.admin, body: { isActive: false } });
 
     // With the right password: a concrete reason, so the person knows who to turn to.
@@ -116,9 +116,9 @@ describe('Ścieżka nowej osoby w zespole', () => {
     expect(withPassword.status).toBe(403);
   });
 
-  it('wyłączone konto nie zdradza się przy złym haśle', async () => {
+  it('a disabled account does not give itself away on a wrong password', async () => {
     // Otherwise one could pass anything and tell from the response code which
-    // addresses exist on the farm — and the staff list is information in its
+    // addresses exist on the farm - and the staff list is information in its
     // own right.
     const wrongPassword = await api('POST', '/auth/login', {
       body: { email, password: 'CzegoTakiegoNieMa2026!' },
@@ -132,11 +132,11 @@ describe('Ścieżka nowej osoby w zespole', () => {
   });
 });
 
-describe('Ścieżka administratora: nowy zespół dostaje telefon', () => {
+describe('Admin path: a new team gets a phone', () => {
   let team: string;
   let pool: string;
 
-  it('zakłada zespół i pulę, przenosi do niej telefon', async () => {
+  it('creates a team and a pool, moves a phone into it', async () => {
     team = (await api('POST', '/teams', { token: s.admin, body: { name: 'e2e-zespol-C' } })).body
       .team.id;
     pool = (await api('POST', '/pools', { token: s.admin, body: { name: 'e2e-pula-C', teamId: team } }))
@@ -150,14 +150,14 @@ describe('Ścieżka administratora: nowy zespół dostaje telefon', () => {
     expect(res.status).toBe(200);
   });
 
-  it('telefon znika ludziom spoza tego zespołu', async () => {
+  it('the phone disappears for people outside that team', async () => {
     // This is the whole point of pools: a move must be immediately visible on
     // the user's side, without logging in again.
     expect(await serials(s.accounts.testerWithoutTeam.token)).toEqual([]);
     expect(await serials(s.accounts.testerB.token)).toEqual(['E2E-ZESPOL-B']);
   });
 
-  it('i pojawia się osobie dopisanej do zespołu', async () => {
+  it('and appears for a person added to the team', async () => {
     await api('PATCH', `/users/${s.accounts.testerWithoutTeam.id}`, {
       token: s.admin,
       body: { teamId: team },
@@ -167,13 +167,13 @@ describe('Ścieżka administratora: nowy zespół dostaje telefon', () => {
     expect(await serials(token)).toEqual(['E2E-WSPOLNE']);
   });
 
-  it('oddanie puli do wspólnej przywraca dostęp wszystkim', async () => {
+  it('turning the pool into a shared one restores access for everyone', async () => {
     await api('PATCH', `/pools/${pool}`, { token: s.admin, body: { teamId: null } });
 
     expect(await serials(s.accounts.testerB.token)).toContain('E2E-WSPOLNE');
   });
 
-  it('sprząta po sobie: telefon wraca do puli wspólnej', async () => {
+  it('cleans up: the phone returns to the shared pool', async () => {
     const res = await api('POST', `/pools/${s.sharedPool}/devices`, {
       token: s.admin,
       body: { serial: s.devices.shared },
@@ -183,15 +183,15 @@ describe('Ścieżka administratora: nowy zespół dostaje telefon', () => {
   });
 });
 
-describe('Ścieżka pracy z telefonem', () => {
-  it('przejęcie, praca, zwolnienie — z widocznym stanem dla innych', async () => {
+describe('Working with a phone', () => {
+  it('takeover, work, release - with the state visible to others', async () => {
     await refreshPresence(s.devices.ofTeamA);
     const ja = s.accounts.testerA.token;
 
     const takeover = await api('POST', `/devices/${s.devices.ofTeamA}/control`, { token: ja, body: {} });
     expect(takeover.status).toBe(201);
 
-    // A teammate sees the phone is busy and by whom — without that there's no
+    // A teammate sees the phone is busy and by whom - without that there's no
     // way to agree on who releases it.
     const atColleague = (await api('GET', '/devices?limit=200', { token: s.accounts.leadA.token })).body.devices
       .find((d: any) => d.serial === s.devices.ofTeamA);
@@ -218,9 +218,9 @@ describe('Ścieżka pracy z telefonem', () => {
     expect(po.body.device.status).not.toBe('busy');
   });
 
-  it('drugie przejęcie tym samym kontem zastępuje sesję, nie mnoży jej', async () => {
+  it('a second takeover by the same account replaces the session, does not duplicate it', async () => {
     // Two browser tabs are an everyday thing. A device must have one active
-    // session — otherwise release hits the wrong one.
+    // session - otherwise release hits the wrong one.
     await refreshPresence(s.devices.ofTeamA);
     const ja = s.accounts.testerA.token;
 
@@ -238,12 +238,12 @@ describe('Ścieżka pracy z telefonem', () => {
     expect(po.body.activeSession, 'po zwolnieniu została druga aktywna sesja').toBeNull();
   });
 
-  it('zwolnienie cudzej sesji nie odbiera telefonu właścicielowi', async () => {
+  it('releasing someone else\'s session does not take the phone from its owner', async () => {
     await refreshPresence(s.devices.ofTeamA);
     const owner = s.accounts.testerA.token;
     await api('POST', `/devices/${s.devices.ofTeamA}/control`, { token: owner, body: {} });
 
-    // A teammate sees the phone but doesn't hold it — their "release" must not
+    // A teammate sees the phone but doesn't hold it - their "release" must not
     // interrupt someone else's work.
     await api('DELETE', `/devices/${s.devices.ofTeamA}/control`, {
       token: s.accounts.leadA.token,
@@ -256,8 +256,8 @@ describe('Ścieżka pracy z telefonem', () => {
   });
 });
 
-describe('Zmiana roli działa od razu', () => {
-  it('viewer po awansie na testera może wziąć telefon', async () => {
+describe('Role change takes effect immediately', () => {
+  it('viewer promoted to tester can take a phone', async () => {
     await refreshPresence(s.devices.shared);
 
     const before = await api('POST', `/devices/${s.devices.shared}/control`, {
@@ -277,8 +277,8 @@ describe('Zmiana roli działa od razu', () => {
   });
 });
 
-describe('Ustawienie farmy zmienia to, co widzą wszyscy', () => {
-  it('ukrycie zakładki przez administratora dociera do użytkownika', async () => {
+describe('A farm setting changes what everyone sees', () => {
+  it('a tab hidden by the admin reaches the user', async () => {
     const before = await api('GET', '/settings', { token: s.accounts.testerA.token });
     const original = before.body.settings['nav.hidden'] ?? [];
 
@@ -291,15 +291,15 @@ describe('Ustawienie farmy zmienia to, co widzą wszyscy', () => {
     const po = await api('GET', '/settings', { token: s.accounts.testerA.token });
     expect(po.body.settings['nav.hidden']).toContain('/artifacts');
 
-    // Settings are screen tidiness, not access control — the API still works.
+    // Settings are screen tidiness, not access control - the API still works.
     expect((await api('GET', '/artifacts', { token: s.accounts.testerA.token })).status).toBe(200);
 
     await api('PATCH', '/settings', { token: s.admin, body: { 'nav.hidden': original } });
   });
 });
 
-describe('Rezerwacja', () => {
-  it('cudza rezerwacja blokuje przejęcie w tym samym oknie', async () => {
+describe('Booking', () => {
+  it('a second booking of the same phone in the same window is rejected', async () => {
     await refreshPresence(s.devices.ofTeamA);
     const start = new Date(Date.now() + 60_000).toISOString();
     const end = new Date(Date.now() + 3_660_000).toISOString();
@@ -310,7 +310,7 @@ describe('Rezerwacja', () => {
     });
     expect(booking.status).toBe(201);
 
-    // Whoever books has priority — otherwise a booking is worth nothing.
+    // Whoever books has priority - otherwise a booking is worth nothing.
     const collision = await api('POST', '/bookings', {
       token: s.accounts.testerA.token,
       body: { serial: s.devices.ofTeamA, startsAt: start, endsAt: end },

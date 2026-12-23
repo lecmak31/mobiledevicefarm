@@ -23,7 +23,7 @@ const PASSWORD = 'securePassword123';
  * must not block acquiring or releasing the device, or the user would be stuck
  * with a phone they can't hand back.
  */
-describe('Artefakty sesji', () => {
+describe('Session artifacts', () => {
   let app: FastifyInstance;
   let token: string;
   let otherToken: string;
@@ -146,7 +146,7 @@ describe('Artefakty sesji', () => {
     expect((await release(t)).statusCode).toBe(200);
   }
 
-  it('zbiera logcat przez całą sesję i zapisuje wskaźnik', async () => {
+  it('collects logcat for the whole session and records a reference', async () => {
     stubProvider({ sizeBytes: 9001, lineCount: 300 });
     await fullSession();
 
@@ -157,7 +157,7 @@ describe('Artefakty sesji', () => {
     expect(artifact).toMatchObject({ kind: 'logcat', sizeBytes: 9001, lineCount: 300 });
   });
 
-  it('nie zapisuje pustego logu', async () => {
+  it('does not save an empty log', async () => {
     // An entry promising a file that holds nothing is worse than no entry:
     // the user downloads it and gets nothing.
     stubProvider({ lineCount: 0 });
@@ -165,7 +165,7 @@ describe('Artefakty sesji', () => {
     expect(await db.select().from(sessionArtifacts)).toHaveLength(0);
   });
 
-  it('nie zbiera nic, gdy administrator wyłączył logcat', async () => {
+  it('collects nothing when an admin disabled logcat', async () => {
     await setSetting('artifacts.logcat.enabled', false);
     stubProvider();
     await fullSession();
@@ -174,7 +174,7 @@ describe('Artefakty sesji', () => {
     expect(await db.select().from(sessionArtifacts)).toHaveLength(0);
   });
 
-  it('awaria providera nie blokuje zwolnienia urządzenia', async () => {
+  it('a provider failure does not block releasing the device', async () => {
     stubProvider({ stopFails: true });
     await acquire();
     const res = await release();
@@ -183,7 +183,7 @@ describe('Artefakty sesji', () => {
     expect(await db.select().from(sessionArtifacts)).toHaveLength(0);
   });
 
-  it('nieosiągalny provider nie blokuje przejęcia urządzenia', async () => {
+  it('an unreachable provider does not block acquiring the device', async () => {
     globalThis.fetch = (async () => {
       throw new Error('ECONNREFUSED');
     }) as typeof fetch;
@@ -191,7 +191,7 @@ describe('Artefakty sesji', () => {
     expect((await acquire()).statusCode).toBe(201);
   });
 
-  it('użytkownik widzi swoje artefakty', async () => {
+  it('a user sees their own artifacts', async () => {
     stubProvider();
     await fullSession();
 
@@ -200,7 +200,7 @@ describe('Artefakty sesji', () => {
     expect(artifacts[0].serial).toBe('TEST123');
   });
 
-  it('nie pokazuje cudzych artefaktów', async () => {
+  it("does not show someone else's artifacts", async () => {
     // A session log contains everything the other person did — including
     // what they typed into the app.
     stubProvider();
@@ -210,7 +210,7 @@ describe('Artefakty sesji', () => {
     expect(artifacts).toHaveLength(0);
   });
 
-  it('administrator widzi wszystkie artefakty', async () => {
+  it('an admin sees all artifacts', async () => {
     stubProvider();
     await fullSession();
 
@@ -218,7 +218,7 @@ describe('Artefakty sesji', () => {
     expect(artifacts).toHaveLength(1);
   });
 
-  it('nie pozwala pobrać cudzego artefaktu', async () => {
+  it("does not allow downloading someone else's artifact", async () => {
     stubProvider();
     await fullSession();
     const [artifact] = await db.select().from(sessionArtifacts);
@@ -231,7 +231,7 @@ describe('Artefakty sesji', () => {
     expect(res.statusCode).toBe(404);
   });
 
-  it('pobiera własny artefakt', async () => {
+  it('downloads your own artifact', async () => {
     stubProvider();
     await fullSession();
     const [artifact] = await db.select().from(sessionArtifacts);
@@ -247,7 +247,7 @@ describe('Artefakty sesji', () => {
     expect(res.headers['content-disposition']).toContain('TEST123');
   });
 
-  it('zwraca 410, gdy plik zniknął z providera', async () => {
+  it('returns 410 when the file is gone from the provider', async () => {
     // The database entry outlives the file. We say so explicitly instead of
     // handing back an empty file that looks like a valid log.
     stubProvider();
@@ -266,13 +266,13 @@ describe('Artefakty sesji', () => {
    * Each artifact setting decides what the server asks the provider for and what it
    * stores — the settings screen promises exactly that.
    */
-  describe('ustawienia artefaktów', () => {
+  describe('artifact settings', () => {
     const kinds = async () => (await db.select().from(sessionArtifacts)).map((a) => a.kind).sort();
     // updated_by references a user, so a real account sets it.
     const set = async (key: Parameters<typeof setSetting>[0], value: boolean) =>
       setSetting(key, value, (await db.select().from(users).limit(1))[0].id);
 
-    it('crash (domyślnie włączone): zapisuje wpis o wywrotkach z logu', async () => {
+    it('crash (enabled by default): records a crash entry from the log', async () => {
       stubProvider({ crashCount: 2 });
       await fullSession();
       expect(await kinds()).toEqual(['crash', 'logcat']);
@@ -280,14 +280,14 @@ describe('Artefakty sesji', () => {
       expect(crash).toMatchObject({ lineCount: 2, sizeBytes: 333 });
     });
 
-    it('crash wyłączone: zostaje sam logcat', async () => {
+    it('crash disabled: only logcat remains', async () => {
       await set('artifacts.crash.enabled', false);
       stubProvider({ crashCount: 2 });
       await fullSession();
       expect(await kinds()).toEqual(['logcat']);
     });
 
-    it('logcat wyłączony: provider nawet nie zaczyna zbierać', async () => {
+    it('logcat disabled: the provider does not even start collecting', async () => {
       await set('artifacts.logcat.enabled', false);
       stubProvider();
       await fullSession();
@@ -295,14 +295,14 @@ describe('Artefakty sesji', () => {
       expect(await kinds()).toEqual([]);
     });
 
-    it('dziennik akcji (domyślnie wyłączony): nic nie jest nagrywane', async () => {
+    it('action log (disabled by default): nothing is recorded', async () => {
       stubProvider();
       await fullSession();
       expect(providerCalls.some((u) => u.includes('/recording/'))).toBe(false);
       expect(await kinds()).toEqual(['logcat']);
     });
 
-    it('dziennik akcji włączony: nagrywa od przejęcia do zwolnienia i zapisuje artefakt', async () => {
+    it('action log enabled: records from acquire to release and saves an artifact', async () => {
       await set('artifacts.actions.enabled', true);
       stubProvider({ eventCount: 9 });
       await fullSession();
@@ -313,7 +313,7 @@ describe('Artefakty sesji', () => {
       expect(providerBodies['recording/start']).toMatchObject({ redact: false });
     });
 
-    it('ukrywanie haseł: provider dostaje polecenie redakcji', async () => {
+    it('password redaction: the provider gets the redaction command', async () => {
       await set('artifacts.actions.enabled', true);
       await set('artifacts.actions.redactPasswords', true);
       stubProvider();
@@ -321,7 +321,7 @@ describe('Artefakty sesji', () => {
       expect(providerBodies['recording/start']).toMatchObject({ redact: true });
     });
 
-    it('retencja: usuwa wpisy starsze niż ustawiona liczba dni i każe providerowi zrobić to samo', async () => {
+    it('retention: deletes entries older than the configured number of days and tells the provider to do the same', async () => {
       stubProvider();
       await fullSession();
       await db.update(sessionArtifacts).set({ createdAt: new Date(Date.now() - 10 * 86_400_000) });
@@ -333,7 +333,7 @@ describe('Artefakty sesji', () => {
       expect(providerBodies['artifacts/prune']).toEqual({ days: 7 });
     });
 
-    it('ukrywanie haseł bez włączonego dziennika niczego nie uruchamia', async () => {
+    it('password redaction without the action log enabled starts nothing', async () => {
       await set('artifacts.actions.redactPasswords', true);
       stubProvider();
       await fullSession();

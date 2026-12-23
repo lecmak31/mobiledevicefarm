@@ -22,13 +22,13 @@ const { default: ChangePassword } = await import('../../src/pages/ChangePassword
  * first login ends up here. It must show the requirements before anyone clicks, not
  * after the server refuses.
  */
-describe('Ekran zmiany hasła', () => {
+describe('Change password screen', () => {
   beforeEach(() => {
     changeMock.mockReset().mockResolvedValue(undefined);
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('zmienia hasło', async () => {
+  it('changes the password', async () => {
     renderScreen(<ChangePassword />);
 
     const fields = screen.getAllByLabelText(/hasł|password/i);
@@ -40,7 +40,7 @@ describe('Ekran zmiany hasła', () => {
     await waitFor(() => expect(changeMock).toHaveBeenCalled());
   });
 
-  it('blokuje hasło poniżej 12 znaków i pokazuje wymaganie API', async () => {
+  it('blocks a password under 12 characters and shows the API requirement', async () => {
     renderScreen(<ChangePassword />);
     expect(screen.getByText(/12/)).toBeInTheDocument();
 
@@ -59,7 +59,7 @@ describe('Ekran zmiany hasła', () => {
     expect(pressButton).toBeEnabled();
   });
 
-  it('nie wysyła, gdy powtórzenie się nie zgadza', async () => {
+  it('does not submit when the repeat does not match', async () => {
     // A typo in the repeat would lock the account out — better to catch it on the
     // screen than to save it.
     renderScreen(<ChangePassword />);
@@ -75,7 +75,7 @@ describe('Ekran zmiany hasła', () => {
     expect(changeMock).not.toHaveBeenCalled();
   });
 
-  it('pokazuje powód odmowy serwera', async () => {
+  it("shows the server's refusal reason", async () => {
     changeMock.mockRejectedValue(new Error('Hasło jest zbyt proste'));
     renderScreen(<ChangePassword />);
 
@@ -88,7 +88,7 @@ describe('Ekran zmiany hasła', () => {
     expect(await screen.findByText(/zbyt proste/i)).toBeInTheDocument();
   });
 
-  it('pokazuje szczegół walidacji API zamiast Validation failed', async () => {
+  it('shows the API validation detail instead of Validation failed', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
       error: 'Validation failed',
       details: { newPassword: ['String must contain at least 12 character(s)'] },
@@ -104,7 +104,7 @@ describe('Ekran zmiany hasła', () => {
     expect(screen.queryByText('Validation failed')).not.toBeInTheDocument();
   });
 
-  it('zachowuje powód odmowy API przy błędnym obecnym haśle (401)', async () => {
+  it('keeps the API refusal reason for a wrong current password (401)', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
       error: 'Obecne hasło jest nieprawidłowe',
     }), { status: 401 })));
@@ -118,7 +118,7 @@ describe('Ekran zmiany hasła', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/current password is incorrect|obecne hasło jest nieprawidłowe/i);
   });
 
-  it('ostrzega o Caps Lock w każdym polu hasła i chowa komunikat po wyłączeniu', async () => {
+  it('warns about Caps Lock in every password field and hides the message once it is off', async () => {
     renderScreen(<ChangePassword />);
     for (const field of screen.getAllByLabelText(/hasł|password/i)) {
       await userEvent.click(field);

@@ -12,12 +12,12 @@ import {
  * Debugging over `adb` is completely silent from the server's point of view:
  * the person works in a console, the farm sees not one request, and after the
  * idle limit it takes the phone away mid-work. STF extends the lease on every
- * bit of traffic on the connection (`conn.on('userActivity')` in `connect.js`) —
+ * bit of traffic on the connection (`conn.on('userActivity')` in `connect.js`) -
  * same here, only the signal rides to the server in the heartbeat.
  */
 
 /**
- * A valid Android RSAPublicKey structure — the same one ~/.android/adbkey.pub
+ * A valid Android RSAPublicKey structure - the same one ~/.android/adbkey.pub
  * contains. The parser checks the byte layout, so a structure with the right
  * sizes is enough; nothing is signed with it.
  *
@@ -44,19 +44,19 @@ function adbStub() {
   };
 }
 
-describe('Aktywność mostu ADB', () => {
+describe('ADB bridge activity', () => {
   afterEach(async () => {
     await stopRemoteDebug('SERIAL-MOST');
     consumeBridgeActivity('SERIAL-MOST');
   });
 
-  it('bez połączenia nie zgłasza aktywności', async () => {
+  it('reports no activity without a connection', async () => {
     await startRemoteDebug(adbStub(), 'SERIAL-MOST', [adbKey()]);
 
     expect(consumeBridgeActivity('SERIAL-MOST')).toBe(false);
   });
 
-  it('otwarte połączenie liczy się jako praca — powtarzalnie (breakpoint = cisza)', async () => {
+  it('an open connection counts as work - repeatedly (breakpoint = silence)', async () => {
     const { port } = await startRemoteDebug(adbStub(), 'SERIAL-MOST', [adbKey()]);
 
     const client = net.createConnection({ host: '127.0.0.1', port });
@@ -68,11 +68,11 @@ describe('Aktywność mostu ADB', () => {
     await new Promise((r) => setTimeout(r, 50));
 
     // The key change: an open connection is activity even WITHOUT packets and on
-    // repeated reads — otherwise a debug session at a breakpoint would be killed.
+    // repeated reads - otherwise a debug session at a breakpoint would be killed.
     expect(consumeBridgeActivity('SERIAL-MOST')).toBe(true);
     expect(consumeBridgeActivity('SERIAL-MOST')).toBe(true);
 
-    // After the connection closes — no open bridge, no activity.
+    // After the connection closes - no open bridge, no activity.
     client.destroy();
     await new Promise((r) => setTimeout(r, 50));
     expect(consumeBridgeActivity('SERIAL-MOST')).toBe(false);

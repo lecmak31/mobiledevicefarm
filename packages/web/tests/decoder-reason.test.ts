@@ -13,14 +13,14 @@ import { decoderUnavailableReason } from '../src/components/device/ScreenViewer.
  * So the message must distinguish two different situations, because they lead to
  * two different actions: change the address or change the browser.
  */
-describe('Powód braku dekodera', () => {
-  it('po zwykłym http mówi o adresie, nie o przeglądarce', () => {
+describe('Missing decoder reason', () => {
+  it('over plain http it talks about the address, not the browser', () => {
     // Sending someone for a newer browser when the address is the problem is a
     // dead end — a newer browser would behave exactly the same.
     expect(decoderUnavailableReason(false)).toBe('viewer.needsSecureContext');
   });
 
-  it('w bezpiecznym kontekście zostaje przy braku obsługi', () => {
+  it('in a secure context it keeps the "not supported" reason', () => {
     // Here the fault really is the browser's: the context is fine, but there's
     // no decoder.
     expect(decoderUnavailableReason(true)).toBe('viewer.noWebCodecs');

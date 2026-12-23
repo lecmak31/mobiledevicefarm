@@ -11,10 +11,10 @@ import {
  *
  * Bytes are built the way they appear in the SM-A346B dump: the high bit
  * decides whether we read a session packet or a data packet. In 3.x there were
- * no session packets, and the flags sat one bit higher — a mistake here yields
+ * no session packets, and the flags sat one bit higher - a mistake here yields
  * a stream that looks corrupt even though everything arrives.
  */
-describe('Parser strumienia scrcpy', () => {
+describe('scrcpy stream parser', () => {
   const session = (w: number, h: number) => {
     const b = Buffer.alloc(12);
     b.writeUInt32BE(0x80000000, 0);
@@ -42,14 +42,14 @@ describe('Parser strumienia scrcpy', () => {
     return { packageNames, sessions };
   }
 
-  it('czyta pakiet sesji z rozmiarem obrazu', () => {
+  it('reads a session packet with the image size', () => {
     const parser = new ScrcpyStreamParser();
     const { sessions } = collect(parser);
     parser.push(session(368, 800));
     expect(sessions).toEqual([{ width: 368, height: 800 }]);
   });
 
-  it('rozpoznaje pakiet konfiguracyjny i klatkę kluczową', () => {
+  it('recognizes a config packet and a keyframe', () => {
     const parser = new ScrcpyStreamParser();
     const { packageNames } = collect(parser);
     parser.push(pkg(CONFIG, Buffer.from([1, 2, 3])));
@@ -61,7 +61,7 @@ describe('Parser strumienia scrcpy', () => {
     expect(packageNames[2].pts).toBe(6000n);
   });
 
-  it('nie myli pakietu sesji z klatką o wysokim PTS', () => {
+  it('does not mistake a high-PTS frame for a session packet', () => {
     // PTS takes 61 bits, so a large value can't set the session bit.
     const parser = new ScrcpyStreamParser();
     const { packageNames, sessions } = collect(parser);
@@ -71,7 +71,7 @@ describe('Parser strumienia scrcpy', () => {
     expect(packageNames[0].pts).toBe(0x1FFFFFFFFFFFFFFFn);
   });
 
-  it('czyta sesję pojawiającą się w środku strumienia', () => {
+  it('reads a session appearing mid-stream', () => {
     // This is what a screen rotation looks like: data, new size, more data.
     const parser = new ScrcpyStreamParser();
     const { packageNames, sessions } = collect(parser);
@@ -85,7 +85,7 @@ describe('Parser strumienia scrcpy', () => {
     expect(packageNames.map((p) => p.type)).toEqual([PACKET_DELTA, PACKET_CONFIG]);
   });
 
-  it('składa pakiet nadchodzący w kawałkach', () => {
+  it('assembles a packet arriving in chunks', () => {
     // TCP splits data wherever it likes; the parser must wait for the rest.
     const parser = new ScrcpyStreamParser();
     const { packageNames } = collect(parser);
@@ -101,7 +101,7 @@ describe('Parser strumienia scrcpy', () => {
     expect(packageNames[0].data).toEqual(Buffer.from([7, 7, 7, 7, 7]));
   });
 
-  it('czeka na całą sesję rozbitą na dwa kawałki', () => {
+  it('waits for a whole session split into two chunks', () => {
     const parser = new ScrcpyStreamParser();
     const { sessions } = collect(parser);
     const s = session(368, 800);

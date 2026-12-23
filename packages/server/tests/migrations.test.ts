@@ -54,7 +54,7 @@ function scratchUrl(): string {
   return u.toString();
 }
 
-describe('Migracje bazy', () => {
+describe('Database migrations', () => {
   let admin: ReturnType<typeof postgres>;
   let scratch: ReturnType<typeof postgres>;
 
@@ -73,7 +73,7 @@ describe('Migracje bazy', () => {
     await admin?.end();
   }, 30_000);
 
-  it('buduje komplet tabel na pustej bazie', async () => {
+  it('builds the full set of tables on an empty database', async () => {
     const rows = await scratch<{ table_name: string }[]>`
       SELECT table_name FROM information_schema.tables
       WHERE table_schema = 'public' ORDER BY table_name
@@ -81,7 +81,7 @@ describe('Migracje bazy', () => {
     expect(rows.map((r) => r.table_name)).toEqual(EXPECTED_TABLES);
   });
 
-  it('odtwarza kolumny dodane późniejszymi zmianami schematu', async () => {
+  it('recreates columns added by later schema changes', async () => {
     // Regression guard in case someone adds a column to schema.ts without
     // generating a migration — a fresh deployment would then get a different
     // database than existing ones, and the difference would only surface in
@@ -95,7 +95,7 @@ describe('Migracje bazy', () => {
     expect(names).toContain('team_id');
   });
 
-  it('zapisuje zastosowane migracje w tabeli śledzącej', async () => {
+  it('records applied migrations in the tracking table', async () => {
     const rows = await scratch<{ hash: string; created_at: string }[]>`
       SELECT hash, created_at FROM drizzle.__drizzle_migrations ORDER BY created_at
     `;
@@ -105,7 +105,7 @@ describe('Migracje bazy', () => {
     expect(rows.map((r) => r.hash)).toEqual(onDisk.map((m) => m.hash));
   });
 
-  it('drugi przebieg niczego nie zmienia', async () => {
+  it('a second run changes nothing', async () => {
     // A deployment may run the migrations again — it has to be safe.
     await migrate(drizzle(scratch), { migrationsFolder: MIGRATIONS_FOLDER });
 
@@ -117,7 +117,7 @@ describe('Migracje bazy', () => {
     );
   });
 
-  it('klucze obce są odtworzone', async () => {
+  it('foreign keys are recreated', async () => {
     const rows = await scratch<{ constraint_name: string }[]>`
       SELECT constraint_name FROM information_schema.table_constraints
       WHERE table_schema = 'public' AND constraint_type = 'FOREIGN KEY'

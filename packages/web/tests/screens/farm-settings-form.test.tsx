@@ -117,8 +117,8 @@ beforeEach(() => {
   serve();
 });
 
-describe('Ustawienia farmy — każda sekcja i jej pola', () => {
-  it('każda sekcja pokazuje swoje pola z wartościami z serwera', async () => {
+describe('Farm settings - every section and its fields', () => {
+  it('every section shows its fields with values from the server', async () => {
     serve({
       'announcement.enabled': true,
       'announcement.text': 'Przegląd w sobotę',
@@ -176,7 +176,7 @@ describe('Ustawienia farmy — każda sekcja i jej pola', () => {
     expect(screen.getByPlaceholderText(/com\.example\.myapp/)).toHaveValue('com.example.shop');
   });
 
-  it('na start nic nie jest oznaczone jako niezapisane', async () => {
+  it('nothing is marked unsaved at the start', async () => {
     await renderForm();
     await screen.findByRole('button', { name: SAVE });
     // The very first frame after loading compares an empty form copy with the
@@ -291,8 +291,8 @@ const EDITS: {
   },
 ];
 
-describe('Ustawienia farmy — zmiana każdego ustawienia', () => {
-  it.each(EDITS)('$key: kropka w swojej sekcji, zapis wysyła nową wartość, po zapisie czysto', async ({ key, tab, initial, edit, expected }) => {
+describe('Farm settings - changing every setting', () => {
+  it.each(EDITS)('$key: dot in its section, save sends the new value, clean after save', async ({ key, tab, initial, edit, expected }) => {
     serve(initial);
     await renderForm();
     await openTab(tab);
@@ -314,13 +314,13 @@ describe('Ustawienia farmy — zmiana każdego ustawienia', () => {
     expect(screen.getByRole('button', { name: SAVE })).toBeDisabled();
   });
 
-  it('formularz obejmuje wszystkie 22 ustawienia', () => {
+  it('the form covers all 22 settings', () => {
     // SMS and crash collection used to have no switch — only the API could change them.
     const covered = new Set(EDITS.map((e) => e.key));
     expect(Object.keys(DEFAULTS).filter((k) => !covered.has(k))).toEqual([]);
   });
 
-  it('zapis wysyła tylko zmienione ustawienia', async () => {
+  it('save sends only the changed settings', async () => {
     // Sending every loaded key overwrote another admin's concurrent change, pinned
     // defaults as stored rows and filled the audit log with untouched keys.
     serve({ 'sms.reader.enabled': true, 'artifacts.crash.enabled': false });
@@ -333,7 +333,7 @@ describe('Ustawienia farmy — zmiana każdego ustawienia', () => {
     expect(api.update.mock.calls[0][0]).toEqual({ 'artifacts.logcat.enabled': false });
   });
 
-  it('zmiany w kilku sekcjach idą jednym zapisem i każda sekcja ma swoją kropkę', async () => {
+  it('changes in several sections go in one save and each section gets its dot', async () => {
     await renderForm();
     await screen.findByRole('checkbox', { name: /show an announcement|komunikat/i });
     await userEvent.click(screen.getByRole('checkbox', { name: /show an announcement|komunikat/i }));
@@ -349,7 +349,7 @@ describe('Ustawienia farmy — zmiana każdego ustawienia', () => {
     expect(api.update.mock.calls[0][0]).toMatchObject({ 'announcement.enabled': true, 'alerts.batteryPercent': 35 });
   });
 
-  it('w trakcie zapisu przycisk jest zablokowany i mówi, że zapisuje', async () => {
+  it('while saving the button is disabled and says it is saving', async () => {
     let finish!: (v: unknown) => void;
     api.update.mockImplementation(() => new Promise((r) => (finish = r)));
     await renderForm();
@@ -363,8 +363,8 @@ describe('Ustawienia farmy — zmiana każdego ustawienia', () => {
   });
 });
 
-describe('Ustawienia farmy — pola zależne', () => {
-  it('„Ukryj tekst pól hasła” jest nieaktywne, dopóki nagrywanie akcji jest wyłączone', async () => {
+describe('Farm settings - dependent fields', () => {
+  it('"Hide password-field text" is inactive while action recording is off', async () => {
     await renderForm();
     await openTab('artifacts');
     const redact = screen.getByRole('checkbox', { name: /hide password-field text|hase/i });
@@ -381,7 +381,7 @@ describe('Ustawienia farmy — pola zależne', () => {
     expect(redact).toBeChecked();
   });
 
-  it('progi ostrzeżeń są nieaktywne przy wyłączonych ostrzeżeniach', async () => {
+  it('alert thresholds are inactive while alerts are off', async () => {
     await renderForm();
     await openTab('alerts');
     const thresholds = screen.getAllByRole('spinbutton');
@@ -392,7 +392,7 @@ describe('Ustawienia farmy — pola zależne', () => {
     thresholds.forEach((f) => expect(f).toBeDisabled());
   });
 
-  it('treść i poziom komunikatu da się przygotować przy wyłączonym komunikacie', async () => {
+  it('announcement text and level can be prepared while the announcement is off', async () => {
     // By design (settings.service.ts): the text is prepared ahead and switched on later.
     await renderForm();
     expect(await screen.findByRole('checkbox', { name: /show an announcement|komunikat/i })).not.toBeChecked();
@@ -400,14 +400,14 @@ describe('Ustawienia farmy — pola zależne', () => {
     expect(screen.getByRole('combobox', { name: /severity|waga/i })).toBeEnabled();
   });
 
-  it('poziom komunikatu ma dokładnie trzy wartości z rejestru', async () => {
+  it('announcement level has exactly three values from the registry', async () => {
     await renderForm();
     const level = await screen.findByRole('combobox', { name: /severity|waga/i });
     const values = within(level).getAllByRole('option').map((o) => (o as HTMLOptionElement).value);
     expect(values).toEqual(['info', 'warning', 'critical']);
   });
 
-  it('ustawień i urządzeń nie da się ukryć z paska — nie ma ich na liście', async () => {
+  it('settings and devices cannot be hidden from the bar - they are not on the list', async () => {
     await renderForm();
     await openTab('interface');
     const group = screen.getByRole('group', { name: /navigation tabs|zakładki/i });
@@ -417,8 +417,8 @@ describe('Ustawienia farmy — pola zależne', () => {
   });
 });
 
-describe('Ustawienia farmy — granice pól', () => {
-  it('pola liczbowe dostają min i max z definicji serwera', async () => {
+describe('Farm settings - field bounds', () => {
+  it('number fields get min and max from the server definition', async () => {
     await renderForm();
     await openTab('artifacts');
     const retention = screen.getByDisplayValue('14');
@@ -439,7 +439,7 @@ describe('Ustawienia farmy — granice pól', () => {
     expect(bounds(/session longer|sesja dłuższa/i)).toEqual(['1', '48']);
   });
 
-  it('pola tekstowe mają limit długości z definicji', async () => {
+  it('text fields have a length limit from the definition', async () => {
     serve({}, {
       ...DEFINITIONS,
       'announcement.text': { type: 'text', default: '', maxLength: 120 },
@@ -454,7 +454,7 @@ describe('Ustawienia farmy — granice pól', () => {
     expect(screen.getByRole('textbox', { name: /open url/i })).toHaveAttribute('maxLength', '300');
   });
 
-  it('bez definicji z serwera limity tekstu wracają do wartości rejestru', async () => {
+  it('without server definitions text limits fall back to registry values', async () => {
     serve({}, {});
     await renderForm();
     expect(await screen.findByPlaceholderText(/saturday 12\.09|sobota 12\.09/i)).toHaveAttribute('maxLength', '500');
@@ -464,7 +464,7 @@ describe('Ustawienia farmy — granice pól', () => {
     expect(screen.getByRole('textbox', { name: /open url/i })).toHaveAttribute('maxLength', '2048');
   });
 
-  it('limit długości obcina wpisywany tekst etykiety', async () => {
+  it('the length limit truncates the typed label text', async () => {
     await renderForm();
     await openTab('accounts');
     const field = screen.getByRole('textbox', { name: /login field label|etykieta/i });
@@ -473,12 +473,12 @@ describe('Ustawienia farmy — granice pól', () => {
   });
 });
 
-describe('Ustawienia farmy — bez uprawnień', () => {
+describe('Farm settings - without permission', () => {
   it.each([
     ['tester', TESTER],
     ['team-lead', { ...TESTER, id: 'lead-1', role: 'team-lead' }],
     ['viewer', { ...TESTER, id: 'viewer-1', role: 'viewer' }],
-  ])('%s widzi każde pole w każdej sekcji, ale zablokowane', async (_role, user) => {
+  ])('%s sees every field in every section, but disabled', async (_role, user) => {
     currentUser = user;
     serve({ 'artifacts.actions.enabled': true });
     await renderForm();
@@ -495,7 +495,7 @@ describe('Ustawienia farmy — bez uprawnień', () => {
     expect(api.update).not.toHaveBeenCalled();
   });
 
-  it('administrator ma pola aktywne', async () => {
+  it('an admin has the fields enabled', async () => {
     await renderForm();
     await screen.findByRole('button', { name: SAVE });
     for (const tab of ['announcement', 'accounts', 'cleanup', 'interface'] as TabId[]) {
@@ -505,8 +505,8 @@ describe('Ustawienia farmy — bez uprawnień', () => {
   });
 });
 
-describe('Ustawienia farmy — odmowa serwera', () => {
-  it('pokazuje błąd walidacji i nie gubi niezapisanej zmiany', async () => {
+describe('Farm settings - server refusal', () => {
+  it('shows the validation error and keeps the unsaved change', async () => {
     api.update.mockRejectedValue(
       new ApiError(400, 'Invalid settings', {
         error: 'Nieprawidłowe ustawienia',
@@ -528,7 +528,7 @@ describe('Ustawienia farmy — odmowa serwera', () => {
     expect(screen.getByRole('button', { name: SAVE })).toBeEnabled();
   });
 
-  it('błąd bez treści zamienia na ogólny komunikat', async () => {
+  it('turns an error without content into a generic message', async () => {
     api.update.mockRejectedValue({});
     await renderForm();
     await userEvent.click(await screen.findByRole('checkbox', { name: /show an announcement|komunikat/i }));
@@ -536,7 +536,7 @@ describe('Ustawienia farmy — odmowa serwera', () => {
     expect(await screen.findByText(/could not save settings|nie udało się zapisać/i)).toBeInTheDocument();
   });
 
-  it('udany zapis po błędzie chowa komunikat o błędzie', async () => {
+  it('a successful save after an error hides the error message', async () => {
     api.update.mockRejectedValueOnce(new ApiError(400, 'Invalid settings'));
     await renderForm();
     await userEvent.click(await screen.findByRole('checkbox', { name: /show an announcement|komunikat/i }));
@@ -548,7 +548,7 @@ describe('Ustawienia farmy — odmowa serwera', () => {
     expect(screen.queryByText('Invalid settings')).not.toBeInTheDocument();
   });
 
-  it('nieudane wczytanie ustawień nie blokuje ekranu', async () => {
+  it('a failed settings load does not block the screen', async () => {
     api.get.mockRejectedValue(new Error('offline'));
     await renderForm();
     expect(await screen.findByRole('button', { name: SAVE })).toBeDisabled();

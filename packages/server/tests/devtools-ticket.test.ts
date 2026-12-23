@@ -8,7 +8,7 @@ import { resetDatabase, commonPoolId } from './helpers/db.js';
 import { createUser } from './helpers/users.js';
 
 /** Full Chrome DevTools: a separate one-time ticket, only for the session holder. */
-describe('Pełne DevTools — bilet', () => {
+describe('Full DevTools - ticket', () => {
   let app: FastifyInstance;
   let owner: string;
   let other: string;
@@ -39,7 +39,7 @@ describe('Pełne DevTools — bilet', () => {
     expect((await call('/api/v1/devices/AND1/control', owner)).statusCode).toBeLessThan(300);
   });
 
-  it('posiadacz sesji dostaje bilet DevTools (nie bilet podglądu) i rewizję frontendu', async () => {
+  it('the session holder gets a DevTools ticket (not a preview ticket) and the frontend revision', async () => {
     const res = await call('/api/v1/devices/AND1/inspect/devtools', owner);
     expect(res.statusCode).toBe(200);
     const body = res.json();
@@ -48,13 +48,13 @@ describe('Pełne DevTools — bilet', () => {
     expect(await getRedis().get(`mdf:stream-ticket:${body.ticket}`)).toBeNull();
   });
 
-  it('ktoś bez sesji na telefonie — 403, bez biletu', async () => {
+  it('someone without a session on the phone - 403, no ticket', async () => {
     const res = await call('/api/v1/devices/AND1/inspect/devtools', other);
     expect(res.statusCode).toBe(403);
     expect(res.json().ticket).toBeUndefined();
   });
 
-  it('brak debugowalnego WebView — 409 z providera przechodzi dalej, bez biletu', async () => {
+  it('no debuggable WebView - the 409 from the provider is passed on, no ticket', async () => {
     providerReply = () => Response.json({ error: 'none', code: 'no_webview' }, { status: 409 });
     const res = await call('/api/v1/devices/AND1/inspect/devtools', owner);
     expect(res.statusCode).toBe(409);

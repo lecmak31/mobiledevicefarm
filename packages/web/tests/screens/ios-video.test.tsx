@@ -40,8 +40,8 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
-describe('Podgląd iPhone’a: H.264 z kabla, MJPEG w zapasie', () => {
-  it('z WebCodecs i adresem H.264 — kanwa z obrazem z telefonu, nie MJPEG', async () => {
+describe('iPhone preview: H.264 over the cable, MJPEG as fallback', () => {
+  it("with WebCodecs and an H.264 address - a canvas with the phone's image, not MJPEG", async () => {
     vi.stubGlobal('VideoDecoder', class { state = 'unconfigured'; configure() {} close() {} });
     vi.stubGlobal('WebSocket', FakeSocket);
     const view = open();
@@ -51,7 +51,7 @@ describe('Podgląd iPhone’a: H.264 z kabla, MJPEG w zapasie', () => {
     view.unmount();
   });
 
-  it('gdy strumień H.264 się zerwie — wraca do MJPEG z nowym biletem', async () => {
+  it('when the H.264 stream drops - falls back to MJPEG with a new ticket', async () => {
     vi.stubGlobal('VideoDecoder', class { state = 'unconfigured'; configure() {} close() {} });
     vi.stubGlobal('WebSocket', FakeSocket);
     const view = open();
@@ -63,14 +63,14 @@ describe('Podgląd iPhone’a: H.264 z kabla, MJPEG w zapasie', () => {
     view.unmount();
   });
 
-  it('przeglądarka bez WebCodecs (np. http spoza localhosta) — od razu MJPEG', async () => {
+  it('a browser without WebCodecs (e.g. http outside localhost) - MJPEG right away', async () => {
     const view = open();
     await waitFor(() => expect(document.querySelector(`img[src^="${MJPEG}"]`)).not.toBeNull());
     expect(screen.queryByTestId('ios-video')).toBeNull();
     view.unmount();
   });
 
-  it('provider bez przechwytywania (brak adresu H.264) — MJPEG', async () => {
+  it('a provider without capture (no H.264 address) - MJPEG', async () => {
     vi.stubGlobal('VideoDecoder', class {});
     api.streamTicket.mockResolvedValue({ ticket: 't1', streamUrl: MJPEG, audioStreamUrl: null, videoStreamUrl: null });
     const view = open();

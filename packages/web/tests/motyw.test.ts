@@ -40,8 +40,8 @@ function files(dir: string): string[] {
  */
 const FORBIDDEN_BG = /\b(bg|border)-(amber|yellow|red|green|blue|purple)-(50|100|200|300)\b/;
 
-describe('Ekrany trzymają się tokenów motywu', () => {
-  it('nie używa jasnych odcieni palet jako tła stanów', () => {
+describe('Screens stick to theme tokens', () => {
+  it('does not use light palette shades as state backgrounds', () => {
     const offenders: string[] = [];
 
     for (const file of files(SRC_DIR)) {
@@ -63,7 +63,7 @@ describe('Ekrany trzymają się tokenów motywu', () => {
 
   const allFiles = files(SRC_DIR);
 
-  it('nie zostawia tła zaszytego na biało', () => {
+  it('does not leave a background hardcoded to white', () => {
     const offenders: string[] = [];
 
     for (const file of allFiles) {
@@ -79,7 +79,7 @@ describe('Ekrany trzymają się tokenów motywu', () => {
     expect(offenders, `zamiast bg-white użyj bg-surface: ${offenders.join(', ')}`).toEqual([]);
   });
 
-  it('nie używa granatu marki jako koloru tekstu', () => {
+  it('does not use the brand navy as a text color', () => {
     // `brand-navy` is a fixed brand color, not a theme token — it disappears on a
     // dark background. Content uses `text-content`; emphasis comes from weight and accent.
     const offenders: string[] = [];

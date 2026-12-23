@@ -49,8 +49,8 @@ const PIXEL = {
   colorBlindness: null,
 } as const;
 
-describe('Nakładka: maska kształtu', () => {
-  it('rysuje zaokrąglenia i wycięcie', () => {
+describe('Overlay: shape mask', () => {
+  it('draws rounded corners and the cutout', () => {
     const { container } = renderScreen(
       <ScreenOverlay presentation={PIXEL} imageWidth={1080} imageHeight={2424} />
     );
@@ -64,7 +64,7 @@ describe('Nakładka: maska kształtu', () => {
     expect(paths[1].getAttribute('d')).toBe(PIXEL.shape.cutout.path);
   });
 
-  it('nie przechwytuje dotknięć', () => {
+  it('does not intercept touches', () => {
     // The phone's touchscreen is still under the mask — a corner you can't see
     // still responds to touch and must receive it.
     const { container } = renderScreen(
@@ -76,7 +76,7 @@ describe('Nakładka: maska kształtu', () => {
     );
   });
 
-  it('milczy, gdy telefon jest obrócony względem opisu kształtu', () => {
+  it('stays silent when the phone is rotated relative to the shape description', () => {
     // The shape describes the screen in portrait, the stream arrived in landscape.
     // The mask would then draw the corners across the image — better to draw nothing.
     const { container } = renderScreen(
@@ -85,7 +85,7 @@ describe('Nakładka: maska kształtu', () => {
     expect(container.querySelector('svg')).toBeNull();
   });
 
-  it('milczy, gdy telefon nie ma czego zasłaniać', () => {
+  it('stays silent when the phone has nothing to cover', () => {
     const flat = {
       shape: {
         width: 1080,
@@ -101,7 +101,7 @@ describe('Nakładka: maska kształtu', () => {
     expect(container.querySelector('svg')).toBeNull();
   });
 
-  it('bez odczytu z telefonu nie zgaduje kształtu', () => {
+  it('does not guess the shape without a reading from the phone', () => {
     const { container } = renderScreen(
       <ScreenOverlay presentation={null} imageWidth={1080} imageHeight={2424} />
     );
@@ -109,31 +109,31 @@ describe('Nakładka: maska kształtu', () => {
   });
 });
 
-describe('Zgodność kształtu z obrazem', () => {
-  it('przyjmuje drobne rozjazdy proporcji', () => {
+describe('Shape matches the image', () => {
+  it('accepts small aspect-ratio drift', () => {
     // The stream is sometimes rescaled, so the aspect ratio can differ at the third
     // decimal place — that is not a rotation.
     expect(shapeMatches({ width: 1080, height: 2424 }, 1079, 2424)).toBe(true);
   });
 
-  it('odrzuca obrót', () => {
+  it('rejects rotation', () => {
     expect(shapeMatches({ width: 1080, height: 2424 }, 2424, 1080)).toBe(false);
   });
 
-  it('odrzuca brak wymiarów obrazu', () => {
+  it('rejects missing image dimensions', () => {
     expect(shapeMatches({ width: 1080, height: 2424 }, 0, 0)).toBe(false);
   });
 });
 
-describe('Plakietka o transformacji barw', () => {
-  it('mówi, czego podgląd nie pokazuje', () => {
+describe('Color-transform badge', () => {
+  it('says what the preview does not show', () => {
     renderScreen(
       <TransformBadge presentation={{ ...PIXEL, transforms: ['inversion'] }} />
     );
     expect(screen.getByText(/color inversion/i)).toBeInTheDocument();
   });
 
-  it('wymienia wszystko, co telefon nakłada naraz', () => {
+  it('lists everything the phone applies at once', () => {
     renderScreen(
       <TransformBadge
         presentation={{ ...PIXEL, transforms: ['dimming', 'blueLight'] }}
@@ -142,12 +142,12 @@ describe('Plakietka o transformacji barw', () => {
     expect(screen.getByText(/extra dim, blue light filter/i)).toBeInTheDocument();
   });
 
-  it('milczy, gdy telefon niczego nie nakłada', () => {
+  it('stays silent when the phone applies nothing', () => {
     renderScreen(<TransformBadge presentation={PIXEL} />);
     expect(screen.queryByText(/simulates|applies/i)).not.toBeInTheDocument();
   });
 
-  it('trzyma stałą wysokość, żeby podgląd nie zmieniał rozmiaru', () => {
+  it('keeps a fixed height so the preview does not resize', () => {
     // The badge appearing took 26 px from the preview area and the phone shrank the
     // moment inversion turned on. jsdom doesn't compute layout, so we check the
     // mechanism: the same bar at the same height in both states.
@@ -169,7 +169,7 @@ describe('Plakietka o transformacji barw', () => {
  * matrix must match the one Android applies, and the badge must say plainly that
  * it's a simulation.
  */
-describe('Symulacja inwersji', () => {
+describe('Inversion simulation', () => {
   /** A matrix row: three color coefficients, the alpha coefficient, an offset. */
   const applyInversion = ([r, g, b]: number[]) =>
     INVERSION_MATRIX.slice(0, 3).map((w) => w[0] * r + w[1] * g + w[2] * b + w[4]);
@@ -177,18 +177,18 @@ describe('Symulacja inwersji', () => {
   const approxEqual = (a: number[], b: number[]) =>
     a.every((v, i) => Math.abs(v - b[i]) < 0.005);
 
-  it('zamienia biel w czerń i czerń w biel', () => {
+  it('turns white into black and black into white', () => {
     expect(approxEqual(applyInversion([1, 1, 1]), [0, 0, 0])).toBe(true);
     expect(approxEqual(applyInversion([0, 0, 0]), [1, 1, 1])).toBe(true);
   });
 
-  it('zostawia szarość 50% na miejscu', () => {
+  it('leaves 50% gray in place', () => {
     // A check that the filter computes in the same space as Android.
     // In linear space the same matrix would give ~0.9 here instead of 0.5.
     expect(approxEqual(applyInversion([0.5, 0.5, 0.5]), [0.5, 0.5, 0.5])).toBe(true);
   });
 
-  it('zachowuje barwę, a nie odwraca jej jak `invert(1)`', () => {
+  it('preserves hue rather than flipping it like `invert(1)`', () => {
     // Red should come out light red, not green — that's the difference between
     // Android's matrix and a plain `255 − value`.
     const [r, g, b] = applyInversion([1, 0, 0]);
@@ -197,7 +197,7 @@ describe('Symulacja inwersji', () => {
     expect(Math.abs(g - b)).toBeLessThan(0.01);
   });
 
-  it('nakłada filtr tylko wtedy, gdy telefon ma włączoną inwersję', () => {
+  it('applies the filter only when the phone has inversion on', () => {
     expect(imageFilter(null)).toBeUndefined();
     expect(imageFilter(PIXEL)).toBeUndefined();
     expect(imageFilter({ ...PIXEL, transforms: ['inversion'] })).toBe(
@@ -205,13 +205,13 @@ describe('Symulacja inwersji', () => {
     );
   });
 
-  it('nie udaje tego, czego nie umie odtworzyć', () => {
+  it('does not fake what it cannot reproduce', () => {
     // The preview doesn't reproduce dimming or the blue-light filter — it only
     // warns about them.
     expect(imageFilter({ ...PIXEL, transforms: ['dimming'] })).toBeUndefined();
   });
 
-  it('udostępnia definicję filtra w liczeniu sRGB', () => {
+  it('exposes the filter definition computed in sRGB', () => {
     const { container } = renderScreen(
       <ScreenOverlay
         presentation={{ ...PIXEL, transforms: ['inversion'] }}
@@ -225,7 +225,7 @@ describe('Symulacja inwersji', () => {
     expect(filter?.getAttribute('color-interpolation-filters')).toBe('sRGB');
   });
 
-  it('mówi, że symuluje, a nie że pokazuje', () => {
+  it('says it simulates, not that it shows', () => {
     renderScreen(
       <TransformBadge presentation={{ ...PIXEL, transforms: ['inversion'] }} />
     );
@@ -233,7 +233,7 @@ describe('Symulacja inwersji', () => {
     expect(screen.queryByText(/cannot show/i)).not.toBeInTheDocument();
   });
 
-  it('rozdziela to, co udaje, od tego, o czym tylko uprzedza', () => {
+  it('separates what it simulates from what it only warns about', () => {
     renderScreen(
       <TransformBadge
         presentation={{ ...PIXEL, transforms: ['inversion', 'dimming'] }}
@@ -251,19 +251,19 @@ describe('Symulacja inwersji', () => {
  * `combinedMatrix` must give exactly the same result as applying the chain's
  * matrices one after another — otherwise the preview would drift from the phone.
  */
-describe('Złożenie macierzy dla WebGL', () => {
+describe('Matrix composition for WebGL', () => {
   const applyMatrix = (m: number[][], [r, g, b]: number[]) =>
     m.slice(0, 3).map((w) => w[0] * r + w[1] * g + w[2] * b + w[4]);
   const approxEqual = (a: number[], b: number[]) =>
     a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
 
-  it('bez transformacji nie ma macierzy', () => {
+  it('no transform means no matrix', () => {
     expect(combinedMatrix(null)).toBeNull();
     expect(combinedMatrix(PIXEL)).toBeNull();
     expect(combinedMatrix({ ...PIXEL, transforms: ['dimming'] })).toBeNull();
   });
 
-  it('pojedyncza inwersja przechodzi bez zmian', () => {
+  it('a single inversion passes through unchanged', () => {
     const composed = combinedMatrix({ ...PIXEL, transforms: ['inversion'] })!;
     const inv = INVERSION_MATRIX.map((w) => [...w]);
     for (const color of [[1, 0, 0], [0.3, 0.6, 0.1], [1, 1, 1]]) {
@@ -271,7 +271,7 @@ describe('Złożenie macierzy dla WebGL', () => {
     }
   });
 
-  it('składa korekcję przed inwersją, tak jak łańcuch', () => {
+  it('composes correction before inversion, just like the chain', () => {
     const pres = {
       ...PIXEL,
       transforms: ['inversion', 'colorBlindness'] as ('inversion' | 'colorBlindness')[],
@@ -293,14 +293,14 @@ describe('Złożenie macierzy dla WebGL', () => {
  * space. We check the reimplemented algorithm with invariants that must hold no
  * matter how the numbers come out.
  */
-describe('Symulacja korekcji barw', () => {
+describe('Color correction simulation', () => {
   const applyMatrix = (m: number[][], [r, g, b]: number[]) =>
     m.slice(0, 3).map((w) => w[0] * r + w[1] * g + w[2] * b + w[4]);
 
   const approxEqual = (a: number[], b: number[], tol = 0.01) =>
     a.every((v, i) => Math.abs(v - b[i]) < tol);
 
-  it('nie rusza bieli ani czerni', () => {
+  it('leaves white and black alone', () => {
     // White lies in the plane the algorithm projects onto — by definition it can't
     // shift. If it did, the whole screen would change hue.
     for (const mode of [11, 12, 13]) {
@@ -310,14 +310,14 @@ describe('Symulacja korekcji barw', () => {
     }
   });
 
-  it('korekcja deuteranomalii rozsypuje błąd zieleni na pozostałe kanały', () => {
+  it('deuteranomaly correction spreads the green error onto the other channels', () => {
     // That's what correction is: what the eye can't tell apart should appear where
     // it will be seen. So pure green must raise the red channel.
     const [r] = applyMatrix(colorBlindnessMatrix(12, 0.7)!, [0, 1, 0]);
     expect(r).toBeGreaterThan(0.05);
   });
 
-  it('sama symulacja wady jest rzutem, więc powtórzona nic nie zmienia', () => {
+  it('simulating the deficiency alone is a projection, so repeating it changes nothing', () => {
     // Values below ten are simulation, not correction: the image should look as a
     // person with the deficiency sees it. It's a projection onto a plane, so applied
     // a second time it must give the same — otherwise it wouldn't be one.
@@ -326,19 +326,19 @@ describe('Symulacja korekcji barw', () => {
     expect(approxEqual(applyMatrix(m, once), once)).toBe(true);
   });
 
-  it('korekcja robi coś innego niż sama symulacja tej samej wady', () => {
+  it('correction does something different from simulating the same deficiency', () => {
     const simulation = applyMatrix(colorBlindnessMatrix(2, 0.7)!, [0, 1, 0]);
     const correction = applyMatrix(colorBlindnessMatrix(12, 0.7)!, [0, 1, 0]);
     expect(approxEqual(simulation, correction)).toBe(false);
   });
 
-  it('nasycenie steruje siłą korekcji', () => {
+  it('saturation controls correction strength', () => {
     const weak = applyMatrix(colorBlindnessMatrix(12, 0.2)!, [0, 1, 0])[0];
     const strong = applyMatrix(colorBlindnessMatrix(12, 1)!, [0, 1, 0])[0];
     expect(strong).toBeGreaterThan(weak);
   });
 
-  it('nie zna trybów spoza trzech wad', () => {
+  it('does not know modes beyond the three deficiencies', () => {
     // Zero is monochromacy, which Android does with a separate luminance matrix, not
     // the Daltonizer — faking anything here would be guessing.
     expect(colorBlindnessMatrix(0, 0.7)).toBeNull();
@@ -346,7 +346,7 @@ describe('Symulacja korekcji barw', () => {
     expect(colorBlindnessMatrix(15, 0.7)).toBeNull();
   });
 
-  it('nakłada korekcję przed inwersją, tak jak telefon', () => {
+  it('applies correction before inversion, just like the phone', () => {
     // SurfaceFlinger composes `clientColorMatrix * saturation * daltonizer`, so
     // correction reaches the pixel first. An SVG filter feeds one step's output
     // into the next, so the order in the array is the order of application.
@@ -357,16 +357,16 @@ describe('Symulacja korekcji barw', () => {
     });
     expect(chain).toHaveLength(2);
     expect(chain[0]).toEqual(colorBlindnessMatrix(12, 0.7));
-    expect(chain[1][0][0]).toBe(0.402); // pierwszy wiersz macierzy inwersji
+    expect(chain[1][0][0]).toBe(0.402); // first row of the inversion matrix
   });
 
-  it('szarość nakłada macierzą luminancji Androida', () => {
+  it("applies grayscale with Android's luminance matrix", () => {
     const chain = simulationMatrices({ ...PIXEL, transforms: ['grayscale'] });
     expect(chain).toHaveLength(1);
     expect(applyMatrix(chain[0], [1, 0, 0])).toEqual([0.2126, 0.2126, 0.2126]);
   });
 
-  it('mówi, że symuluje korekcję barw', () => {
+  it('says it simulates color correction', () => {
     renderScreen(
       <TransformBadge
         presentation={{
@@ -388,29 +388,29 @@ describe('Symulacja korekcji barw', () => {
  * the phone. The frame must take on the phone's radius so the mask hides under its
  * edge.
  */
-describe('Zaokrąglenie ramki podglądu', () => {
-  it('przelicza promień telefonu na szerokość ramki', () => {
+describe('Preview frame rounding', () => {
+  it("converts the phone's radius to the frame width", () => {
     // 138 px on a 1080 px screen is 12.8% of the width; a 400 px frame → 51 px.
     expect(frameRadius(PIXEL, 400, 1080, 2424)).toBe('51px 51px 51px 51px');
   });
 
-  it('dolicza obwódkę, żeby wewnętrzny klip miał promień maski', () => {
+  it("adds the border so the inner clip has the mask's radius", () => {
     // The mask measures from the width inside the border: 138 · (392/1080) = 50 px.
     // Outer radius 50 + 4 = 54 px, so the inner clip 54 − 4 = 50 px coincides with
     // the mask and the dark arc in the corner disappears.
     expect(frameRadius(PIXEL, 400, 1080, 2424, 4)).toBe('54px 54px 54px 54px');
   });
 
-  it('milczy, gdy telefon jest obrócony względem opisu kształtu', () => {
+  it('stays silent when the phone is rotated relative to the shape description', () => {
     expect(frameRadius(PIXEL, 400, 2424, 1080)).toBeUndefined();
   });
 
-  it('milczy bez odczytu z telefonu i bez znanej szerokości ramki', () => {
+  it('stays silent without a reading from the phone and without a known frame width', () => {
     expect(frameRadius(null, 400, 1080, 2424)).toBeUndefined();
     expect(frameRadius(PIXEL, undefined, 1080, 2424)).toBeUndefined();
   });
 
-  it('nie zaokrągla telefonu bez zaokrągleń', () => {
+  it('does not round a phone without rounded corners', () => {
     const flat = {
       ...PIXEL,
       shape: { ...PIXEL.shape, corners: { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 } },
@@ -426,12 +426,12 @@ describe('Zaokrąglenie ramki podglądu', () => {
  * inversion and sees it in the preview may well think they're looking at the phone
  * — the dialog is the only place that says where this image comes from.
  */
-describe('Okno wyjaśnienia', () => {
+describe('Explanation window', () => {
   beforeEach(() => {
     localStorage.clear();
   });
 
-  it('pojawia się po włączeniu symulacji i mówi, czego dotyczy', async () => {
+  it('appears after enabling a simulation and says what it is about', async () => {
     renderScreen(<SimulationWindow user="u1" />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
@@ -445,13 +445,13 @@ describe('Okno wyjaśnienia', () => {
     expect(screen.getByText(/screenshots and recordings/i)).toBeInTheDocument();
   });
 
-  it('nie pojawia się przy wyłączaniu', () => {
+  it('does not appear when disabling', () => {
     renderScreen(<SimulationWindow user="u1" />);
     reportColorChange(null);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('zamyka się przyciskiem i wraca przy kolejnym włączeniu', async () => {
+  it('closes with a button and returns on the next enable', async () => {
     renderScreen(<SimulationWindow user="u1" />);
     reportColorChange('colorBlindness');
     await userEvent.click(await screen.findByRole('button', { name: /got it/i }));
@@ -461,7 +461,7 @@ describe('Okno wyjaśnienia', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
-  it('zapamiętuje „nie pokazuj więcej" przy koncie, nie przy przeglądarce', async () => {
+  it('remembers "Do not show again" per account, not per browser', async () => {
     const { unmount } = renderScreen(<SimulationWindow user="u1" />);
     reportColorChange('inversion');
     await screen.findByRole('dialog');
@@ -489,13 +489,13 @@ describe('Okno wyjaśnienia', () => {
  * came back later, it reverted the preview and the simulation went dark right after
  * turning on.
  */
-describe('Odczyt prezentacji', () => {
+describe('Presentation read', () => {
   function Probe() {
     const presentation = useScreenPresentation('S1');
     return <span data-testid="stan">{presentation ? presentation.transforms.join(',') || 'brak' : 'nic'}</span>;
   }
 
-  it('nie pozwala starszej odpowiedzi cofnąć nowszej', async () => {
+  it('does not let an older response undo a newer one', async () => {
     const pending: Array<(v: unknown) => void> = [];
     vi.mocked(deviceApi.presentation).mockImplementation(
       () => new Promise((res) => { pending.push(res); })

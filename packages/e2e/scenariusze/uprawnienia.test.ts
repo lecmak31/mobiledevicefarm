@@ -8,11 +8,11 @@ import { setup, teardown, refreshPresence, testEmail, RUN_ID, type Environment }
  * The matrix checked on a live farm, route by route. We care about two error
  * directions at once: "too much" (a role reaches where it shouldn't) and "too
  * little" (a role can't do something it was created for). The first is a hole,
- * the second — broken work.
+ * the second - broken work.
  */
 
 let s: Environment;
-/** The matrix writes a real farm setting — put the owner's value back afterwards. */
+/** The matrix writes a real farm setting - put the owner's value back afterwards. */
 let alertsEnabledBefore: unknown;
 
 beforeAll(async () => {
@@ -63,7 +63,7 @@ const ATTEMPTS: Attempt[] = [
   },
   {
     // Numbers about HARDWARE: how many phones are free, how loaded the farm is.
-    // Visible to everyone who works on the farm — and already narrowed to the
+    // Visible to everyone who works on the farm - and already narrowed to the
     // devices that person can see.
     name: 'analityka sprzętu',
     method: 'GET',
@@ -125,7 +125,7 @@ const ATTEMPTS: Attempt[] = [
   },
 ];
 
-describe('Macierz uprawnień', () => {
+describe('Permission matrix', () => {
   const role = ['admin', 'testerWithoutTeam', 'testerA', 'viewerA', 'leadA', 'testerB'] as const;
 
   const cases = ATTEMPTS.flatMap((attempt) =>
@@ -162,17 +162,17 @@ describe('Macierz uprawnień', () => {
   });
 });
 
-describe('Brak uwierzytelnienia', () => {
+describe('No authentication', () => {
   const trasy = ['/devices', '/audit', '/alerts', '/artifacts', '/users', '/settings'];
 
-  it.each(trasy)('%s bez tokenu odmawia', async (path) => {
+  it.each(trasy)('%s without a token is denied', async (path) => {
     const res = await api('GET', path);
     expect(denial(res.status)).toBe(true);
   });
 });
 
-describe('Token API działa jak konto właściciela', () => {
-  it('token testera pozwala na to samo co jego konto, ale nie na więcej', async () => {
+describe('API token acts as the owner account', () => {
+  it('tester token allows the same as the account, but no more', async () => {
     // Tokens are the only entry point for automation; they inherit the owner's
     // permissions and cannot extend them.
     const created = await api('POST', '/user/tokens', {
@@ -188,7 +188,7 @@ describe('Token API działa jak konto właściciela', () => {
     expect(serials).toContain(s.devices.ofTeamA);
     expect(serials).not.toContain(s.devices.ofTeamB);
 
-    // The audit log is for the admin — a tester's token can't open it.
+    // The audit log is for the admin - a tester's token can't open it.
     expect(denial((await api('GET', '/audit', { token })).status)).toBe(true);
 
     // A token can't manage tokens: a stolen secret must not mint itself another
@@ -197,11 +197,11 @@ describe('Token API działa jak konto właściciela', () => {
   });
 });
 
-describe('Zachowanie API wobec klientów CI', () => {
-  it('POST bez danych, ale z nagłówkiem JSON, nie kończy się 400', async () => {
+describe('API behaviour towards CI clients', () => {
+  it('POST with a JSON header but no body does not return 400', async () => {
     // `curl -X POST -H 'Content-Type: application/json'` with no body is the
     // most ordinary pipeline call. It used to return 400 "Body cannot be empty"
-    // — and that BEFORE permissions were checked, so the message spoke of
+    // - and that BEFORE permissions were checked, so the message spoke of
     // something entirely different from the real reason for the denial.
     const res = await fetch(
       `${API}/devices/${s.devices.shared}/control`,
@@ -213,7 +213,7 @@ describe('Zachowanie API wobec klientów CI', () => {
         },
       }
     );
-    // viewer can't take over anyway — but should be told so directly.
+    // viewer can't take over anyway - but should be told so directly.
     expect(res.status).toBe(403);
   });
 });

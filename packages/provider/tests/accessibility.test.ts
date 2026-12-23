@@ -15,10 +15,10 @@ import {
  * Screen reader.
  *
  * Listings transcribed from farm phones: both Samsungs have the vendor variant,
- * not Google's TalkBack — hard-coding the latter ended in a write pointing at a
+ * not Google's TalkBack - hard-coding the latter ended in a write pointing at a
  * nonexistent package.
  */
-describe('Wykrywanie usługi TalkBacka', () => {
+describe('Detecting the TalkBack service', () => {
   const DUMP = `7 services found:
   Service #0:
     priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
@@ -31,65 +31,65 @@ describe('Wykrywanie usługi TalkBacka', () => {
     com.samsung.android.accessibility.talkback/com.samsung.android.marvin.talkback.TalkBackService
 `;
 
-  it('znajduje wariant producenta', () => {
+  it('finds the vendor variant', () => {
     expect(findTalkbackService(DUMP)).toBe(
       'com.samsung.android.accessibility.talkback/com.samsung.android.marvin.talkback.TalkBackService'
     );
   });
 
-  it('pomija linie opisowe', () => {
+  it('skips descriptive lines', () => {
     // The listing mixes component names with "priority=... isDefault=..." lines,
     // which can also be long.
     expect(findTalkbackService('  priority=0 talkback match=0x1\n')).toBeNull();
   });
 
-  it('zwraca null, gdy czytnika nie ma', () => {
+  it('returns null when there is no screen reader', () => {
     expect(findTalkbackService('2 services found:\n  com.example/.Service\n')).toBeNull();
   });
 
-  it('ma wartość zapasową dla starszych Androidów', () => {
+  it('has a fallback for older Android versions', () => {
     // An older system doesn't know `pm query-services`; better to try a known
     // name than do nothing.
     expect(talkbackServiceOrFallback('')).toContain('TalkBackService');
   });
 });
 
-describe('Lista włączonych usług dostępności', () => {
+describe('Enabled accessibility services list', () => {
   const TB = 'com.samsung.android.accessibility.talkback/com.samsung.android.marvin.talkback.TalkBackService';
   const OTHER = 'com.example.tester/.MojaUsluga';
 
-  it('dopisuje usługę do pustej listy', () => {
+  it('adds the service to an empty list', () => {
     expect(nextEnabledServices('null', TB, true)).toBe(TB);
   });
 
-  it('nie dubluje już włączonej usługi', () => {
+  it('does not duplicate an already enabled service', () => {
     expect(nextEnabledServices(TB, TB, true)).toBe(TB);
   });
 
-  it('zachowuje cudze usługi przy włączaniu', () => {
+  it('keeps other services when enabling', () => {
     // Someone may have enabled their own test service; the reader toggle has no
     // business disabling it.
     expect(nextEnabledServices(OTHER, TB, true)).toBe(`${OTHER}:${TB}`);
   });
 
-  it('zachowuje cudze usługi przy wyłączaniu', () => {
+  it('keeps other services when disabling', () => {
     expect(nextEnabledServices(`${OTHER}:${TB}`, TB, false)).toBe(OTHER);
   });
 
-  it('zwraca dosłowne null, gdy nic nie zostaje', () => {
+  it('returns a literal null when nothing is left', () => {
     // Android expects the string "null"; an empty string leaves the setting in a
     // state where the next read returns something other than what we wrote.
     expect(nextEnabledServices(TB, TB, false)).toBe('null');
   });
 
-  it('radzi sobie z odczytem zwracającym puste linie', () => {
+  it('copes with a read that returns blank lines', () => {
     expect(nextEnabledServices('  \n', TB, true)).toBe(TB);
   });
 });
 
-describe('Stan czytnika', () => {
-  it('działa tylko przy włączonej dostępności', () => {
-    // Being on the list isn't enough — as long as accessibility_enabled is zero,
+describe('Screen reader state', () => {
+  it('runs only with accessibility enabled', () => {
+    // Being on the list isn't enough - as long as accessibility_enabled is zero,
     // the service doesn't start. That was the bug.
     expect(isTalkbackRunning('...talkback...', '1')).toBe(true);
     expect(isTalkbackRunning('...talkback...', '0')).toBe(false);
@@ -97,7 +97,7 @@ describe('Stan czytnika', () => {
   });
 });
 
-describe('Silnik mowy', () => {
+describe('Speech engine', () => {
   const DUMP = `2 services found:
   Service #0:
     priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
@@ -107,30 +107,30 @@ describe('Silnik mowy', () => {
     com.google.android.tts/com.google.android.apps.speech.tts.googletts.service.GoogleTtsService
 `;
 
-  it('rozpoznaje brak wskazanego silnika', () => {
+  it('detects that no engine is set', () => {
     // Android returns a literal "null" here, not an empty string.
     expect(needsTtsEngine('null')).toBe(true);
     expect(needsTtsEngine('  ')).toBe(true);
     expect(needsTtsEngine('com.google.android.tts')).toBe(false);
   });
 
-  it('wybiera silnik Google przed wariantem producenta', () => {
+  it('prefers the Google engine over the vendor variant', () => {
     // Google has a full set of voices, Polish included, and behaves the same on
     // every phone.
     expect(pickTtsEngine(DUMP)).toBe('com.google.android.tts');
   });
 
-  it('bierze nazwę pakietu, nie całą nazwę komponentu', () => {
+  it('takes the package name, not the full component name', () => {
     // `tts_default_synth` takes a package; a component gets written without an
     // error and doesn't work.
     expect(pickTtsEngine(DUMP)).not.toContain('/');
   });
 
-  it('bierze cokolwiek, gdy Google nie ma', () => {
+  it('takes anything when Google is absent', () => {
     expect(pickTtsEngine('  com.samsung.SMT/.SamsungTTSService\n')).toBe('com.samsung.SMT');
   });
 
-  it('zwraca null, gdy nie ma żadnego silnika', () => {
+  it('returns null when there is no engine at all', () => {
     expect(pickTtsEngine('0 services found:\n')).toBeNull();
   });
 });
@@ -140,11 +140,11 @@ describe('Silnik mowy', () => {
  *
  * The set is taken from what EN 301 549 / WCAG 2.2 requires on a phone:
  * magnification, display size, bold text, dimming, captions, mono audio, and
- * reaction times. All keys checked on a farm phone — they exist and can be
+ * reaction times. All keys checked on a farm phone - they exist and can be
  * written.
  */
-describe('Pozostałe ustawienia dostępności', () => {
-  it('czyta siedem wartości po numerze wiersza', () => {
+describe('Other accessibility settings', () => {
+  it('reads seven values by line number', () => {
     const cmdOutput = ['1', '300', '1', '0', '1500', 'null', '1', '4.0'].join('\n');
     expect(parseExtra(cmdOutput)).toEqual({
       magnification: true,
@@ -158,7 +158,7 @@ describe('Pozostałe ustawienia dostępności', () => {
     });
   });
 
-  it('nieustawiony klucz to nie to samo co wyłączony czas', () => {
+  it('an unset key is not the same as a disabled timeout', () => {
     // For toggles, an absent value stands in for "off", but a time must not be
     // invented: `null` should stay `null`, because the system value applies then,
     // which we don't know from here.
@@ -167,11 +167,11 @@ describe('Pozostałe ustawienia dostępności', () => {
     expect(result.boldText).toBe(false);
     expect(result.longPressTimeout).toBeNull();
     expect(result.interactionTimeout).toBeNull();
-    // Factor with nothing saved is 2× — same as in Android, not zero.
+    // Factor with nothing saved is 2× - same as in Android, not zero.
     expect(result.magnificationScale).toBe(2);
   });
 
-  it('pogrubienie zapisuje wagę czcionki, nie jedynkę', () => {
+  it('bold text writes a font weight, not a one', () => {
     expect(extraSettingsCommands({ boldText: true })).toEqual([
       'settings put secure font_weight_adjustment 300',
     ]);
@@ -180,7 +180,7 @@ describe('Pozostałe ustawienia dostępności', () => {
     ]);
   });
 
-  it('czas bez wartości kasuje nadpisanie zamiast wpisywać liczbę', () => {
+  it('a timeout without a value deletes the override instead of writing a number', () => {
     expect(extraSettingsCommands({ longPressTimeout: null })).toEqual([
       'settings delete secure long_press_timeout',
     ]);
@@ -189,15 +189,15 @@ describe('Pozostałe ustawienia dostępności', () => {
     ]);
   });
 
-  it('krotność zapisuje jako liczbę zmiennoprzecinkową', () => {
+  it('writes the magnification factor as a float', () => {
     // Checked on a farm phone: this is the only part of magnification that can be
-    // set remotely — the gesture itself can't be sent.
+    // set remotely - the gesture itself can't be sent.
     expect(extraSettingsCommands({ magnificationScale: 4 })).toEqual([
       'settings put secure accessibility_display_magnification_scale 4.0',
     ]);
   });
 
-  it('nie rusza tego, o co nikt nie prosił', () => {
+  it('leaves untouched what nobody asked for', () => {
     // The tab sends one field at a time; the rest must not get zeroed along the way.
     expect(extraSettingsCommands({ magnification: true })).toEqual([
       'settings put secure accessibility_display_magnification_enabled 1',
@@ -205,7 +205,7 @@ describe('Pozostałe ustawienia dostępności', () => {
     expect(extraSettingsCommands({})).toEqual([]);
   });
 
-  it('rozróżnia gęstość fabryczną od nadpisanej', () => {
+  it('distinguishes factory density from the overridden one', () => {
     // Reading the first number always gave the factory value, so the UI didn't
     // know that the display size is currently changed.
     expect(parseDensity('Physical density: 450\nOverride density: 380')).toEqual({

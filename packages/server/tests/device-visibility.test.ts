@@ -21,7 +21,7 @@ const PASSWORD = 'securePassword123';
  * added half a year from now without the filter would be a hole nobody knew
  * about.
  */
-describe('Widoczność urządzeń', () => {
+describe('Device visibility', () => {
   let app: FastifyInstance;
   let otherToken: string;
   let ownToken: string;
@@ -92,19 +92,19 @@ describe('Widoczność urządzeń', () => {
     return JSON.parse(res.body).devices.map((d: { serial: string }) => d.serial).sort();
   };
 
-  it('członek zespołu widzi wspólne i swoje', async () => {
+  it('a team member sees the common pool and their own', async () => {
     expect(await list(ownToken)).toEqual(['WSPOLNY', 'ZESPOLU-A']);
   });
 
-  it('nie widzi urządzeń innego zespołu', async () => {
+  it("does not see another team's devices", async () => {
     expect(await list(otherToken)).toEqual(['WSPOLNY', 'ZESPOLU-B']);
   });
 
-  it('osoba bez zespołu widzi tylko pulę wspólną', async () => {
+  it('a person without a team sees only the common pool', async () => {
     expect(await list(noTeamToken)).toEqual(['WSPOLNY']);
   });
 
-  it('świeżo podpięte urządzenie jest w kwarantannie', async () => {
+  it('a freshly connected device is quarantined', async () => {
     // No pool assignment by itself means "we don't yet know whose it is". A
     // separate "pending" state isn't needed for that.
     for (const token of [ownToken, otherToken, noTeamToken]) {
@@ -112,7 +112,7 @@ describe('Widoczność urządzeń', () => {
     }
   });
 
-  it('administrator widzi wszystko, z oznaczeniem', async () => {
+  it('an admin sees everything, with a marker', async () => {
     const res = await app.inject({
       method: 'GET',
       url: '/api/v1/devices',
@@ -140,7 +140,7 @@ describe('Widoczność urządzeń', () => {
     expect(other.poolName).toBe('Pula B');
   });
 
-  it('rezerwacja cudzego urządzenia jest niemożliwa', async () => {
+  it("booking another team's device is impossible", async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/v1/bookings',
@@ -154,7 +154,7 @@ describe('Widoczność urządzeń', () => {
     expect(res.statusCode).toBe(404);
   });
 
-  it('każda trasa iOS ukrywa cudzy telefon, kwarantannę i urządzenia Android', async () => {
+  it("every iOS route hides another team's phone, quarantined and Android devices", async () => {
     const [other] = await db.select().from(devices).where(eq(devices.serial, 'ZESPOLU-B'));
     await db.insert(devices).values([
       { serial: 'IOS-OBCY', platform: 'ios', status: 'online', poolId: other.poolId },
@@ -193,7 +193,7 @@ describe('Widoczność urządzeń', () => {
     }
   });
 
-  it('każda trasa urządzeń odpowiada 404 na cudzy telefon', async () => {
+  it("every device route answers 404 for another team's phone", async () => {
     // Enumerating test: takes routes from the OpenAPI document, which is built
     // from the routes actually registered. A hand-written list goes stale
     // silently — this one grows along with the app.

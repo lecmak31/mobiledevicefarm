@@ -16,7 +16,7 @@ import type { FastifyInstance } from 'fastify';
  * We substitute a temporary UI directory: the test should check the server's
  * behavior, not whether someone ran the build beforehand.
  */
-describe('Interfejs serwowany przez serwer', () => {
+describe('UI served by the server', () => {
   let app: FastifyInstance;
   let dir: string;
 
@@ -37,20 +37,20 @@ describe('Interfejs serwowany przez serwer', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('podaje stronę główną', async () => {
+  it('serves the home page', async () => {
     const res = await app.inject({ method: 'GET', url: '/' });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('MDF');
   });
 
-  it('podaje pliki statyczne', async () => {
+  it('serves static files', async () => {
     const res = await app.inject({ method: 'GET', url: '/assets/index.js' });
 
     expect(res.statusCode).toBe(200);
   });
 
-  it('adres wewnętrzny aplikacji oddaje index.html, nie 404', async () => {
+  it('an internal app URL returns index.html, not 404', async () => {
     // Hitting `/devices/SER1/screen` directly or refreshing the page asks the
     // server for a path it doesn't know. Without this, a separate preview
     // window would open on an error message.
@@ -60,7 +60,7 @@ describe('Interfejs serwowany przez serwer', () => {
     expect(res.body).toContain('MDF');
   });
 
-  it('nieznana trasa API zostaje przy 404 w JSON-ie', async () => {
+  it('an unknown API route stays a JSON 404', async () => {
     // An automated client should get an error, not an HTML page in which it
     // will find no answer.
     const res = await app.inject({ method: 'GET', url: '/api/v1/czegos-takiego-nie-ma' });
@@ -69,7 +69,7 @@ describe('Interfejs serwowany przez serwer', () => {
     expect(res.headers['content-type']).toContain('json');
   });
 
-  it('nieistniejące żądanie POST nie dostaje strony', async () => {
+  it('a nonexistent POST request does not get the page', async () => {
     const res = await app.inject({ method: 'POST', url: '/cokolwiek' });
 
     expect(res.statusCode).toBe(404);
@@ -77,7 +77,7 @@ describe('Interfejs serwowany przez serwer', () => {
   });
 });
 
-describe('Wersja w /healthz', () => {
+describe('Version in /healthz', () => {
   let app: FastifyInstance;
 
   beforeAll(async () => {
@@ -89,7 +89,7 @@ describe('Wersja w /healthz', () => {
     await app.close();
   });
 
-  it('podaje wersję i skrót commita', async () => {
+  it('returns the version and commit hash', async () => {
     const res = await app.inject({ method: 'GET', url: '/healthz' });
     const body = JSON.parse(res.body);
 

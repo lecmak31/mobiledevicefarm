@@ -37,8 +37,8 @@ function renderCalendar(props: Record<string, unknown> = {}) {
   );
 }
 
-describe('Kalendarz rezerwacji', () => {
-  it('pokazuje nazwę własną, model i serial', () => {
+describe('Booking calendar', () => {
+  it('shows the custom name, model and serial', () => {
     // People recognize a phone by its custom name, but without model and serial
     // you can't tell which hardware it is.
     renderCalendar();
@@ -47,12 +47,12 @@ describe('Kalendarz rezerwacji', () => {
     expect(screen.getByText('RZCX1')).toBeInTheDocument();
   });
 
-  it('bez nazwy własnej pokazuje model', () => {
+  it('without a custom name shows the model', () => {
     renderCalendar();
     expect(screen.getByText('Pixel 10')).toBeInTheDocument();
   });
 
-  it('rysuje zaznaczenie tylko przy wybranym urządzeniu', () => {
+  it('draws the selection only on the chosen device', () => {
     const { container } = renderCalendar({
       selection: {
         serial: 'RZCX1',
@@ -70,7 +70,7 @@ describe('Kalendarz rezerwacji', () => {
     expect(parseFloat(style.width)).toBeCloseTo(8.33, 1);
   });
 
-  it('przeciągnięcie po osi ustawia termin', () => {
+  it('dragging along the axis sets the time slot', () => {
     const change = vi.fn();
     const { container } = renderCalendar({ onSelectionChange: change });
     const track = container.querySelectorAll('[data-tor]')[0];
@@ -87,7 +87,7 @@ describe('Kalendarz rezerwacji', () => {
     expect(to.getHours()).toBe(12);
   });
 
-  it('przeciągnięcie w lewo daje ten sam przedział co w prawo', () => {
+  it('dragging left gives the same interval as dragging right', () => {
     // Dragging left is just as natural — swapping the ends must not yield a
     // negative or empty interval.
     const change = vi.fn();
@@ -103,7 +103,7 @@ describe('Kalendarz rezerwacji', () => {
     expect(to.getHours()).toBe(12);
   });
 
-  it('kliknięcie bez ruchu daje godzinę, nie zero minut', () => {
+  it('a click without moving gives an hour, not zero minutes', () => {
     const change = vi.fn();
     const { container } = renderCalendar({ onSelectionChange: change });
     const track = container.querySelectorAll('[data-tor]')[0];
@@ -115,7 +115,7 @@ describe('Kalendarz rezerwacji', () => {
     expect((to.getTime() - from.getTime()) / 60_000).toBe(60);
   });
 
-  it('uchwyt zmienia tylko swoją krawędź', () => {
+  it('a handle changes only its own edge', () => {
     const change = vi.fn();
     const { container } = renderCalendar({
       selection: {

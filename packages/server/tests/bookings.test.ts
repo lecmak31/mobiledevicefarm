@@ -16,7 +16,7 @@ import { runBookingScheduler } from '../src/services/booking.service.js';
 
 const HOUR = 3_600_000;
 
-describe('Rezerwacje urządzeń', () => {
+describe('Device bookings', () => {
   let app: FastifyInstance;
   let tokenA: string;
   let tokenB: string;
@@ -99,8 +99,8 @@ describe('Rezerwacje urządzeń', () => {
     return b.id;
   }
 
-  describe('zakładanie', () => {
-    it('tworzy rezerwację na wolny termin', async () => {
+  describe('creating', () => {
+    it('creates a booking for a free slot', async () => {
       const start = new Date(Date.now() + HOUR);
       const res = await book(tokenA, start, new Date(start.getTime() + HOUR));
 
@@ -108,7 +108,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(JSON.parse(res.body).booking.status).toBe('scheduled');
     });
 
-    it('odrzuca nakładającą się rezerwację i mówi, czyja jest', async () => {
+    it('rejects an overlapping booking and says whose it is', async () => {
       const start = new Date(Date.now() + HOUR);
       await book(tokenA, start, new Date(start.getTime() + 2 * HOUR));
 
@@ -124,7 +124,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(body.conflicts[0].mine).toBe(false);
     });
 
-    it('pozwala rezerwować przylegające okna', async () => {
+    it('allows booking adjacent windows', async () => {
       // Intervals are half-open, so 10–11 and 11–12 don't collide.
       const start = new Date(Date.now() + HOUR);
       const mid = new Date(start.getTime() + HOUR);
@@ -141,19 +141,19 @@ describe('Rezerwacje urządzeń', () => {
      * against an off-by-one in the `lt`/`lte` comparison.
      */
     describe.each([
-      ['kończy się przed początkiem', 6, 8, false],
-      ['kończy się dokładnie na początku', 8, 10, false],
-      ['zachodzi na początek', 9, 11, true],
-      ['zaczyna się dokładnie na początku', 10, 11, true],
-      ['mieści się w środku', 10.5, 11.5, true],
-      ['jest identyczna', 10, 12, true],
-      ['obejmuje całą istniejącą', 9, 13, true],
-      ['zachodzi na koniec', 11, 13, true],
-      ['kończy się dokładnie na końcu', 11, 12, true],
-      ['zaczyna się dokładnie na końcu', 12, 14, false],
-      ['zaczyna się po końcu', 14, 16, false],
-    ])('nowa rezerwacja %s', (_label, fromH, toH, shouldConflict) => {
-      it(shouldConflict ? 'jest odrzucana' : 'jest przyjmowana', async () => {
+      ['ends before the start', 6, 8, false],
+      ['ends exactly at the start', 8, 10, false],
+      ['overlaps the start', 9, 11, true],
+      ['starts exactly at the start', 10, 11, true],
+      ['fits inside', 10.5, 11.5, true],
+      ['is identical', 10, 12, true],
+      ['covers the whole existing one', 9, 13, true],
+      ['overlaps the end', 11, 13, true],
+      ['ends exactly at the end', 11, 12, true],
+      ['starts exactly at the end', 12, 14, false],
+      ['starts after the end', 14, 16, false],
+    ])('new booking that %s', (_label, fromH, toH, shouldConflict) => {
+      it(shouldConflict ? 'is rejected' : 'is accepted', async () => {
         // Base pushed into the future so no variant lands in the past.
         const base = new Date(Date.now() + 24 * HOUR);
         base.setMinutes(0, 0, 0);
@@ -167,7 +167,7 @@ describe('Rezerwacje urządzeń', () => {
       });
     });
 
-    it('nie widzi kolizji między różnymi urządzeniami', async () => {
+    it('sees no conflict between different devices', async () => {
       // The same hour on two phones isn't a collision — without this check
       // the farm would let you reserve only one device at a time.
       await db.insert(devices).values({
@@ -199,7 +199,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(res.statusCode).toBe(201);
     });
 
-    it('zgłasza wszystkie kolidujące rezerwacje, nie tylko pierwszą', async () => {
+    it('reports all conflicting bookings, not just the first', async () => {
       // The user should see the full picture — who to coordinate with or how
       // to move the slot.
       const base = new Date(Date.now() + 24 * HOUR);
@@ -215,7 +215,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(JSON.parse(res.body).conflicts).toHaveLength(2);
     });
 
-    it('nie widzi kolizji z rezerwacją zakończoną', async () => {
+    it('sees no conflict with a completed booking', async () => {
       // Status 'completed' means a window that has passed — it must not block
       // anything in the future.
       const start = new Date(Date.now() + 24 * HOUR);
@@ -230,7 +230,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(res.statusCode).toBe(201);
     });
 
-    it('nie widzi kolizji z rezerwacją przeterminowaną', async () => {
+    it('sees no conflict with an expired booking', async () => {
       const start = new Date(Date.now() + 24 * HOUR);
       await seedBooking(
         userIdB,
@@ -243,7 +243,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(res.statusCode).toBe(201);
     });
 
-    it('widzi kolizję z rezerwacją trwającą', async () => {
+    it('sees a conflict with an active booking', async () => {
       // Status 'active' is a booking picked up by the scheduler — it must
       // block the same as 'scheduled'.
       const start = new Date(Date.now() + 24 * HOUR);
@@ -258,7 +258,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(res.statusCode).toBe(409);
     });
 
-    it('odrzuca termin w przeszłości', async () => {
+    it('rejects a slot in the past', async () => {
       const res = await book(
         tokenA,
         new Date(Date.now() - 3 * HOUR),
@@ -272,13 +272,13 @@ describe('Rezerwacje urządzeń', () => {
       });
     });
 
-    it('odrzuca koniec przed początkiem', async () => {
+    it('rejects an end before the start', async () => {
       const start = new Date(Date.now() + 2 * HOUR);
       const res = await book(tokenA, start, new Date(start.getTime() - HOUR));
       expect(res.statusCode).toBe(400);
     });
 
-    it('odrzuca rezerwację dłuższą niż limit', async () => {
+    it('rejects a booking longer than the limit', async () => {
       const start = new Date(Date.now() + HOUR);
       const res = await book(tokenA, start, new Date(start.getTime() + 48 * HOUR));
       expect(res.statusCode).toBe(400);
@@ -287,7 +287,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(JSON.parse(res.body).params.maxHours).toEqual(expect.any(Number));
     });
 
-    it('nie widzi odwołanej rezerwacji jako kolizji', async () => {
+    it('does not treat a cancelled booking as a conflict', async () => {
       const start = new Date(Date.now() + HOUR);
       const end = new Date(start.getTime() + HOUR);
       const created = await book(tokenA, start, end);
@@ -303,8 +303,8 @@ describe('Rezerwacje urządzeń', () => {
     });
   });
 
-  describe('okno czasowe dla kalendarza', () => {
-    it('zwraca rezerwacje nachodzące na podane okno', async () => {
+  describe('time window for the calendar', () => {
+    it('returns bookings overlapping the given window', async () => {
       const start = new Date(Date.now() + HOUR);
       await book(tokenA, start, new Date(start.getTime() + HOUR), 'w oknie');
 
@@ -320,7 +320,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(JSON.parse(res.body).bookings).toHaveLength(1);
     });
 
-    it('pomija rezerwacje spoza okna', async () => {
+    it('skips bookings outside the window', async () => {
       const start = new Date(Date.now() + 10 * HOUR);
       await book(tokenA, start, new Date(start.getTime() + HOUR));
 
@@ -335,7 +335,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(JSON.parse(res.body).bookings).toHaveLength(0);
     });
 
-    it('odrzuca nieprawidłową datę zamiast wywracać się na 500', async () => {
+    it('rejects an invalid date instead of crashing with a 500', async () => {
       // Easy to hit via the URL alone: '+' in the timezone decodes to a space,
       // so an unencoded '+00:00' corrupts the date. The driver used to refuse
       // to build the query and the endpoint ended in a 500.
@@ -350,8 +350,8 @@ describe('Rezerwacje urządzeń', () => {
     });
   });
 
-  describe('odwoływanie', () => {
-    it('nie pozwala odwołać cudzej rezerwacji', async () => {
+  describe('cancelling', () => {
+    it("does not allow cancelling someone else's booking", async () => {
       const start = new Date(Date.now() + HOUR);
       const created = await book(tokenA, start, new Date(start.getTime() + HOUR));
       const id = JSON.parse(created.body).booking.id;
@@ -367,8 +367,8 @@ describe('Rezerwacje urządzeń', () => {
     });
   });
 
-  describe('przejmowanie urządzenia', () => {
-    it('blokuje przejęcie w oknie cudzej rezerwacji', async () => {
+  describe('acquiring a device', () => {
+    it("blocks acquiring during someone else's booking window", async () => {
       await seedBooking(userIdB, new Date(Date.now() - HOUR), new Date(Date.now() + HOUR));
 
       const res = await acquire(tokenA);
@@ -376,20 +376,20 @@ describe('Rezerwacje urządzeń', () => {
       expect(JSON.parse(res.body).code).toBe('booked');
     });
 
-    it('pozwala przejąć urządzenie w oknie własnej rezerwacji', async () => {
+    it('allows acquiring the device during your own booking window', async () => {
       await seedBooking(userIdA, new Date(Date.now() - HOUR), new Date(Date.now() + HOUR));
 
       expect((await acquire(tokenA)).statusCode).toBe(201);
     });
 
-    it('nie blokuje, gdy rezerwacja jeszcze się nie zaczęła', async () => {
+    it('does not block when the booking has not started yet', async () => {
       await seedBooking(userIdB, new Date(Date.now() + 2 * HOUR), new Date(Date.now() + 3 * HOUR));
 
       expect((await acquire(tokenA)).statusCode).toBe(201);
     });
   });
 
-  describe('widoczność na liście urządzeń', () => {
+  describe('visibility in the device list', () => {
     const listDevices = (token: string) =>
       app.inject({
         method: 'GET',
@@ -397,7 +397,7 @@ describe('Rezerwacje urządzeń', () => {
         headers: { authorization: `Bearer ${token}` },
       });
 
-    it('pokazuje trwającą rezerwację przy urządzeniu', async () => {
+    it('shows an ongoing booking on the device', async () => {
       // Without this the user only learned about someone else's booking after
       // being denied the device.
       await seedBooking(userIdB, new Date(Date.now() - HOUR), new Date(Date.now() + HOUR));
@@ -408,14 +408,14 @@ describe('Rezerwacje urządzeń', () => {
       expect(device.bookedBy.mine).toBe(false);
     });
 
-    it('odróżnia własną rezerwację od cudzej', async () => {
+    it("tells your own booking apart from someone else's", async () => {
       await seedBooking(userIdA, new Date(Date.now() - HOUR), new Date(Date.now() + HOUR));
 
       const [device] = JSON.parse((await listDevices(tokenA)).body).devices;
       expect(device.bookedBy.mine).toBe(true);
     });
 
-    it('pokazuje rezerwację jeszcze przed podniesieniem jej przez harmonogram', async () => {
+    it('shows a booking even before the scheduler picks it up', async () => {
       // A booking from a few seconds ago stays 'scheduled' until the next
       // scheduler run yet already blocks acquisition — the list must go by the
       // time window, not the status, otherwise it lies for half a minute.
@@ -430,14 +430,14 @@ describe('Rezerwacje urządzeń', () => {
       expect(device.bookedBy).not.toBeNull();
     });
 
-    it('nie pokazuje rezerwacji spoza bieżącego okna', async () => {
+    it('does not show bookings outside the current window', async () => {
       await seedBooking(userIdB, new Date(Date.now() + 2 * HOUR), new Date(Date.now() + 3 * HOUR));
 
       const [device] = JSON.parse((await listDevices(tokenA)).body).devices;
       expect(device.bookedBy).toBeNull();
     });
 
-    it('pokazuje nadchodzącą rezerwację, gdy urządzenie jest wolne', async () => {
+    it('shows an upcoming booking when the device is free', async () => {
       // The scheduler reclaims the device when the window starts, so whoever
       // grabs it half an hour earlier gets kicked out mid-work.
       await seedBooking(
@@ -452,7 +452,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(device.nextBooking.mine).toBe(false);
     });
 
-    it('wybiera najbliższą z kilku nadchodzących rezerwacji', async () => {
+    it('picks the nearest of several upcoming bookings', async () => {
       const later = new Date(Date.now() + 2 * HOUR);
       const sooner = new Date(Date.now() + 30 * 60_000);
       await seedBooking(userIdB, later, new Date(later.getTime() + 30 * 60_000));
@@ -466,7 +466,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(device.nextBooking.mine).toBe(true);
     });
 
-    it('pomija rezerwacje poza horyzontem kilku godzin', async () => {
+    it('skips bookings beyond the few-hour horizon', async () => {
       // A booking two days out is noise, not a warning — showing it would leave
       // nearly every device permanently annotated.
       await seedBooking(
@@ -479,7 +479,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(device.nextBooking).toBeNull();
     });
 
-    it('ostrzega przy przejęciu urządzenia tuż przed cudzą rezerwacją', async () => {
+    it("warns when acquiring a device right before someone else's booking", async () => {
       await seedBooking(
         userIdB,
         new Date(Date.now() + 20 * 60_000),
@@ -493,7 +493,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(body.nextBooking.by).toBe('b@example.com');
     });
 
-    it('nie ostrzega o własnej nadchodzącej rezerwacji', async () => {
+    it('does not warn about your own upcoming booking', async () => {
       // Being kicked off a device by your own booking is no surprise.
       await seedBooking(
         userIdA,
@@ -505,7 +505,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(body.nextBooking).toBeNull();
     });
 
-    it('nie pokazuje rezerwacji odwołanej', async () => {
+    it('does not show a cancelled booking', async () => {
       await seedBooking(
         userIdB,
         new Date(Date.now() - HOUR),
@@ -518,7 +518,7 @@ describe('Rezerwacje urządzeń', () => {
     });
   });
 
-  describe('serie cykliczne', () => {
+  describe('recurring series', () => {
     const createSeriesReq = (
       token: string,
       body: Record<string, unknown>
@@ -538,7 +538,7 @@ describe('Rezerwacje urządzeń', () => {
       return d;
     };
 
-    it('tworzy wystąpienie na każdy dzień serii', async () => {
+    it('creates an occurrence for each day of the series', async () => {
       const start = tomorrowAt(9);
       const res = await createSeriesReq(tokenA, {
         startsAt: start.toISOString(),
@@ -558,7 +558,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(rows[0].seriesId).not.toBeNull();
     });
 
-    it('materializuje wystąpienia jako zwykłe rezerwacje', async () => {
+    it('materializes occurrences as regular bookings', async () => {
       // The crux of the chosen approach: from creation an occurrence is
       // indistinguishable from a one-off booking, so it blocks acquisition
       // with no extra logic.
@@ -575,7 +575,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(JSON.parse(res.body).code).toBe('booked');
     });
 
-    it('pomija kolidujące terminy zamiast odrzucać całą serię', async () => {
+    it('skips conflicting slots instead of rejecting the whole series', async () => {
       // One busy day shouldn't invalidate the other four.
       const start = tomorrowAt(9);
       const secondDay = new Date(start.getTime() + 24 * 3_600_000);
@@ -599,7 +599,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(body.skipped[0].conflictsWithMine).toBe(false);
     });
 
-    it('odmawia, gdy żaden termin serii się nie mieści', async () => {
+    it('refuses when no slot of the series fits', async () => {
       // A series with not a single slot is a failure for the user, even though
       // the series row was created — we say so explicitly instead of returning 201.
       const start = tomorrowAt(9);
@@ -616,7 +616,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(JSON.parse(res.body).skipped).toHaveLength(1);
     });
 
-    it('pomija weekendy przy wzorcu dni roboczych', async () => {
+    it('skips weekends with the weekdays pattern', async () => {
       // Start on the next Friday so the series has to skip the weekend.
       const friday = new Date();
       friday.setDate(friday.getDate() + ((5 - friday.getDay() + 7) % 7 || 7));
@@ -633,7 +633,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(JSON.parse(res.body).created).toBe(2);
     });
 
-    it('odrzuca nieznany wzorzec', async () => {
+    it('rejects an unknown pattern', async () => {
       const start = tomorrowAt(9);
       const res = await createSeriesReq(tokenA, {
         startsAt: start.toISOString(),
@@ -644,7 +644,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(res.statusCode).toBe(400);
     });
 
-    it('odwołuje przyszłe wystąpienia serii, zostawiając przeszłe', async () => {
+    it('cancels future occurrences of a series, keeping past ones', async () => {
       const start = new Date(Date.now() - 26 * 3_600_000);
       const created = await createSeriesReq(tokenA, {
         startsAt: start.toISOString(),
@@ -671,7 +671,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(future.every((r) => r.status === 'cancelled')).toBe(true);
     });
 
-    it('nie pozwala odwołać cudzej serii', async () => {
+    it("does not allow cancelling someone else's series", async () => {
       const start = tomorrowAt(9);
       const created = await createSeriesReq(tokenA, {
         startsAt: start.toISOString(),
@@ -690,8 +690,8 @@ describe('Rezerwacje urządzeń', () => {
     });
   });
 
-  describe('harmonogram', () => {
-    it('aktywuje rezerwację, gdy nadejdzie jej czas', async () => {
+  describe('scheduler', () => {
+    it('activates a booking when its time comes', async () => {
       const id = await seedBooking(
         userIdA,
         new Date(Date.now() - 60_000),
@@ -708,7 +708,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(b.status).toBe('active');
     });
 
-    it('odbiera urządzenie osobie trzymającej je doraźnie', async () => {
+    it('takes the device away from an ad-hoc holder', async () => {
       // This is the whole difference between a booking and a calendar entry.
       await acquire(tokenA);
       const id = await seedBooking(
@@ -731,7 +731,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(device.status).toBe('online');
     });
 
-    it('nie odbiera urządzenia samemu rezerwującemu', async () => {
+    it('does not take the device away from the booking owner', async () => {
       await acquire(tokenA);
       await seedBooking(
         userIdA,
@@ -746,7 +746,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(session.status).toBe('active');
     });
 
-    it('kończy rezerwację i zwalnia urządzenie po upływie okna', async () => {
+    it('completes the booking and releases the device after the window ends', async () => {
       await acquire(tokenA);
       const id = await seedBooking(
         userIdA,
@@ -765,7 +765,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(device.status).toBe('online');
     });
 
-    it('oznacza jako przeterminowane rezerwacje, które przespały swoje okno', async () => {
+    it('marks bookings that slept through their window as expired', async () => {
       // E.g. the server was down for the entire booking window.
       const id = await seedBooking(
         userIdA,
@@ -777,7 +777,7 @@ describe('Rezerwacje urządzeń', () => {
       expect(report.expired).toContain(id);
     });
 
-    it('jest idempotentny — drugi przebieg nic nie zmienia', async () => {
+    it('is idempotent - a second run changes nothing', async () => {
       await seedBooking(
         userIdA,
         new Date(Date.now() - 60_000),

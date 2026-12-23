@@ -15,8 +15,8 @@ function screen(...nodes: string[]): string {
   return `<?xml version='1.0'?><hierarchy rotation="0"><node class="android.widget.FrameLayout" package="com.app" bounds="${SCREEN}">${nodes.join('')}</node></hierarchy>`;
 }
 
-describe('nazwijTrafienie', () => {
-  it('trafia w przycisk i opisuje go po id, tekście i klasie', () => {
+describe('describeHitElement', () => {
+  it('hits a button and describes it by id, text and class', () => {
     const xml = screen(
       `<node class="android.widget.Button" resource-id="com.app:id/login" text="Zaloguj" clickable="true" bounds="[100,1000][980,1200]"/>`
     );
@@ -29,7 +29,7 @@ describe('nazwijTrafienie', () => {
     expect(el!.name).toBe('Button (login)');
   });
 
-  it('wybiera najmniejszy element zawierający punkt', () => {
+  it('picks the smallest element containing the point', () => {
     const xml = screen(
       `<node class="android.widget.LinearLayout" resource-id="com.app:id/row" clickable="true" bounds="[0,1000][1080,1200]">` +
         `<node class="android.widget.TextView" resource-id="com.app:id/label" text="Pozycja" bounds="[40,1050][400,1150]"/>` +
@@ -41,7 +41,7 @@ describe('nazwijTrafienie', () => {
     expect(el!.text).toBe('Pozycja');
   });
 
-  it('goły element bez etykiety dobiera opis z klikalnego kontenera', () => {
+  it('a bare unlabeled element takes its description from the clickable container', () => {
     const xml = screen(
       `<node class="android.widget.Button" resource-id="com.app:id/fab" content-desc="Dodaj" clickable="true" bounds="[900,2000][1040,2140]">` +
         `<node class="android.widget.ImageView" bounds="[930,2030][1010,2110]"/>` +
@@ -53,7 +53,7 @@ describe('nazwijTrafienie', () => {
     expect(el!.description).toBe('Dodaj');
   });
 
-  it('dotknięcie w puste tło (goły kontener) daje null — zostaje sam ślad', () => {
+  it('a touch on empty background (bare container) gives null - only the trace remains', () => {
     const xml = screen(
       `<node class="android.widget.Button" text="X" bounds="[100,100][200,200]"/>`
     );
@@ -61,12 +61,12 @@ describe('nazwijTrafienie', () => {
     expect(describeHitElement(xml, 0.9, 0.9)).toBeNull();
   });
 
-  it('puste drzewo daje null, nie wyjątek', () => {
+  it('an empty tree gives null, not an exception', () => {
     expect(describeHitElement('<hierarchy rotation="0"></hierarchy>', 0.5, 0.5)).toBeNull();
     expect(describeHitElement('', 0.5, 0.5)).toBeNull();
   });
 
-  it('pole hasła: znaczy haslo, nie niesie tekstu, jest polem tekstowym', () => {
+  it('password field: marks password, carries no text, is a text field', () => {
     const xml = screen(
       `<node class="android.widget.EditText" resource-id="com.app:id/pin" password="true" text="••••" bounds="[100,1000][980,1200]"/>`
     );
@@ -76,7 +76,7 @@ describe('nazwijTrafienie', () => {
     expect(el!.text).toBeUndefined();
   });
 
-  it('zwykłe pole tekstowe: poleTekstowe bez flagi hasła', () => {
+  it('plain text field: textField without the password flag', () => {
     const xml = screen(
       `<node class="android.widget.EditText" resource-id="com.app:id/email" bounds="[100,1000][980,1200]"/>`
     );
@@ -85,7 +85,7 @@ describe('nazwijTrafienie', () => {
     expect(el!.password).toBeUndefined();
   });
 
-  it('dokłada kontekst: pakiet, podpowiedź i znormalizowany prostokąt', () => {
+  it('adds context: package, hint and normalized rect', () => {
     const xml = screen(
       `<node class="android.widget.EditText" package="com.example.notes" resource-id="com.app:id/email" ` +
         `hint="Adres e-mail" enabled="true" bounds="[108,234][972,468]"/>`
@@ -93,13 +93,13 @@ describe('nazwijTrafienie', () => {
     const el = describeHitElement(xml, 0.5, 0.15);
     expect(el!.package).toBe('com.example.notes');
     expect(el!.hint).toBe('Adres e-mail');
-    // We add enabled only when false — here the control is active.
+    // We add enabled only when false - here the control is active.
     expect(el!.enabled).toBeUndefined();
     // [108,234][972,468] on a 1080×2340 screen → 0.1 / 0.1 / 0.8 / 0.1.
     expect(el!.rect).toEqual({ x: 0.1, y: 0.1, w: 0.8, h: 0.1 });
   });
 
-  it('kliknięcie w wyłączoną kontrolkę znaczy wlaczony: false', () => {
+  it('a tap on a disabled control marks enabled: false', () => {
     const xml = screen(
       `<node class="android.widget.Button" resource-id="com.app:id/pay" text="Zapłać" ` +
         `clickable="true" enabled="false" bounds="[100,1000][980,1200]"/>`

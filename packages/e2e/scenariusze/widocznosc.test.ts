@@ -33,10 +33,10 @@ async function visibleSerials(token: string): Promise<string[]> {
     .sort();
 }
 
-describe('Widoczność urządzeń', () => {
-  it('administrator widzi wszystko, łącznie z kwarantanną', async () => {
+describe('Device visibility', () => {
+  it('admin sees everything, including quarantine', async () => {
     // The admin is responsible for the hardware, so a freshly plugged-in phone
-    // (still without a pool) must be visible to them — otherwise they'd have no
+    // (still without a pool) must be visible to them - otherwise they'd have no
     // way to assign it.
     expect(await visibleSerials(s.admin)).toEqual([
       'E2E-BEZ-PULI',
@@ -48,44 +48,44 @@ describe('Widoczność urządzeń', () => {
 
   const cases = [
     {
-      who: 'tester bez zespołu',
+      who: 'tester without a team',
       account: () => s.accounts.testerWithoutTeam,
       expected: ['E2E-WSPOLNE'],
-      why: 'ma dostęp wyłącznie do puli wspólnej',
+      why: 'has access to the shared pool only',
     },
     {
-      who: 'tester zespołu A',
+      who: 'team A tester',
       account: () => s.accounts.testerA,
       expected: ['E2E-WSPOLNE', 'E2E-ZESPOL-A'],
-      why: 'wspólna plus pula własnego zespołu',
+      why: 'shared plus their own team pool',
     },
     {
-      who: 'tester zespołu B',
+      who: 'team B tester',
       account: () => s.accounts.testerB,
       expected: ['E2E-WSPOLNE', 'E2E-ZESPOL-B'],
-      why: 'nie widzi telefonów zespołu A',
+      why: 'does not see team A phones',
     },
     {
-      who: 'viewer zespołu A',
+      who: 'team A viewer',
       account: () => s.accounts.viewerA,
       expected: ['E2E-WSPOLNE', 'E2E-ZESPOL-A'],
-      why: 'rola nie zmienia widoczności, tylko to, co wolno zrobić',
+      why: 'role changes what is allowed, not visibility',
     },
     {
-      who: 'lider zespołu A',
+      who: 'team A lead',
       account: () => s.accounts.leadA,
       expected: ['E2E-WSPOLNE', 'E2E-ZESPOL-A'],
-      why: 'lider nie jest administratorem — nie widzi cudzych pul',
+      why: 'a lead is not an admin - does not see other pools',
     },
   ];
 
-  it.each(cases)('$who widzi $expected ($why)', async ({ account, expected }) => {
+  it.each(cases)('$who sees $expected ($why)', async ({ account, expected }) => {
     expect(await visibleSerials(account().token)).toEqual(expected);
   });
 
-  it('nikt poza administratorem nie widzi telefonu bez puli', async () => {
+  it('nobody but the admin sees a phone without a pool', async () => {
     // A freshly plugged-in phone may be someone else's, private, or still being
-    // prepared — it must not become available to the company just by plugging
+    // prepared - it must not become available to the company just by plugging
     // in a cable.
     for (const account of Object.values(s.accounts)) {
       expect(
@@ -96,8 +96,8 @@ describe('Widoczność urządzeń', () => {
   });
 });
 
-describe('Dostęp do pojedynczego urządzenia', () => {
-  it('cudzy telefon to 404, nie 403', async () => {
+describe('Access to a single device', () => {
+  it('another team\'s phone is 404, not 403', async () => {
     // Distinguishing "doesn't exist" from "exists, but not for you" would reveal
     // the contents of someone else's rack.
     const res = await api('GET', `/devices/${s.devices.ofTeamB}`, {
@@ -106,7 +106,7 @@ describe('Dostęp do pojedynczego urządzenia', () => {
     expect(res.status).toBe(404);
   });
 
-  it('własny telefon zespołu jest dostępny', async () => {
+  it('own team phone is accessible', async () => {
     const res = await api('GET', `/devices/${s.devices.ofTeamA}`, {
       token: s.accounts.testerA.token,
     });
@@ -114,16 +114,16 @@ describe('Dostęp do pojedynczego urządzenia', () => {
   });
 
   const routesWithSerial = [
-    { method: 'POST', path: '/control', description: 'przejęcie' },
-    { method: 'DELETE', path: '/control', description: 'zwolnienie' },
-    { method: 'POST', path: '/keyevent', description: 'klawisz' },
-    { method: 'POST', path: '/stream-ticket', description: 'bilet na podgląd' },
-    { method: 'POST', path: '/shell', description: 'powłoka' },
-    { method: 'GET', path: '/info', description: 'informacje' },
+    { method: 'POST', path: '/control', description: 'takeover' },
+    { method: 'DELETE', path: '/control', description: 'release' },
+    { method: 'POST', path: '/keyevent', description: 'key event' },
+    { method: 'POST', path: '/stream-ticket', description: 'stream ticket' },
+    { method: 'POST', path: '/shell', description: 'shell' },
+    { method: 'GET', path: '/info', description: 'info' },
   ];
 
   it.each(routesWithSerial)(
-    'cudzego telefonu nie da się dotknąć przez $description',
+    'another team\'s phone cannot be touched via $description',
     async ({ method, path }) => {
       // The visibility guard covers every route with a serial, including those
       // that don't read a DB row but call the provider.
@@ -136,16 +136,16 @@ describe('Dostęp do pojedynczego urządzenia', () => {
   );
 });
 
-describe('Statystyki nie wyciekają poza zakres', () => {
-  it('analityka pokazuje wyłącznie własne urządzenia', async () => {
+describe('Statistics do not leak out of scope', () => {
+  it('analytics shows only own devices', async () => {
     const res = await api('GET', '/analytics/top-devices', { token: s.accounts.testerA.token });
-    if (res.status === 403) return; // role with no analytics access — also fine
+    if (res.status === 403) return; // role with no analytics access - also fine
 
     const serials = JSON.stringify(res.body);
     expect(serials).not.toContain(s.devices.ofTeamB);
   });
 
-  it('ostrzeżenia nie zdradzają cudzych telefonów', async () => {
+  it('alerts do not reveal other teams\' phones', async () => {
     const res = await api('GET', '/alerts', { token: s.accounts.testerA.token });
     expect(res.status).toBe(200);
     const content = JSON.stringify(res.body);
@@ -154,9 +154,9 @@ describe('Statystyki nie wyciekają poza zakres', () => {
   });
 });
 
-describe('Trasy poza listą urządzeń też trzymają zakres', () => {
-  it('nie da się zarezerwować telefonu, którego się nie widzi', async () => {
-    // Booking is a separate route, so it could bypass the visibility guard — and
+describe('Routes outside the device list keep the scope too', () => {
+  it('cannot book a phone you cannot see', async () => {
+    // Booking is a separate route, so it could bypass the visibility guard - and
     // booking someone else's phone is a future takeover of it.
     const start = new Date(Date.now() + 3600_000).toISOString();
     const end = new Date(Date.now() + 7200_000).toISOString();
@@ -169,12 +169,12 @@ describe('Trasy poza listą urządzeń też trzymają zakres', () => {
     expect([403, 404]).toContain(res.status);
   });
 
-  it('artefakt cudzej sesji nie jest do pobrania', async () => {
-    // A session log carries everything that happened on the phone — including
+  it('another user\'s session artifact cannot be downloaded', async () => {
+    // A session log carries everything that happened on the phone - including
     // what a stranger typed.
     const foreign = await api('GET', '/artifacts', { token: s.admin });
     const stranger = foreign.body.artifacts?.[0];
-    if (!stranger) return; // no artifacts on the farm — nothing to check
+    if (!stranger) return; // no artifacts on the farm - nothing to check
 
     const res = await api('GET', `/artifacts/${stranger.id}/download`, {
       token: s.accounts.testerA.token,
@@ -182,9 +182,9 @@ describe('Trasy poza listą urządzeń też trzymają zakres', () => {
     expect(res.status).toBe(404);
   });
 
-  it('lista kont nie wychodzi poza to, co rola ma widzieć', async () => {
+  it('account list does not go beyond what the role may see', async () => {
     const res = await api('GET', '/users', { token: s.accounts.leadA.token });
-    if (res.status !== 200) return; // role with no access — fine
+    if (res.status !== 200) return; // role with no access - fine
 
     // A lead sees people but has no right to learn their passwords or tokens.
     const content = JSON.stringify(res.body);

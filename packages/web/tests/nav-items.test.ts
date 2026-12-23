@@ -14,20 +14,20 @@ import {
  * Two filters at once — permissions and admin hiding — are easy to confuse, so
  * each gets its own case here, and one checks their combination.
  */
-describe('Zakładki paska nawigacji', () => {
+describe('Nav bar tabs', () => {
   const all = { isAdmin: true, hidden: [] as string[] };
 
-  it('administrator widzi komplet', () => {
+  it('an admin sees the full set', () => {
     expect(visibleNavItems(NAV_ITEMS, all)).toHaveLength(NAV_ITEMS.length);
   });
 
-  it('zwykły użytkownik nie widzi zakładek administratora', () => {
+  it('a regular user does not see admin tabs', () => {
     const visible = visibleNavItems(NAV_ITEMS, { isAdmin: false, hidden: [] });
     expect(visible.some((i) => i.permission === 'admin')).toBe(false);
     expect(visible.some((i) => i.path === '/artifacts')).toBe(true);
   });
 
-  it('ukrywa wskazane zakładki', () => {
+  it('hides the given tabs', () => {
     const visible = visibleNavItems(NAV_ITEMS, {
       isAdmin: true,
       hidden: ['/artifacts', '/bookings'],
@@ -36,7 +36,7 @@ describe('Zakładki paska nawigacji', () => {
     expect(visible.map((i) => i.path)).not.toContain('/bookings');
   });
 
-  it('ukrycie działa też na administratora', () => {
+  it('hiding applies to the admin too', () => {
     // The setting is global: if an admin saw hidden tabs, they wouldn't see the
     // effect of their own change.
     const visible = visibleNavItems(NAV_ITEMS, {
@@ -46,7 +46,7 @@ describe('Zakładki paska nawigacji', () => {
     expect(visible.map((i) => i.path)).not.toContain('/admin/teams');
   });
 
-  it('urządzeń i ustawień farmy nie da się ukryć', () => {
+  it('devices and farm settings cannot be hidden', () => {
     // The first is the home page; the second would remove access to the toggle
     // that just hid them.
     const visible = visibleNavItems(NAV_ITEMS, {
@@ -56,7 +56,7 @@ describe('Zakładki paska nawigacji', () => {
     expect(visible.map((i) => i.path)).toEqual(['/', '/settings/farm']);
   });
 
-  it('każda ukrywalna ścieżka istnieje w pasku', () => {
+  it('every hideable path exists in the bar', () => {
     // A path in the hideable list but missing from the bar would give a checkbox
     // with no effect.
     const paths = NAV_ITEMS.map((i) => i.path);
@@ -66,21 +66,21 @@ describe('Zakładki paska nawigacji', () => {
     expect(HIDEABLE_ITEMS).toHaveLength(HIDEABLE_NAV_PATHS.length);
   });
 
-  it('rozpoznaje ścieżkę ukrytą wraz z podstronami', () => {
+  it('recognizes a hidden path along with its subpages', () => {
     // Navigating directly to /artifacts/anything should also return to the home page.
     expect(isHiddenPath('/artifacts', ['/artifacts'])).toBe(true);
     expect(isHiddenPath('/artifacts/123', ['/artifacts'])).toBe(true);
     expect(isHiddenPath('/', ['/artifacts'])).toBe(false);
   });
 
-  it('nie myli ścieżek o wspólnym początku', () => {
+  it('does not confuse paths with a common prefix', () => {
     // Hiding '/settings/tokens' must not hide '/settings/farm'.
     expect(isHiddenPath('/settings/farm', ['/settings/tokens'])).toBe(false);
   });
 
   // The route guard reads the same list as the bar: an admin-only tab can't be
   // reached by URL either.
-  it('rozpoznaje ścieżki tylko dla administratora (z podstronami)', () => {
+  it('recognizes admin-only paths (with subpages)', () => {
     for (const path of ['/admin/users', '/admin/teams', '/admin/pools', '/audit', '/feedback']) {
       expect(isAdminOnlyPath(path)).toBe(true);
     }

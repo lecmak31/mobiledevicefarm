@@ -17,7 +17,7 @@ const PASSWORD = 'HasloTestowe2026Dobre';
  * "disabled" — so changing the default in code takes effect for everyone who
  * hasn't overridden it.
  */
-describe('Ustawienia globalne', () => {
+describe('Global settings', () => {
   let app: FastifyInstance;
   let adminToken: string;
   let testerToken: string;
@@ -63,24 +63,24 @@ describe('Ustawienia globalne', () => {
       payload: body,
     });
 
-  it('zwraca wartości domyślne, gdy nikt nic nie zmienił', async () => {
+  it('returns defaults when nobody has changed anything', async () => {
     const { settings } = JSON.parse((await get(testerToken)).body);
     expect(settings['artifacts.logcat.enabled']).toBe(SETTINGS['artifacts.logcat.enabled'].default);
     expect(settings['artifacts.retentionDays']).toBe(SETTINGS['artifacts.retentionDays'].default);
   });
 
-  it('pozwala każdemu odczytać ustawienia', async () => {
+  it('lets everyone read the settings', async () => {
     // The UI needs to know whether collection is on, so it doesn't promise
     // logs that won't exist.
     expect((await get(testerToken)).statusCode).toBe(200);
   });
 
-  it('nie pozwala zwykłemu użytkownikowi ich zmienić', async () => {
+  it('does not let a regular user change them', async () => {
     const res = await patch(testerToken, { 'artifacts.logcat.enabled': false });
     expect(res.statusCode).toBe(403);
   });
 
-  it('administrator zmienia i wartość obowiązuje', async () => {
+  it('an admin changes a value and it takes effect', async () => {
     const res = await patch(adminToken, { 'artifacts.logcat.enabled': false });
     expect(res.statusCode).toBe(200);
     expect(await getSetting('artifacts.logcat.enabled')).toBe(false);
@@ -88,7 +88,7 @@ describe('Ustawienia globalne', () => {
 
   // A stored copy of a default value pinned it: a later default in code never
   // reached the farm. Setting a value back to its default removes the row.
-  it('powrót do wartości domyślnej nie zostawia zapisanego wiersza', async () => {
+  it('going back to the default leaves no stored row', async () => {
     await patch(adminToken, { 'artifacts.logcat.enabled': false, 'alerts.offlineMinutes': 30 });
     expect(await db.select().from(appSettings)).toHaveLength(2);
 
@@ -101,7 +101,7 @@ describe('Ustawienia globalne', () => {
     expect(await getSetting('alerts.offlineMinutes')).toBe(SETTINGS['alerts.offlineMinutes'].default);
   });
 
-  it('odrzuca nieznany klucz', async () => {
+  it('rejects an unknown key', async () => {
     // The registry is closed — otherwise settings would turn into a dumping
     // ground of keys nobody reads and nobody can remove.
     const res = await patch(adminToken, { 'wymyslone.cos': true });
@@ -111,14 +111,14 @@ describe('Ustawienia globalne', () => {
   });
 
   it.each([
-    ['poza zakresem', { 'artifacts.retentionDays': 9999 }],
-    ['zły typ', { 'artifacts.retentionDays': 'dużo' }],
-    ['zły typ logicznej', { 'artifacts.logcat.enabled': 'tak' }],
-  ])('odrzuca wartość: %s', async (_label, body) => {
+    ['out of range', { 'artifacts.retentionDays': 9999 }],
+    ['wrong type', { 'artifacts.retentionDays': 'dużo' }],
+    ['wrong type for a boolean', { 'artifacts.logcat.enabled': 'tak' }],
+  ])('rejects value: %s', async (_label, body) => {
     expect((await patch(adminToken, body)).statusCode).toBe(400);
   });
 
-  it('nie zapisuje niczego, gdy choć jedna wartość jest zła', async () => {
+  it('saves nothing when even one value is bad', async () => {
     // A partially applied change would leave the farm in a state nobody asked for.
     await patch(adminToken, {
       'artifacts.logcat.enabled': false,
@@ -127,26 +127,26 @@ describe('Ustawienia globalne', () => {
     expect(await getSetting('artifacts.logcat.enabled')).toBe(true);
   });
 
-  describe('ukrywanie zakładek', () => {
-    it('domyślnie nie ukrywa niczego', async () => {
+  describe('hiding tabs', () => {
+    it('hides nothing by default', async () => {
       // A missing row means "default value", so a fresh farm shows everything,
       // not nothing.
       expect(await getSetting('nav.hidden')).toEqual([]);
     });
 
-    it('zapisuje listę ukrytych zakładek', async () => {
+    it('saves the list of hidden tabs', async () => {
       const res = await patch(adminToken, { 'nav.hidden': ['/artifacts', '/bookings'] });
       expect(res.statusCode).toBe(200);
       expect(await getSetting('nav.hidden')).toEqual(['/artifacts', '/bookings']);
     });
 
-    it('przyjmuje pustą listę jako odsłonięcie wszystkiego', async () => {
+    it('accepts an empty list as revealing everything', async () => {
       await patch(adminToken, { 'nav.hidden': ['/artifacts'] });
       await patch(adminToken, { 'nav.hidden': [] });
       expect(await getSetting('nav.hidden')).toEqual([]);
     });
 
-    it('odrzuca ścieżkę spoza listy ukrywalnych', async () => {
+    it('rejects a path outside the hideable list', async () => {
       // The set is closed for the same reason as the settings registry:
       // otherwise you could save hiding something that isn't in the bar.
       const res = await patch(adminToken, { 'nav.hidden': ['/wymyslona'] });
@@ -154,7 +154,7 @@ describe('Ustawienia globalne', () => {
       expect(JSON.parse(res.body).problems[0]).toContain('nieznana pozycja');
     });
 
-    it('nie pozwala ukryć urządzeń ani ustawień farmy', async () => {
+    it('does not allow hiding devices or farm settings', async () => {
       // The first is the home page; the second would remove access to the very
       // toggle used to hide them.
       for (const path of ['/', '/settings/farm']) {
@@ -164,19 +164,19 @@ describe('Ustawienia globalne', () => {
     });
 
     it.each([
-      ['nie lista', 'wszystko'],
-      ['lista liczb', [1, 2]],
-      ['lista zagnieżdżona', [['/artifacts']]],
-    ])('odrzuca wartość: %s', async (_label, value) => {
+      ['not a list', 'wszystko'],
+      ['list of numbers', [1, 2]],
+      ['nested list', [['/artifacts']]],
+    ])('rejects value: %s', async (_label, value) => {
       expect((await patch(adminToken, { 'nav.hidden': value })).statusCode).toBe(400);
     });
 
-    it('zwykły użytkownik nie zmieni widoczności zakładek', async () => {
+    it('a regular user cannot change tab visibility', async () => {
       const res = await patch(testerToken, { 'nav.hidden': ['/artifacts'] });
       expect(res.statusCode).toBe(403);
     });
 
-    it('lista ukrywalnych zakładek jest widoczna w definicjach', async () => {
+    it('the list of hideable tabs is visible in the definitions', async () => {
       // The UI draws the checkboxes from the definitions, so an empty value set
       // would give a page with no toggle at all.
       const { definitions } = JSON.parse((await get(testerToken)).body);
@@ -185,7 +185,7 @@ describe('Ustawienia globalne', () => {
     });
   });
 
-  it('ignoruje wartość o złym typie wpisaną wprost do bazy', async () => {
+  it('ignores a value of the wrong type written directly to the database', async () => {
     // A setting must always return something sensible, not crash the caller.
     await db.insert(appSettings).values({
       key: 'artifacts.retentionDays',
@@ -194,7 +194,7 @@ describe('Ustawienia globalne', () => {
     expect(await getSetting('artifacts.retentionDays')).toBe(14);
   });
 
-  it('ignoruje listę z nieznaną pozycją wpisaną wprost do bazy', async () => {
+  it('ignores a list with an unknown entry written directly to the database', async () => {
     await db.insert(appSettings).values({
       key: 'nav.hidden',
       value: ['/artifacts', '/czegos-takiego-nie-ma'] as never,
@@ -208,7 +208,7 @@ describe('Ustawienia globalne', () => {
    * This list goes straight into `am force-stop` on the phone, so we validate
    * the shape of the entries before saving — not on the way to the device shell.
    */
-  it('przyjmuje poprawne nazwy pakietów', async () => {
+  it('accepts valid package names', async () => {
     const res = await app.inject({
       method: 'PATCH',
       url: '/api/v1/settings',
@@ -219,7 +219,7 @@ describe('Ustawienia globalne', () => {
     expect(res.statusCode).toBe(200);
   });
 
-  it('odrzuca wpis, który nie jest nazwą pakietu', async () => {
+  it('rejects an entry that is not a package name', async () => {
     const res = await app.inject({
       method: 'PATCH',
       url: '/api/v1/settings',
@@ -230,7 +230,7 @@ describe('Ustawienia globalne', () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it('pusta lista jest poprawna — to farma bez wyjątków', async () => {
+  it('an empty list is valid - a farm with no exceptions', async () => {
     const res = await app.inject({
       method: 'PATCH',
       url: '/api/v1/settings',

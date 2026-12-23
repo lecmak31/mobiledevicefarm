@@ -16,17 +16,17 @@ const INFO = (
   message: { text: string; level: 'info' | 'warning' | 'critical' } | null
 ) => ({ version: '0.2.0', commit: 'abc1234', builtAt: null, announcement: message });
 
-describe('Komunikat farmy', () => {
+describe('Farm announcement', () => {
   beforeEach(() => {
     sessionStorage.clear();
   });
 
-  it('nie zajmuje miejsca, gdy nie ma czego powiedzieć', () => {
+  it('takes no space when there is nothing to say', () => {
     const { container } = renderScreen(<Announcement info={INFO(null)} />);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('pokazuje treść i pozwala ją zamknąć', async () => {
+  it('shows the content and lets it be dismissed', async () => {
     renderScreen(<Announcement info={INFO({ text: 'Sobota: przegląd', level: 'info' })} />);
     expect(screen.getByText('Sobota: przegląd')).toBeInTheDocument();
 
@@ -34,7 +34,7 @@ describe('Komunikat farmy', () => {
     expect(screen.queryByText('Sobota: przegląd')).not.toBeInTheDocument();
   });
 
-  it('awarii nie da się schować', () => {
+  it('an outage cannot be dismissed', () => {
     // An outage in ten minutes shouldn't be dismissable with a single click and
     // then forgotten.
     renderScreen(<Announcement info={INFO({ text: 'Farma niedostępna', level: 'critical' })} />);
@@ -42,7 +42,7 @@ describe('Komunikat farmy', () => {
     expect(screen.queryByRole('button', { name: /dismiss|zamknij/i })).not.toBeInTheDocument();
   });
 
-  it('zamknięty komunikat nie wraca w tej samej sesji', async () => {
+  it('a dismissed announcement does not return in the same session', async () => {
     const content = { text: 'Sobota: przegląd', level: 'info' as const };
     const first = renderScreen(<Announcement info={INFO(content)} />);
     await userEvent.click(screen.getByRole('button', { name: /dismiss|zamknij/i }));
@@ -52,7 +52,7 @@ describe('Komunikat farmy', () => {
     expect(screen.queryByText('Sobota: przegląd')).not.toBeInTheDocument();
   });
 
-  it('zamknięcie przeżywa odświeżenie, choć treść przychodzi z opóźnieniem', async () => {
+  it('dismissal survives a refresh even though the content arrives late', async () => {
     // The announcement comes from the network, so it's absent on first render. The
     // initial state computed at that moment always came out "not dismissed" and the
     // bar returned after every page refresh — verified live.
@@ -66,7 +66,7 @@ describe('Komunikat farmy', () => {
     expect(screen.queryByText('Sobota: przegląd')).not.toBeInTheDocument();
   });
 
-  it('zmieniona treść pojawia się mimo wcześniejszego zamknięcia', async () => {
+  it('changed content appears despite an earlier dismissal', async () => {
     const first = renderScreen(
       <Announcement info={INFO({ text: 'Sobota: przegląd', level: 'info' })} />
     );
@@ -83,12 +83,12 @@ describe('Komunikat farmy', () => {
     ['info', /bg-info-surface/],
     ['warning', /bg-warn-surface/],
     ['critical', /bg-danger-surface/],
-  ] as const)('poziom %s ma swój kolor (announcement.level)', (level, color) => {
+  ] as const)('level %s has its own color (announcement.level)', (level, color) => {
     renderScreen(<Announcement info={INFO({ text: `Treść ${level}`, level })} />);
     expect(screen.getByRole('status').className).toMatch(color);
   });
 
-  it('na ekranie logowania to karta, pod nagłówkiem — pasek na całą szerokość', () => {
+  it('on the login screen it is a card, below the header - a full-width bar', () => {
     const card = renderScreen(<Announcement info={INFO({ text: 'Karta', level: 'info' })} variant="karta" />);
     expect(screen.getByRole('status').className).toMatch(/rounded-lg/);
     card.unmount();
@@ -96,7 +96,7 @@ describe('Komunikat farmy', () => {
     expect(screen.getByRole('status').className).toMatch(/border-x-0/);
   });
 
-  it('zachowuje podział wierszy z ustawień', () => {
+  it('keeps line breaks from the settings', () => {
     renderScreen(<Announcement info={INFO({ text: 'Linia 1\nLinia 2', level: 'warning' })} />);
     expect(screen.getByText(/Linia 1/).className).toMatch(/whitespace-pre-line/);
   });

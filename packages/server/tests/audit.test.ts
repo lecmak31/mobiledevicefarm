@@ -16,7 +16,7 @@ const PASSWORD = 'securePassword123';
  * did on it. Events had been recorded for a long time, but with no read route
  * the log answered nothing.
  */
-describe('Dziennik użycia', () => {
+describe('Usage log', () => {
   let app: FastifyInstance;
   let adminToken: string;
   let testerToken: string;
@@ -90,7 +90,7 @@ describe('Dziennik użycia', () => {
     }[];
   };
 
-  it('nie wpuszcza osoby bez uprawnienia', async () => {
+  it('denies access to someone without the permission', async () => {
     // The log carries command contents and downloaded file names — not a view
     // for everyone.
     const res = await app.inject({
@@ -101,13 +101,13 @@ describe('Dziennik użycia', () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it('zapisuje logowanie z adresem', async () => {
+  it('records a login with the IP address', async () => {
     const entriesList = await auditQuery('?action=user.login');
     expect(entriesList.length).toBeGreaterThan(0);
     expect(entriesList[0].userEmail).toBeTruthy();
   });
 
-  it('zapisuje przejęcie i zwolnienie urządzenia', async () => {
+  it('records device acquire and release', async () => {
     await app.inject({ method: 'POST', url: '/api/v1/devices/TEST123/control', headers: actAs(testerToken) });
     await app.inject({ method: 'DELETE', url: '/api/v1/devices/TEST123/control', headers: actAs(testerToken) });
 
@@ -116,7 +116,7 @@ describe('Dziennik użycia', () => {
     expect(actions).toContain('device.control.release');
   });
 
-  it('zapisuje polecenie powłoki wraz z treścią', async () => {
+  it('records a shell command with its contents', async () => {
     // Without the contents, the entry only says "someone ran something".
     await app.inject({ method: 'POST', url: '/api/v1/devices/TEST123/control', headers: actAs(testerToken) });
     await app.inject({
@@ -131,7 +131,7 @@ describe('Dziennik użycia', () => {
     expect(entry.userEmail).toBe('tester@example.com');
   });
 
-  it('zapisuje pobranie pliku z urządzenia razem ze ścieżką', async () => {
+  it('records a file download from the device with its path', async () => {
     // This is the "data left the phone" event — without the file name there's
     // no telling what went out.
     await app.inject({ method: 'POST', url: '/api/v1/devices/TEST123/control', headers: actAs(testerToken) });
@@ -145,7 +145,7 @@ describe('Dziennik użycia', () => {
     expect(entry.details.path).toBe('/sdcard/raport.csv');
   });
 
-  it('zapisuje odczyt schowka, ale bez jego treści', async () => {
+  it('records a clipboard read, but not its contents', async () => {
     // The clipboard can carry a password; the log mustn't be a second place
     // where it sits.
     await app.inject({ method: 'POST', url: '/api/v1/devices/TEST123/control', headers: actAs(testerToken) });
@@ -160,7 +160,7 @@ describe('Dziennik użycia', () => {
     expect(JSON.stringify(entry.details)).not.toContain('tajne');
   });
 
-  it('wiąże zdarzenie z sesją urządzenia', async () => {
+  it('links the event to the device session', async () => {
     // Without this, "what did this person do on this phone" has to be pieced
     // together from timestamps.
     const acquireRes = await app.inject({
@@ -181,7 +181,7 @@ describe('Dziennik użycia', () => {
     expect(entry.details.sessionId).toBe(sessionId);
   });
 
-  it('filtruje po osobie i po urządzeniu', async () => {
+  it('filters by person and by device', async () => {
     await app.inject({ method: 'POST', url: '/api/v1/devices/TEST123/control', headers: actAs(testerToken) });
 
     const byUser = await auditQuery('?email=tester@example.com');
@@ -191,7 +191,7 @@ describe('Dziennik użycia', () => {
     expect(byDevice.every((w) => w.resourceId === 'TEST123')).toBe(true);
   });
 
-  it('stronicuje bez gubienia wierszy przy dopisywaniu', async () => {
+  it('paginates without losing rows while entries are appended', async () => {
     // The log grows while you're browsing it. Paginating by page number would
     // drop and duplicate entries, so we page by id.
     for (let i = 0; i < 5; i++) {
@@ -220,7 +220,7 @@ describe('Dziennik użycia', () => {
     expect(secondId.some((id: number) => firstId.includes(id))).toBe(false);
   });
 
-  it('podaje listę rodzajów zdarzeń do filtra', async () => {
+  it('lists event types for the filter', async () => {
     const res = await app.inject({
       method: 'GET',
       url: '/api/v1/audit/actions',
@@ -231,7 +231,7 @@ describe('Dziennik użycia', () => {
     expect(new Set(actions).size).toBe(actions.length);
   });
 
-  it('nie przerywa operacji, gdy zapis dziennika zawiedzie', async () => {
+  it('does not abort the operation when writing the log fails', async () => {
     // The audit records work, it doesn't gate it — a write failure must not
     // take away a tester's ability to use the phone.
     const res = await app.inject({

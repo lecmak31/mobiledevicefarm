@@ -17,7 +17,7 @@ import { devices, deviceSessions, users } from '../src/db/schema.js';
  * ensures a device mutation without one's own active session gets a 403 — while
  * the session owner passes.
  */
-describe('Strażnik sesji na trasach sterujących', () => {
+describe('Session guard on control routes', () => {
   let app: FastifyInstance;
   let ownerToken: string;
   let otherToken: string;
@@ -75,7 +75,7 @@ describe('Strażnik sesji na trasach sterujących', () => {
       Response.json({ packages: [], report: { uninstalled: [], failed: [] } })) as typeof fetch;
   });
 
-  it('odrzuca komendę od kogoś, kto nie trzyma telefonu (403 session_required)', async () => {
+  it('rejects a command from someone not holding the phone (403 session_required)', async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/v1/devices/TEST123/keyevent',
@@ -86,7 +86,7 @@ describe('Strażnik sesji na trasach sterujących', () => {
     expect(JSON.parse(res.body).code).toBe('session_required');
   });
 
-  it('przepuszcza komendę od właściciela sesji', async () => {
+  it('lets a command from the session owner through', async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/v1/devices/TEST123/keyevent',
@@ -96,7 +96,7 @@ describe('Strażnik sesji na trasach sterujących', () => {
     expect(res.statusCode).not.toBe(403);
   });
 
-  it('nie blokuje przejęcia — acquire nie wymaga wcześniejszej sesji', async () => {
+  it('does not block acquiring - acquire needs no prior session', async () => {
     // A fresh phone nobody holds: a stranger must be able to acquire it.
     await db
       .insert(devices)

@@ -7,7 +7,7 @@ const { readExact } = __testing;
 /**
  * Reading scrcpy header frames.
  *
- * A regression test for a bug caught by neither typecheck, lint, nor any test —
+ * A regression test for a bug caught by neither typecheck, lint, nor any test -
  * it only surfaced on a plugged-in phone. scrcpy sends the control byte and the
  * 64-byte device name in ONE TCP segment. The previous implementation attached
  * a 'data' listener for a single read and detached it right after, leaving the
@@ -18,7 +18,7 @@ const { readExact } = __testing;
  * The tests reproduce that layout: everything in one write, then reads in
  * pieces.
  */
-describe('readExact — odczyt ramek nagłówka', () => {
+describe('readExact - reading header frames', () => {
   const cleanup: (() => void)[] = [];
 
   afterEach(() => {
@@ -55,7 +55,7 @@ describe('readExact — odczyt ramek nagłówka', () => {
     };
   }
 
-  it('nie gubi bajtów, gdy nagłówek przyjdzie jednym segmentem', async () => {
+  it('does not lose bytes when the header arrives in one segment', async () => {
     const { read, write } = await socketPair();
 
     // Exact layout from the device: 0x00 | "SM-A346B" + zeros up to 64 | "h264" | w | h
@@ -78,8 +78,8 @@ describe('readExact — odczyt ramek nagłówka', () => {
     expect(codec.readUInt32BE(8)).toBe(800);
   });
 
-  it('zostawia nadmiarowe bajty dla kolejnego konsumenta', async () => {
-    // The video stream follows the header immediately — it must reach, in full,
+  it('leaves excess bytes for the next consumer', async () => {
+    // The video stream follows the header immediately - it must reach, in full,
     // the consumer that attaches later.
     const { read, write } = await socketPair();
     write(Buffer.concat([Buffer.from([1, 2, 3]), Buffer.from('RESZTA-STRUMIENIA')]));
@@ -97,7 +97,7 @@ describe('readExact — odczyt ramek nagłówka', () => {
     expect(rest.toString()).toBe('RESZTA-STRUMIENIA');
   });
 
-  it('składa odczyt z wielu segmentów', async () => {
+  it('assembles a read from multiple segments', async () => {
     const { read, write } = await socketPair();
 
     const promise = readExact(read, 10);
@@ -110,7 +110,7 @@ describe('readExact — odczyt ramek nagłówka', () => {
     expect([...(await promise)]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
-  it('zgłasza błąd, gdy gniazdo zamknie się w trakcie', async () => {
+  it('fails when the socket closes mid-read', async () => {
     const { read, write, end } = await socketPair();
     const promise = readExact(read, 100);
     write(Buffer.from([1, 2, 3]));
@@ -119,7 +119,7 @@ describe('readExact — odczyt ramek nagłówka', () => {
     await expect(promise).rejects.toThrow(/closed/);
   });
 
-  it('zgłasza błąd po przekroczeniu czasu', async () => {
+  it('fails after a timeout', async () => {
     const { read, write } = await socketPair();
     const promise = readExact(read, 100, 150);
     write(Buffer.from([1, 2, 3]));

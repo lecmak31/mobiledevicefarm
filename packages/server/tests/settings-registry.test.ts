@@ -79,7 +79,7 @@ const EFFECT_TESTS: Record<SettingKey, string[]> = {
 const KEYS = Object.keys(SETTINGS) as SettingKey[];
 const PACKAGES = path.resolve(import.meta.dirname, '..', '..');
 
-describe('Rejestr ustawień farmy — każde ustawienie', () => {
+describe('Farm settings registry - every setting', () => {
   let app: FastifyInstance;
   let adminToken: string;
   let testerToken: string;
@@ -109,12 +109,12 @@ describe('Rejestr ustawień farmy — każde ustawienie', () => {
   const write = (body: object, token = adminToken) =>
     app.inject({ method: 'PATCH', url: '/api/v1/settings', headers: { authorization: `Bearer ${token}` }, payload: body });
 
-  it('każde ustawienie ma wartość domyślną widoczną dla każdego zalogowanego', async () => {
+  it('every setting has a default visible to every logged-in user', async () => {
     const { settings } = await read();
     for (const key of KEYS) expect(settings[key], key).toEqual(SETTINGS[key].default);
   });
 
-  it.each(KEYS)('%s: przyjmuje poprawne wartości (z granicami) i zapamiętuje je', async (key) => {
+  it.each(KEYS)('%s: accepts valid values (boundaries included) and remembers them', async (key) => {
     for (const value of validSamples(SETTINGS[key] as Def)) {
       const res = await write({ [key]: value });
       expect(res.statusCode, `${key} = ${JSON.stringify(value)}`).toBe(200);
@@ -122,7 +122,7 @@ describe('Rejestr ustawień farmy — każde ustawienie', () => {
     }
   });
 
-  it.each(KEYS)('%s: odrzuca złe wartości i niczego nie zmienia', async (key) => {
+  it.each(KEYS)('%s: rejects bad values and changes nothing', async (key) => {
     for (const value of invalidSamples(SETTINGS[key] as Def)) {
       const res = await write({ [key]: value });
       expect(res.statusCode, `${key} = ${JSON.stringify(value)}`).toBe(400);
@@ -131,13 +131,13 @@ describe('Rejestr ustawień farmy — każde ustawienie', () => {
     expect((await read()).settings[key]).toEqual(SETTINGS[key].default);
   });
 
-  it.each(KEYS)('%s: zwykły użytkownik nie zmieni', async (key) => {
+  it.each(KEYS)('%s: a regular user cannot change it', async (key) => {
     const [value] = validSamples(SETTINGS[key] as Def);
     expect((await write({ [key]: value }, testerToken)).statusCode).toBe(403);
     expect((await read()).settings[key]).toEqual(SETTINGS[key].default);
   });
 
-  it('każde ustawienie ma wskazany test swojego skutku', () => {
+  it('every setting points to a test of its effect', () => {
     expect(Object.keys(EFFECT_TESTS).sort()).toEqual([...KEYS].sort());
     for (const key of KEYS) {
       expect(EFFECT_TESTS[key].length, key).toBeGreaterThan(0);

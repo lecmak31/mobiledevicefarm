@@ -28,34 +28,34 @@ function iface(address: string, over: Record<string, unknown> = {}) {
  *
  * The bug that forced this: the address built from `ADB_HOST`, i.e. `127.0.0.1`.
  * On a dev machine it works, because the browser sits next to the provider. On a
- * server every viewer looked for the stream on their own computer — the device
+ * server every viewer looked for the stream on their own computer - the device
  * list and controls worked, so the symptom looked like a broken stream but was
  * plain configuration.
  */
-describe('Adresy widoczne z zewnątrz', () => {
-  it('buduje adres strumienia z hosta i portu', () => {
+describe('Externally visible addresses', () => {
+  it('builds the stream address from host and port', () => {
     expect(buildStreamUrl('10.0.0.5', 28004)).toBe('ws://10.0.0.5:28004');
   });
 
-  it('rozpoznaje adresy, pod którymi widz szuka u siebie', () => {
+  it('recognizes addresses that make the viewer look on their own machine', () => {
     expect(isLoopbackOnly('127.0.0.1')).toBe(true);
     expect(isLoopbackOnly('localhost')).toBe(true);
     expect(isLoopbackOnly('::1')).toBe(true);
     expect(isLoopbackOnly('')).toBe(true);
   });
 
-  it('traktuje 0.0.0.0 jako bezużyteczny w adresie dla przeglądarki', () => {
+  it('treats 0.0.0.0 as useless in a browser address', () => {
     // As a listen address it means "all interfaces", but put into a URL handed
     // to the browser it leads nowhere.
     expect(isLoopbackOnly('0.0.0.0')).toBe(true);
   });
 
-  it('adres w sieci przechodzi bez ostrzeżenia', () => {
+  it('a network address passes without a warning', () => {
     expect(isLoopbackOnly('10.0.0.5')).toBe(false);
     expect(isLoopbackOnly('farma.local')).toBe(false);
   });
 
-  it('nie daje się zwieść wielkości liter ani spacjom', () => {
+  it('is not fooled by letter case or spaces', () => {
     expect(isLoopbackOnly(' LocalHost ')).toBe(true);
   });
 });
@@ -64,33 +64,33 @@ describe('Adresy widoczne z zewnątrz', () => {
  * Detecting the machine's address.
  *
  * Typing an IP into a file was the last thing separating a fresh install from a
- * working preview — and the machine knows its own address. The guess must,
+ * working preview - and the machine knows its own address. The guess must,
  * however, avoid addresses that look valid but don't lead to the farm.
  */
-describe('Wykrywanie adresu widocznego w sieci', () => {
-  it('bierze adres karty sieciowej', () => {
+describe('Detecting the network-visible address', () => {
+  it('takes the network adapter address', () => {
     expect(
       detectNetworkAddress({ lo0: iface('127.0.0.1', { internal: true }), en0: iface('192.168.1.7') })
     ).toBe('192.168.1.7');
   });
 
-  it('pomija mostki Dockera', () => {
-    // A bridge address is reachable only from this machine — it would look good
+  it('skips Docker bridges', () => {
+    // A bridge address is reachable only from this machine - it would look good
     // and work for no one.
     expect(
       detectNetworkAddress({ docker0: iface('172.17.0.1'), eth0: iface('10.0.0.5') })
     ).toBe('10.0.0.5');
   });
 
-  it('pomija tunele i interfejsy usług systemowych', () => {
+  it('skips tunnels and system service interfaces', () => {
     expect(
       detectNetworkAddress({ utun3: iface('100.64.0.2'), en0: iface('192.168.1.7') })
     ).toBe('192.168.1.7');
   });
 
-  it('pomija adres oznaczony jako wewnętrzny, choćby na zwykłej karcie', () => {
+  it('skips an address marked internal, even on a regular adapter', () => {
     // VM adapters can be named like a real NIC, yet the system still reports them
-    // as "internal" — the only signal that nobody from outside gets in that way.
+    // as "internal" - the only signal that nobody from outside gets in that way.
     expect(
       detectNetworkAddress({
         en1: iface('10.211.55.2', { internal: true }),
@@ -99,28 +99,28 @@ describe('Wykrywanie adresu widocznego w sieci', () => {
     ).toBe('192.168.1.7');
   });
 
-  it('pomija adres z nieudanego DHCP', () => {
+  it('skips an address from failed DHCP', () => {
     // 169.254.x means "I didn't get an address", not "I have an address".
     expect(detectNetworkAddress({ en0: iface('169.254.3.9') })).toBeNull();
   });
 
-  it('woli kabel od radia, gdy są oba', () => {
+  it('prefers wired over wireless when both exist', () => {
     expect(
       detectNetworkAddress({ wlan0: iface('192.168.1.30'), eth0: iface('10.0.0.5') })
     ).toBe('10.0.0.5');
   });
 
-  it('maszyna bez sieci nie dostaje zmyślonego adresu', () => {
+  it('a machine without a network gets no made-up address', () => {
     // Better to stay on loopback and warn than to announce an address where
     // nobody is listening.
     expect(detectNetworkAddress({ lo0: iface('127.0.0.1', { internal: true }) })).toBeNull();
   });
 
-  it('rozumie starszy zapis rodziny adresu jako liczby', () => {
+  it('understands the older numeric address family', () => {
     expect(detectNetworkAddress({ en0: iface('192.168.1.7', { family: 4 }) })).toBe('192.168.1.7');
   });
 
-  it('pokazuje wszystkich kandydatów, nie tylko wybranego', () => {
+  it('lists all candidates, not just the chosen one', () => {
     const candidates = networkCandidates({
       en0: iface('192.168.1.7'),
       eth1: iface('10.0.0.5'),
@@ -139,7 +139,7 @@ describe('Wykrywanie adresu widocznego w sieci', () => {
  * "connecting" with healthy phones, provider and server. The symptom looked like
  * a stream failure but was a stale address.
  */
-describe('Adres ogłaszany na bieżąco', () => {
+describe('Address announced on the fly', () => {
   const savedHost = process.env.EXTERNAL_HOST;
 
   beforeEach(() => {
@@ -153,18 +153,18 @@ describe('Adres ogłaszany na bieżąco', () => {
     forgetAddress();
   });
 
-  it('ustawienie z pliku wygrywa z wykrywaniem', () => {
+  it('the configured value wins over detection', () => {
     process.env.EXTERNAL_HOST = 'farma.local';
     expect(externalAddress()).toBe('farma.local');
   });
 
-  it('pusty wpis znaczy „wykryj", a nie pusty adres', () => {
+  it('an empty entry means "detect", not an empty address', () => {
     // A string of just spaces would produce `ws://   :28004`.
     process.env.EXTERNAL_HOST = '   ';
     expect(externalAddress(0, () => '10.0.0.5')).toBe('10.0.0.5');
   });
 
-  it('pamięta adres przez chwilę, zamiast pytać jądra przy każdym sygnale', () => {
+  it('caches the address briefly instead of asking the kernel on every heartbeat', () => {
     let reported = '10.0.0.5';
     const detect = () => reported;
 
@@ -173,7 +173,7 @@ describe('Adres ogłaszany na bieżąco', () => {
     expect(externalAddress(1_100, detect)).toBe('10.0.0.5');
   });
 
-  it('po zmianie sieci ogłasza nowy adres, nie ten sprzed przenosin', () => {
+  it('after a network change announces the new address, not the old one', () => {
     // The whole difference between a laptop that gets back to work after a Wi-Fi
     // change and one that announces the old address until a restart.
     let reported = '192.168.100.223';
@@ -185,7 +185,7 @@ describe('Adres ogłaszany na bieżąco', () => {
     expect(externalAddress(1_000 + 15_001, detect)).toBe('192.168.1.123');
   });
 
-  it('maszyna bez sieci ogłasza pętlę zwrotną, a nie pusty adres', () => {
+  it('a machine without a network announces loopback, not an empty address', () => {
     expect(externalAddress(0, () => null)).toBe('127.0.0.1');
   });
 });
@@ -193,31 +193,31 @@ describe('Adres ogłaszany na bieżąco', () => {
 /**
  * The stream address behind a reverse proxy.
  *
- * A page served over https refuses to open `ws://` as mixed content — measured
+ * A page served over https refuses to open `ws://` as mixed content - measured
  * on this farm along the way to WebCodecs. Behind a TLS proxy the address must
  * therefore go over `wss://`, with the port number left as a path, since the
  * proxy uses it to identify the phone.
  */
-describe('Adres strumienia', () => {
-  it('bez proxy prowadzi wprost do providera', () => {
+describe('Stream address', () => {
+  it('without a proxy points straight at the provider', () => {
     expect(buildStreamUrl('192.168.1.123', 28004)).toBe('ws://192.168.1.123:28004');
   });
 
-  it('z bazą publiczną dokleja port jako ścieżkę', () => {
+  it('with a public base appends the port as a path', () => {
     expect(buildStreamUrl('192.168.1.123', 28004, 'wss://farma.firma.pl/stream')).toBe(
       'wss://farma.firma.pl/stream/28004'
     );
   });
 
-  it('nie robi podwójnego ukośnika, gdy baza kończy się ukośnikiem', () => {
+  it('avoids a double slash when the base ends with a slash', () => {
     // A human writes the config-file entry, so a trailing slash is only a matter
-    // of time — and `//28004` is already a different path.
+    // of time - and `//28004` is already a different path.
     expect(buildStreamUrl('10.0.0.5', 28005, 'wss://farma.firma.pl/stream/')).toBe(
       'wss://farma.firma.pl/stream/28005'
     );
   });
 
-  it('pusty wpis znaczy brak proxy, nie pustą bazę', () => {
+  it('an empty entry means no proxy, not an empty base', () => {
     // A variable left in `.env` as a hint must not turn the address into
     // `/28004` with no host.
     expect(buildStreamUrl('10.0.0.5', 28006, '   ')).toBe('ws://10.0.0.5:28006');

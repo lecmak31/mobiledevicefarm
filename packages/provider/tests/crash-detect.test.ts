@@ -23,8 +23,8 @@ const NATIVE = [
   '10-29 08:17:00.200  1300  1300 F DEBUG   :     #00 pc 00012345  /system/lib/libfoo.so (bar+12)',
 ].join('\n');
 
-describe('Wykrywanie crash/ANR w logcacie', () => {
-  it('łapie wyjątek Javy z procesem i śladem', () => {
+describe('Crash/ANR detection in logcat', () => {
+  it('catches a Java exception with process and stack trace', () => {
     const d = createDetector();
     feedChunk(d, Buffer.from(JAVA + '\n'));
     const r = collectRecords(d);
@@ -36,7 +36,7 @@ describe('Wykrywanie crash/ANR w logcacie', () => {
     expect(r[0].detail).toContain('Foo.java:42');
   });
 
-  it('łapie ANR z nazwą procesu', () => {
+  it('catches an ANR with the process name', () => {
     const d = createDetector();
     feedChunk(d, Buffer.from(ANR + '\n'));
     const r = collectRecords(d);
@@ -46,7 +46,7 @@ describe('Wykrywanie crash/ANR w logcacie', () => {
     expect(r[0].summary).toContain('ANR in com.example.shop');
   });
 
-  it('łapie natywny crash jako JEDEN rekord mimo dwóch linii-triggerów', () => {
+  it('catches a native crash as ONE record despite two trigger lines', () => {
     const d = createDetector();
     feedChunk(d, Buffer.from(NATIVE + '\n'));
     const r = collectRecords(d);
@@ -57,17 +57,17 @@ describe('Wykrywanie crash/ANR w logcacie', () => {
     expect(r[0].detail).toContain('#00 pc');
   });
 
-  it('łapie trzy wywrotki różnych typeów po sobie', () => {
+  it('catches three crashes of different types in a row', () => {
     const d = createDetector();
     feedChunk(d, Buffer.from(JAVA + '\n' + ANR + '\n' + NATIVE + '\n'));
     const r = collectRecords(d);
     expect(r.map((x) => x.type)).toEqual(['java', 'anr', 'native']);
   });
 
-  it('skleja linię rozbitą między porcjami', () => {
+  it('joins a line split across chunks', () => {
     const d = createDetector();
     const b = Buffer.from(JAVA + '\n');
-    // Cut mid-line — the remainder must carry over to the next chunk.
+    // Cut mid-line - the remainder must carry over to the next chunk.
     feedChunk(d, b.subarray(0, 40));
     feedChunk(d, b.subarray(40));
     const r = collectRecords(d);
@@ -76,7 +76,7 @@ describe('Wykrywanie crash/ANR w logcacie', () => {
     expect(r[0].process).toBe('com.example.shop');
   });
 
-  it('zwykły log bez wywrotek nie daje rekordów', () => {
+  it('a regular log without crashes yields no records', () => {
     const d = createDetector();
     feedChunk(d, Buffer.from(
       '10-29 08:14:00.000  100  100 I ActivityManager: Start proc\n' +
