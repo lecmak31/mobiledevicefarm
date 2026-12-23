@@ -16,7 +16,7 @@ stronie forka WDA).
 
 > **Podgląd ekranu to osobna warstwa** — nie ten dodatek. Obraz na żywo idzie
 > przechwytem H.264 z iPhone'a po USB (na Macu natywnie przez CoreMediaIO;
-> alternatywa: QVH). Patrz `docs/pl/ios-support.md` §4. Ten pakiet dotyczy tylko
+> alternatywa: QVH). Patrz `notes/pl/ios-support.md` §4. Ten pakiet dotyczy tylko
 > **wejścia**.
 
 ## Status: v0, do zbudowania i zmierzenia
@@ -149,7 +149,7 @@ podgląd (CoreMediaIO), potem oceniaj czujność sterowania.
 ## Integracja z providerem (później)
 
 `host/thin-input-client.mjs` eksportuje `ThinInputClient` — to jest
-`WejscieBackend` z `docs/pl/ios-support.md` §5. Provider iOS trzyma jedną instancję
+`WejscieBackend` z `notes/pl/ios-support.md` §5. Provider iOS trzyma jedną instancję
 na telefon (jeden worker = jedno połączenie), a front mapuje gesty myszy/dotyku na
 `tap`/`swipe`/`press` (współrzędne wideo → punkty ekranu przez `info`). Zimna
 ścieżka (drzewo elementów, launch, zrzut) idzie równolegle przez HTTP WDA.

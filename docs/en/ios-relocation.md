@@ -2,7 +2,7 @@
 
 **English** · [Polski](../pl/ios-relocation.md)
 
-iOS support is run by a separate provider (`packages/provider-ios`) on macOS —
+iOS support is run by a separate provider (`packages/provider-ios`) on macOS -
 Android works independently and without it. This document describes what iOS
 support comprises and how to run the provider on a Mac with connected devices.
 
@@ -24,7 +24,7 @@ Signing WDA requires an **Apple Developer Team ID**. Set it in an untracked `.en
 WDA_TEAM=ABCDE12345
 ```
 
-`ABCDE12345` is a placeholder — enter your 10-character Team ID (you can read it,
+`ABCDE12345` is a placeholder - enter your 10-character Team ID (you can read it,
 e.g., from the `OU` field of a local Apple Development certificate). An explicitly
 empty `WDA_TEAM` value disables WDA auto-installation.
 
@@ -46,7 +46,7 @@ MDF_SERVICES="server provider provider-ios" ./ops/farm.sh restart
 The server and `provider-ios` must run on the same machine: the provider's API has
 no login of its own, so since v0.5.3 it only answers connections from localhost
 (from the network, only the MJPEG preview with a one-time ticket gets through). A
-provider on a separate machine would require a shared token — not supported today.
+provider on a separate machine would require a shared token - not supported today.
 Configuration details:
 [`packages/provider-ios/README.md`](../../packages/provider-ios/README.md). Tests on
 a physical iPhone/iPad require separate verification after preparing WDA.

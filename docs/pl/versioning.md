@@ -2,8 +2,8 @@
 
 [English](../en/versioning.md) · **Polski**
 
-Cel: każdą wersję farmy da się nazwać, wdrożyć bez przestoju na budowanie i —
-gdy coś pójdzie źle — wrócić do poprzedniej w kilka sekund, bez utraty danych.
+Cel: każdą wersję farmy da się nazwać, wdrożyć bez przestoju na budowanie i -
+gdy coś pójdzie źle - wrócić do poprzedniej w kilka sekund, bez utraty danych.
 
 ## Zasady w skrócie
 
@@ -13,7 +13,7 @@ gdy coś pójdzie źle — wrócić do poprzedniej w kilka sekund, bez utraty da
    10 ostatnich.
 3. **Każde wydanie budowane obok**, we własnym katalogu; farma działa z dowiązania
    `current`. Powrót = przestawienie dowiązania i restart.
-4. **Migracje „najpierw dodaj, usuń później”** — starszy kod musi działać na
+4. **Migracje „najpierw dodaj, usuń później”** - starszy kod musi działać na
    nowszej bazie. Pilnuje tego `pnpm db:safe` (część `pnpm check`).
 5. **Wdrożenie sprawdza zdrowie** i samo wraca do poprzedniej wersji, jeśli nowa
    nie odpowie w czasie.
@@ -31,8 +31,8 @@ git push && git push origin v0.6.0
 
 Opis zmian jest częścią wydania, nie dopiskiem po nim: `release.sh` odmawia,
 dopóki wpis „Unreleased” nie jest przepisany (szkic ma znacznik
-`REWRITE`). Wpisy w CHANGELOG.md pisze się po angielsku. Tag niesie ten wpis jako opis — `git show v0.6.0` mówi, co
-się zmieniło — a `.github/workflows/release.yml` robi z wypchniętego tagu
+`REWRITE`). Wpisy w CHANGELOG.md pisze się po angielsku. Tag niesie ten wpis jako opis - `git show v0.6.0` mówi, co
+się zmieniło - a `.github/workflows/release.yml` robi z wypchniętego tagu
 GitHub Release z tym samym tekstem. Starszy tag opisuje się ręcznie:
 Actions → Release → Run workflow → `v0.5.2`.
 
@@ -46,7 +46,7 @@ git fetch --tags
 Co robi `ops/deploy.sh`:
 
 1. buduje tag w `~/Library/Application Support/mdf/releases/v0.5.0`
-   (`git worktree`, własne `node_modules`) — **farma w tym czasie działa dalej**;
+   (`git worktree`, własne `node_modules`) - **farma w tym czasie działa dalej**;
 2. robi kopię bazy (`backups/<data>-before-v0.5.0.sql.gz`);
 3. stosuje migracje;
 4. przestawia `current` na nowe wydanie i restartuje farmę (z nadzorcą);
@@ -58,7 +58,7 @@ Co robi `ops/deploy.sh`:
 
 `ops/deploy.sh v0.5.0 --build-only` tylko buduje i sprawdza, bez przełączania.
 
-**Pierwsze wdrożenie na maszynie** — trzeba raz podać, które usługi tu działają
+**Pierwsze wdrożenie na maszynie** - trzeba raz podać, które usługi tu działają
 (potem są zapamiętane w `uslugi`):
 
 ```bash
@@ -77,7 +77,7 @@ w miejscu). Też robi kopię bazy przed migracjami.
 ```
 
 Trwa kilka sekund: wydanie jest już zbudowane, zmienia się tylko dowiązanie
-i następuje restart. **Baza zostaje bez zmian** — dzięki zasadzie 4 starszy kod
+i następuje restart. **Baza zostaje bez zmian** - dzięki zasadzie 4 starszy kod
 działa na nowszym schemacie. Skrypt informuje, ile migracji jest nowszych od
 wersji docelowej.
 
@@ -101,14 +101,14 @@ sobie z nowszym schematem:
 
 | zmiana | jak robić |
 |---|---|
-| nowa tabela / kolumna (nullable lub z domyślną) / indeks | od razu — bezpieczne |
+| nowa tabela / kolumna (nullable lub z domyślną) / indeks | od razu - bezpieczne |
 | usunięcie kolumny lub tabeli | wydanie N: kod przestaje jej używać; wydanie N+1: migracja z `DROP` |
 | zmiana nazwy | dodaj nową kolumnę, pisz do obu, przenieś dane; starą usuń w kolejnym wydaniu |
 | zmiana typu, `NOT NULL` | nowa kolumna + przeniesienie danych; zaostrzenie w kolejnym wydaniu |
 
 `pnpm db:safe` odrzuca migrację z `DROP TABLE/COLUMN`, `RENAME`, zmianą typu,
 `SET NOT NULL` lub `DROP TYPE`, chyba że plik zawiera linię
-`-- contract: <dlaczego to już bezpieczne>` — świadome potwierdzenie, że poprzednie
+`-- contract: <dlaczego to już bezpieczne>` - świadome potwierdzenie, że poprzednie
 wydanie tego nie używa.
 
 ## Gdzie co leży
@@ -116,7 +116,7 @@ wydanie tego nie używa.
 ```
 ~/Library/Application Support/mdf/
   current -> releases/v0.5.0   działające wydanie (farm.sh uruchamia się stąd)
-  releases/<tag>/              zbudowane wydania (.env i dane — dowiązania)
+  releases/<tag>/              zbudowane wydania (.env i dane - dowiązania)
   data/provider-var/           artefakty sesji, wspólne dla wydań
   backups/                     kopie bazy
   releases.log                 historia wdrożeń i powrotów

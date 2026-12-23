@@ -62,8 +62,7 @@ to teams, bookings, usage log and session artifacts.
   Runs on Linux and macOS.
 - **iOS** - a separate provider; requires **macOS + Xcode + WebDriverAgent**
   (launched via `go-ios`). Controls physical iPhones. Setup:
-  [docs/en/ios-setup.md](docs/en/ios-setup.md) (step-by-step) · design:
-  [docs/en/ios-support.md](docs/en/ios-support.md).
+  [docs/en/ios-setup.md](docs/en/ios-setup.md) (step-by-step).
 
 ## Architecture
 
@@ -277,15 +276,14 @@ to an unplugged cable, and it's fixed with one click.
 
 ## Documentation
 
-English docs below; the Polish originals are in [`docs/`](docs/):
+Guides for running the farm (Polish versions in [`docs/pl/`](docs/pl/)):
 
 - [docs/en/https.md](docs/en/https.md) - TLS, a certificate for an IP, preview from other devices
 - [docs/en/android-remote-debug.md](docs/en/android-remote-debug.md) - remote ADB for developers
 - [docs/en/devtools-webview.md](docs/en/devtools-webview.md) - DevTools tab: inspect a WebView (DOM, Console, Storage) and full Chrome DevTools
 - [docs/en/password-reset.md](docs/en/password-reset.md) - password reset (code + email, SMTP config)
-- [docs/en/session-recording.md](docs/en/session-recording.md) - session action log ([plan](docs/en/session-recording-plan.md))
-- iOS: [setup step-by-step](docs/en/ios-setup.md) · [design](docs/en/ios-support.md) · [sessions](docs/en/ios-sessions.md) · [audio/VoiceOver](docs/en/ios-audio-voiceover.md) · [moving to a dedicated Mac](docs/en/ios-relocation.md)
-- [docs/en/roadmap.md](docs/en/roadmap.md) - ideas for further development
+- [docs/en/versioning.md](docs/en/versioning.md) - versions, deployment and rolling back
+- iOS: [setup step-by-step](docs/en/ios-setup.md) · [sessions](docs/en/ios-sessions.md) · [moving to a dedicated Mac](docs/en/ios-relocation.md)
 
 ## Ports
 

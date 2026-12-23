@@ -22,7 +22,7 @@ don't mix the paths; the Android one is not touched when working on iOS.
   same input points; it names the hit element through the `TreeSource` seam:
   the lazy `dump-uiautomator.ts` or the fast `dump-daemon.ts` daemon
   (`packages/uidump`). Password-field redaction and the rest —
-  `docs/en/session-recording*.md`.
+  `notes/en/session-recording*.md`.
 - **Remote ADB** — separate ports `28100+` (`REMOTE_DEBUG_PORT_BASE`).
 
 ## Ports

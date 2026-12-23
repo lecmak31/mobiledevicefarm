@@ -49,12 +49,12 @@ pointing at this device.
 
 In a running `pnpm dev`, refresh the browser, then:
 
-1. Enter an iPhone, release it, and enter again — WDA should remain installed, and
+1. Enter an iPhone, release it, and enter again - WDA should remain installed, and
    the session should start without a false conflict.
 2. Add the test app's bundle ID to "Apps not to uninstall" in settings. Install it
-   during a session and release the phone — the app should remain. Another app
+   during a session and release the phone - the app should remain. Another app
    added during the session is subject to the usual cleanup.
-3. From a second account, try to enter an occupied phone — the other-user message
+3. From a second account, try to enter an occupied phone - the other-user message
    should appear, and its session should remain active.
 
 Automated tests use a separate `_test` database and provider stubs; they don't

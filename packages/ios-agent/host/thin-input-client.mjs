@@ -4,7 +4,7 @@
  * Connects to the on-phone agent over TCP — in the farm via `go-ios forward
  * <host_port> <phone_port>` (like `adb forward`). Sends the binary protocol from
  * `PROTOCOL.md`. This is the `WejscieBackend` implementation from the iOS support
- * project (docs/en/ios-support.md, §5): the iOS provider wires this in instead of
+ * project (notes/en/ios-support.md, §5): the iOS provider wires this in instead of
  * HTTP WDA for the hot path (tap/swipe/press).
  *
  * Coordinates are given in screen POINTS. Mapping from preview pixels is done by

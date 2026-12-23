@@ -5,7 +5,7 @@ The **iOS** provider: the counterpart of the Android one, for iPhones/iPads. A
 so the Android path (scrcpy, sessions, tabs) stays untouched. Shared context
 (Redis, sessions, RBAC, per-provider routing) is in the **root `AGENTS.md`**;
 ops/configuration in this package's **`README.md`**; the plan and platform
-realities in **`docs/en/ios-support.md`**; the WDA fork and input protocol in
+realities in **`notes/en/ios-support.md`**; the WDA fork and input protocol in
 **`packages/ios-agent`**.
 
 ## Ground rule
@@ -13,7 +13,7 @@ realities in **`docs/en/ios-support.md`**; the WDA fork and input protocol in
 **The iOS provider must run on a Mac with the phones physically attached** (USB +
 Xcode + go-ios) — it can't be moved to a remote server. The server (`@mdf/server`)
 stays remote. `mac-dev.local` is the dev/verification machine; the target is a
-dedicated Mac (see `docs/en/ios-support.md`). **Android untouched** — all
+dedicated Mac (see `notes/en/ios-support.md`). **Android untouched** — all
 integration changes are additive with a fallback.
 
 ## How it works (from the phone to the browser)
@@ -27,7 +27,7 @@ integration changes are additive with a fallback.
    `web/IosControl.tsx` shows it in a plain `<img src=streamUrl>`. The phone's own
    H.264 over USB (CoreMediaIO, like Vysor) is **opt-in** with `IOS_VIDEO=1`:
    higher fps, but its frame pacing stutters on some setups (details in
-   `docs/en/ios-preview-cmio.md`); the front falls back to MJPEG when it produces no
+   `notes/en/ios-preview-cmio.md`); the front falls back to MJPEG when it produces no
    frames. **Recording** also uses MJPEG: `/record/start` runs
    `ffmpeg -f mjpeg -i <mjpeg> -c:v libx264` → MP4, `/record/stop` finishes it with
    SIGINT and returns the file. Needs **ffmpeg** on the Mac (`brew install ffmpeg`).
@@ -83,7 +83,7 @@ The provider **supervises** WDA per phone by itself (`watchdog`/`ensureWorker`):
   production).
 - **Auto-Lock = Never** on the phone — otherwise WDA dies when the screen sleeps.
 - **Memory/scale**: `runwda` ≈ 38 MB/phone (vs ~103 MB for `xcodebuild`); the limit
-  is USB/hubs and tunnels, not RAM (`docs/en/ios-support.md`, "Gęstość").
+  is USB/hubs and tunnels, not RAM (`notes/en/ios-support.md`, "Gęstość").
 
 ## Running / tests
 

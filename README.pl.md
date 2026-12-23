@@ -63,8 +63,7 @@ Zrzuty pokazują interfejs po angielsku; język przełącza się w nagłówku (P
   Linux i macOS.
 - **iOS** - osobny provider; wymaga **macOS + Xcode + WebDriverAgent**
   (uruchamiany przez `go-ios`). Steruje fizycznymi iPhone'ami. Instalacja:
-  [docs/pl/ios-setup.md](docs/pl/ios-setup.md) (krok po kroku) · projekt:
-  [docs/pl/ios-support.md](docs/pl/ios-support.md).
+  [docs/pl/ios-setup.md](docs/pl/ios-setup.md) (krok po kroku).
 
 ## Architektura
 
@@ -276,13 +275,14 @@ jak wypadnięty kabel, a naprawia się kliknięciem.
 
 ## Dokumentacja
 
+Przewodniki do prowadzenia farmy (wersje angielskie w [`docs/en/`](docs/en/)):
+
 - [docs/pl/https.md](docs/pl/https.md) - TLS, certyfikat na adres IP, podgląd z innych urządzeń
 - [docs/pl/android-remote-debug.md](docs/pl/android-remote-debug.md) - zdalny ADB dla developerów
 - [docs/pl/devtools-webview.md](docs/pl/devtools-webview.md) - zakładka DevTools: inspekcja WebView (DOM, Console, Storage) i pełne Chrome DevTools
 - [docs/pl/password-reset.md](docs/pl/password-reset.md) - reset hasła (kod + e-mail, konfiguracja SMTP)
-- [docs/pl/session-recording.md](docs/pl/session-recording.md) - dziennik akcji sesji ([plan](docs/pl/session-recording-plan.md))
-- iOS: [instalacja krok po kroku](docs/pl/ios-setup.md) · [projekt](docs/pl/ios-support.md) · [sesje](docs/pl/ios-sessions.md) · [audio/VoiceOver](docs/pl/ios-audio-voiceover.md) · [przeniesienie na dedykowany Mac](docs/pl/ios-relocation.md)
-- [docs/pl/roadmap.md](docs/pl/roadmap.md) - pomysły na dalszy rozwój
+- [docs/pl/versioning.md](docs/pl/versioning.md) - wersje, wdrażanie i powrót do poprzedniej wersji
+- iOS: [instalacja krok po kroku](docs/pl/ios-setup.md) · [sesje](docs/pl/ios-sessions.md) · [przeniesienie na dedykowany Mac](docs/pl/ios-relocation.md)
 
 ## Porty
 

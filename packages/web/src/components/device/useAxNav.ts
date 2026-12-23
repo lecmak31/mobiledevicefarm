@@ -16,7 +16,7 @@ export const AX_KEYS: Record<string, Action> = {
  * Keyboard navigation over the iPhone's accessibility elements: arrows move, Enter
  * activates, Escape leaves. The element's description is shown (aria-live) and read
  * aloud by the browser — the phone's VoiceOver doesn't follow this focus
- * (docs/en/ios-preview-cmio.md), so the browser does the speaking.
+ * (notes/en/ios-preview-cmio.md), so the browser does the speaking.
  */
 export function useAxNav(serial: string | undefined, enabled: boolean) {
   const [active, setActive] = useState(false);

@@ -58,7 +58,7 @@ separately: `./packages/uidump/build.sh` (needs the Android SDK).
 `pnpm e2e` needs a running farm (`./ops/farm.sh start`); it creates its own
 accounts (`e2e-*`, not from `.env`), and scenarios use real HTTP and real Chrome.
 GUI: `pnpm test:gui` (Playwright, `packages/gui-tests`). End-to-end scenarios:
-`docs/en/e2e-scenarios.md`. Deploying and rolling back: `docs/en/versioning.md`.
+`notes/en/e2e-scenarios.md`. Deploying and rolling back: `docs/en/versioning.md`.
 
 ## Architecture
 
@@ -100,7 +100,7 @@ The `packages/provider/src/recording/` module records the session action log fro
 those points (artifact `kind:'actions'`) and names the hit element from a UI tree
 dump through the swappable `TreeSource` seam (lazy `uiautomator dump` or the fast
 `packages/uidump` daemon). Password-field redaction and the rest are described in
-`docs/en/session-recording*.md`. Releasing/expiring a session **closes the control
+`notes/en/session-recording*.md`. Releasing/expiring a session **closes the control
 stream** (`disconnectViewers`, WS code 4001) — otherwise a separate open window
 would keep controlling a phone that was handed back.
 
@@ -139,7 +139,11 @@ is added there.
   under the same English names (a change to one gets mirrored in the other), and
   root README, SECURITY and THIRD-PARTY-NOTICES are English with `*.pl.md`
   Polish versions. Code and English files link to `docs/en/`, Polish ones to
-  `docs/pl/`. Only these stay in **Polish**: UI texts and translation **values**
+  `docs/pl/`. `docs/` is only for people running the farm (setup, https,
+  remote debug, versioning…). Design notes, plans, measurements, the roadmap and
+  test checklists live in `notes/en|pl/` — **gitignored, kept locally only**;
+  code comments may point there, public docs and READMEs must not.
+  Only these stay in **Polish**: UI texts and translation **values**
   (`pl.ts` is the app's Polish locale). Some **file names** stayed Polish (`adresy.test.ts`,
   `uprawnienia-tras.test.ts`, `scenariusze/`, `motyw.test.ts`) — they weren't
   migrated; a new file preferably in English, but follow the directory's style.

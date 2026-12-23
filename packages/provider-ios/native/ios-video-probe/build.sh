@@ -2,7 +2,7 @@
 # Builds the CMIO video probe (measurement tool, not used by the farm).
 # Usage: build.sh && IosVideoProbe.app/Contents/MacOS/CmioProbe native 12
 # WARNING: starting AND stopping a capture switches the iPhone's USB configuration —
-# the go-ios tunnel and WDA die ~20 s later (docs/en/ios-preview-cmio.md).
+# the go-ios tunnel and WDA die ~20 s later (notes/en/ios-preview-cmio.md).
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP="$DIR/IosVideoProbe.app"

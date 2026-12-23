@@ -47,12 +47,12 @@ wskazującym to urządzenie.
 
 W działającym `pnpm dev` odśwież przeglądarkę, następnie:
 
-1. Wejdź na iPhone'a, zwolnij go i wejdź ponownie — WDA powinien pozostać
+1. Wejdź na iPhone'a, zwolnij go i wejdź ponownie - WDA powinien pozostać
    zainstalowany, a sesja powinna rozpocząć się bez fałszywego konfliktu.
 2. Dodaj bundle ID aplikacji testowej do „Aplikacje, których nie odinstalowywać”
-   w ustawieniach. Wgraj ją podczas sesji i zwolnij telefon — aplikacja powinna
+   w ustawieniach. Wgraj ją podczas sesji i zwolnij telefon - aplikacja powinna
    pozostać. Inna aplikacja dołożona w sesji podlega zwykłemu sprzątaniu.
-3. Z drugiego konta spróbuj wejść na zajęty telefon — powinien pojawić się
+3. Z drugiego konta spróbuj wejść na zajęty telefon - powinien pojawić się
    komunikat o innym użytkowniku, a jego sesja powinna pozostać aktywna.
 
 Testy automatyczne korzystają z osobnej bazy `_test` i atrap providera;

@@ -1,9 +1,8 @@
-# iOS installation — step by step
+# iOS installation - step by step
 
 **English** · [Polski](../pl/ios-setup.md)
 
-A concrete guide to connecting an iPhone to the farm. The design/rationale is in
-[wsparcie-ios.md](ios-support.md) — here only **what to do**.
+A concrete guide to connecting an iPhone to the farm: **what to do**, step by step.
 
 First set up the farm core (server+web) per [README.md](../../README.md) → "Install on a new
 machine". iOS is **an additional provider on a Mac**.
@@ -15,7 +14,7 @@ machine". iOS is **an additional provider on a Mac**.
 - An iPhone with **Developer Mode ON** (Settings → Privacy & Security →
   Developer Mode), unlocked, trusted for this Mac.
 - **An Apple Team** (to sign WDA). A free "Personal Team" is enough for a test
-  (cert valid **7 days**); for a permanent farm — a paid dev account.
+  (cert valid **7 days**); for a permanent farm - a paid dev account.
 
 ## Steps
 
@@ -28,7 +27,7 @@ Without this the build will fail to sign with **"No Account for Team …"**.
 defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier
 ```
 Look for `teamID` next to your "(Personal Team)". **This is NOT** the value in
-parentheses from `security find-identity` — that is the certificate name, not the
+parentheses from `security find-identity` - that is the certificate name, not the
 Team ID.
 
 ### 3. Prepare the WebDriverAgent project
@@ -48,7 +47,7 @@ WDA_PROJECT=/path/WebDriverAgent/WebDriverAgent.xcodeproj
 ```
 
 ### 5. Start the farm with the iOS provider
-`farm.sh` by default does **not** start provider-ios — pass it explicitly (also
+`farm.sh` by default does **not** start provider-ios - pass it explicitly (also
 for `stop`):
 ```bash
 MDF_SERVICES="server provider provider-ios" ./ops/farm.sh start prod
@@ -64,7 +63,7 @@ On the first run iOS will refuse to start an untrusted app. On the iPhone:
 **Settings → General → VPN & Device Management → (developer app) → Trust**.
 With a free team this has to be repeated **after every rebuild**.
 
-Done — the device will appear on the list, preview and control work.
+Done - the device will appear on the list, preview and control work.
 
 ## Common errors
 
@@ -79,11 +78,11 @@ Done — the device will appear on the list, preview and control work.
 
 ## Notes
 
-- **Control (tap/swipe/press) goes through WDA** (`/actions`) — reliable on iOS 18
+- **Control (tap/swipe/press) goes through WDA** (`/actions`) - reliable on iOS 18
   and iOS 27. (The experimental "FastInput" on 8300 is unverified; not used for
   input.)
 - **Preview**: by default **MJPEG** from WDA (evenly paced, smooth; front-end
-  `<img>`). Native **H.264** over USB (CoreMediaIO, higher fps) is optional —
+  `<img>`). Native **H.264** over USB (CoreMediaIO, higher fps) is optional -
   enable `IOS_VIDEO=1` in `.env`. On some hardware H.264 stutters "on frames",
   which is why it is not the default; the front-end falls back to MJPEG anyway
   when the native one yields no frames.

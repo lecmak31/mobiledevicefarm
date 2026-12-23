@@ -1,9 +1,8 @@
-# Instalacja iOS — krok po kroku
+# Instalacja iOS - krok po kroku
 
 [English](../en/ios-setup.md) · **Polski**
 
-Konkretny przewodnik, jak podłączyć iPhone'a do farmy. Projekt/uzasadnienie jest
-w [wsparcie-ios.md](ios-support.md) — tutaj tylko **co zrobić**.
+Konkretny przewodnik, jak podłączyć iPhone'a do farmy: **co zrobić**, krok po kroku.
 
 Najpierw postaw rdzeń farmy (serwer+web) wg `README.md` → „Install on a new
 machine". iOS to **dodatkowy provider na Macu**.
@@ -15,7 +14,7 @@ machine". iOS to **dodatkowy provider na Macu**.
 - iPhone z **Developer Mode ON** (Ustawienia → Prywatność i bezpieczeństwo →
   Tryb programisty), odblokowany, zaufany dla tego Maca.
 - **Apple Team** (do podpisu WDA). Darmowy „Personal Team" wystarcza do testu
-  (cert ważny **7 dni**); do stałej farmy — płatne konto dev.
+  (cert ważny **7 dni**); do stałej farmy - płatne konto dev.
 
 ## Kroki
 
@@ -28,7 +27,7 @@ Bez tego build podpisze się błędem **„No Account for Team …"**.
 defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier
 ```
 Szukaj `teamID` przy swoim „(Personal Team)". **To NIE jest** wartość w nawiasie
-z `security find-identity` — tam jest nazwa certyfikatu, nie Team ID.
+z `security find-identity` - tam jest nazwa certyfikatu, nie Team ID.
 
 ### 3. Przygotuj projekt WebDriverAgent
 To repo zawiera tylko **nasz dodatek** (`FBFastInputServer`) + skrypt, nie cały
@@ -47,7 +46,7 @@ WDA_PROJECT=/ścieżka/WebDriverAgent/WebDriverAgent.xcodeproj
 ```
 
 ### 5. Uruchom farmę z providerem iOS
-`farm.sh` domyślnie **nie** startuje provider-ios — podaj go jawnie (także przy
+`farm.sh` domyślnie **nie** startuje provider-ios - podaj go jawnie (także przy
 `stop`):
 ```bash
 MDF_SERVICES="server provider provider-ios" ./ops/farm.sh start prod
@@ -63,7 +62,7 @@ Przy pierwszym uruchomieniu iOS odmówi startu niezaufanej appki. Na iPhonie:
 **Ustawienia → Ogólne → VPN i zarządzanie urządzeniem → (aplikacja dewelopera)
 → Zaufaj**. Przy darmowym teamie trzeba to powtórzyć **po każdym rebuildzie**.
 
-Gotowe — urządzenie pojawi się na liście, podgląd i sterowanie działają.
+Gotowe - urządzenie pojawi się na liście, podgląd i sterowanie działają.
 
 ## Typowe błędy
 
@@ -78,11 +77,11 @@ Gotowe — urządzenie pojawi się na liście, podgląd i sterowanie działają.
 
 ## Uwagi
 
-- **Sterowanie (tap/swipe/press) idzie przez WDA** (`/actions`) — pewne na iOS 18
+- **Sterowanie (tap/swipe/press) idzie przez WDA** (`/actions`) - pewne na iOS 18
   i iOS 27. (Eksperymentalny „FastInput" na 8300 jest niezweryfikowany; nieużywany
   do wejścia.)
 - **Podgląd**: domyślnie **MJPEG** z WDA (równo tempowany, płynny; front `<img>`).
-  Natywny **H.264** przez USB (CoreMediaIO, wyższe fps) jest opcjonalny — włącz
+  Natywny **H.264** przez USB (CoreMediaIO, wyższe fps) jest opcjonalny - włącz
   `IOS_VIDEO=1` w `.env`. Na części sprzętu H.264 przycina „na klatkach", dlatego
   nie jest domyślny; front i tak spada na MJPEG, gdy natywny nie daje klatek.
 - **Gęstość**: ~10 telefonów na jednego Maca (każdy: tunel go-ios + WDA + porty).
