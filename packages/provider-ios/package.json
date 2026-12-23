@@ -17,7 +17,7 @@
     "@mdf/shared": "workspace:*",
     "ioredis": "^5.11.1",
     "pino": "^9.14.0",
-    "ws": "^8.21.3"
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",
