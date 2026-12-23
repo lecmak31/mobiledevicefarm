@@ -103,9 +103,17 @@ async function openTab(tab: TabId) {
 const tabButton = (tab: TabId) => screen.getByRole('button', { name: TABS[tab] });
 const panel = () => screen.getByRole('button', { name: SAVE }).parentElement!;
 
+/**
+ * Select the whole number and type over it, like a person does. Not clear() +
+ * type(): the form turns an emptied number field into 0, so newer user-event
+ * versions end up typing after that zero ("0" becomes "00").
+ */
 async function replaceNumber(el: HTMLElement, value: string) {
-  await userEvent.clear(el);
-  await userEvent.type(el, value);
+  const input = el as HTMLInputElement;
+  await userEvent.type(input, value, {
+    initialSelectionStart: 0,
+    initialSelectionEnd: input.value.length,
+  });
 }
 
 beforeEach(() => {
