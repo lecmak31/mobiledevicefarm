@@ -8,6 +8,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # Types follow the Node the farm runs on (.nvmrc, engines: Node 24),
+      # not the newest Node release.
+      - dependency-name: '@types/node'
+        versions: ['>=25']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
