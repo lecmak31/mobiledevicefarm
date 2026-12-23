@@ -2,6 +2,11 @@
 
 **English** · [Polski](README.pl.md)
 
+> [!WARNING]
+> **Work in progress.** The project is under active development: features,
+> APIs and the database schema may still change between versions, and some
+> features have not yet been verified on real hardware.
+
 A phone farm: screen mirroring and control from the browser, device assignment
 to teams, bookings, usage log and session artifacts.
 

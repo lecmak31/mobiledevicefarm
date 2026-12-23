@@ -2,6 +2,11 @@
 
 [English](README.md) · **Polski**
 
+> [!WARNING]
+> **Projekt w trakcie rozwoju (work in progress).** Funkcje, API i schemat
+> bazy mogą się jeszcze zmieniać między wersjami, a część funkcji nie została
+> jeszcze sprawdzona na prawdziwym sprzęcie.
+
 Farma telefonów: podgląd ekranu i sterowanie z przeglądarki, przydział
 urządzeń do zespołów, rezerwacje, dziennik użycia i artefakty z sesji.
 
