@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { artifactApi, getToken, type SessionArtifact } from '../lib/api.js';
-import { useT } from '../lib/i18n/index.js';
+import { useI18n } from '../lib/i18n/index.js';
 import RowAction from '../components/ui/RowAction.js';
 
 /**
@@ -28,7 +28,7 @@ interface CrashRecord {
 }
 
 export default function Artifacts() {
-  const t = useT();
+  const { t, language } = useI18n();
   const [artifacts, setArtifacts] = useState<SessionArtifact[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -306,7 +306,7 @@ export default function Artifacts() {
                       <td className="px-4 py-2 text-content-muted">{a.kind}</td>
                       <td className="px-4 py-2 text-content-muted">{fmtSize(a.sizeBytes)}</td>
                       <td className="px-4 py-2 text-content-muted">
-                        {a.lineCount?.toLocaleString() ?? t('common.none')}
+                        {a.lineCount?.toLocaleString(language) ?? t('common.none')}
                       </td>
                       <td className="px-4 py-2 text-content-muted">{fmtTime(a.createdAt)}</td>
                       <td className="px-4 py-2 text-right space-x-2">

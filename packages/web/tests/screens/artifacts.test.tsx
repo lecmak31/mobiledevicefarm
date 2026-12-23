@@ -45,7 +45,8 @@ describe('Ekran artefaktów', () => {
     // "logcat" is also an option in the kind filter — take the row cell.
     expect(screen.getByRole('cell', { name: 'logcat' })).toBeInTheDocument();
     expect(screen.getByText('236 KB')).toBeInTheDocument();
-    expect(screen.getByText('9098')).toBeInTheDocument();
+    // The count follows the UI language (English here), not the machine's locale.
+    expect(screen.getByText('9,098')).toBeInTheDocument();
   });
 
   it('mówi wprost, że nic nie ma', async () => {
