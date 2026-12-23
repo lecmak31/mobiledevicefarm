@@ -8,7 +8,7 @@ import path from 'node:path';
  *
  *   draft            add a `## Unreleased` entry with the commit list since the last tag
  *   check            exit 1 unless that entry is written (exists, non-empty, no draft marker)
- *   stamp <version>  rename it to `## v<version> — <date>`
+ *   stamp <version>  rename it to `## v<version> - <date>`
  *   notes <version>  print an entry's body (`unreleased` = the entry being written)
  *
  * The entry is written BEFORE the release, so the tag message and the GitHub
@@ -70,7 +70,7 @@ export function stamped(changelog, version, date) {
   const lines = changelog.split('\n');
   const i = headingIndex(lines, UNRELEASED);
   if (i === -1) throw new Error(`no "## ${UNRELEASED}" entry`);
-  lines[i] = `## v${version.replace(/^v/, '')} — ${date}`;
+  lines[i] = `## v${version.replace(/^v/, '')} - ${date}`;
   return lines.join('\n');
 }
 

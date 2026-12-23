@@ -11,13 +11,13 @@ const LOG = `# Changelog
 
 Intro.
 
-## v0.5.2 — 2026-11-07
+## v0.5.2 - 2026-11-07
 
 Fixes.
 
 - one
 
-## v0.5.1 — 2026-11-07
+## v0.5.1 - 2026-11-07
 
 - two
 `;
@@ -37,7 +37,7 @@ test('szkic trafia nad najnowszy wpis i blokuje wydanie, dopóki ktoś go nie pr
   assert.equal(unreleasedProblem(LOG.replace('## v0.5.2', '## Unreleased\n\n<!-- x -->\n\n## v0.5.2')), 'empty');
   const written = LOG.replace('## v0.5.2', '## Unreleased\n\n- New button.\n\n## v0.5.2');
   assert.equal(unreleasedProblem(written), null);
-  assert.match(stamped(written, '0.5.3', '2026-11-08'), /## v0\.5\.3 — 2026-11-08\n\n- New button\./);
+  assert.match(stamped(written, '0.5.3', '2026-11-08'), /## v0\.5\.3 - 2026-11-08\n\n- New button\./);
 });
 
 test('każdy tag ma opis w CHANGELOG.md', () => {
@@ -46,7 +46,7 @@ test('każdy tag ma opis w CHANGELOG.md', () => {
   for (const tag of tags) assert.ok(entryOf(changelog, tag), `${tag} has no CHANGELOG entry`);
 });
 
-test('release.sh: bez opisu nie wydaje, z opisem — tag niesie opis zmian', () => {
+test('release.sh: bez opisu nie wydaje, z opisem - tag niesie opis zmian', () => {
   const repo = mkdtempSync(path.join(tmpdir(), 'mdf-release-'));
   const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
   mkdirSync(path.join(repo, 'ops'));
@@ -54,7 +54,7 @@ test('release.sh: bez opisu nie wydaje, z opisem — tag niesie opis zmian', () 
   for (const f of ['release.sh', 'changelog.mjs']) copyFileSync(path.join(OPS, f), path.join(repo, 'ops', f));
   writeFileSync(path.join(repo, 'package.json'), '{ "version": "1.0.0" }\n');
   writeFileSync(path.join(repo, 'packages/a/package.json'), '{ "version": "1.0.0" }\n');
-  writeFileSync(path.join(repo, 'CHANGELOG.md'), '# Changelog\n\n## v1.0.0 — 2026-01-01\n\n- start\n');
+  writeFileSync(path.join(repo, 'CHANGELOG.md'), '# Changelog\n\n## v1.0.0 - 2026-01-01\n\n- start\n');
   git('init', '-q');
   git('-c', 'user.name=t', '-c', 'user.email=t@t', 'add', '-A');
   git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init');
@@ -71,7 +71,7 @@ test('release.sh: bez opisu nie wydaje, z opisem — tag niesie opis zmian', () 
 
   writeFileSync(
     path.join(repo, 'CHANGELOG.md'),
-    '# Changelog\n\n## Unreleased\n\n**Fixed**\n\n- The button works again.\n\n## v1.0.0 — 2026-01-01\n\n- start\n'
+    '# Changelog\n\n## Unreleased\n\n**Fixed**\n\n- The button works again.\n\n## v1.0.0 - 2026-01-01\n\n- start\n'
   );
   git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'docs: changelog');
   const second = release();
@@ -80,6 +80,6 @@ test('release.sh: bez opisu nie wydaje, z opisem — tag niesie opis zmian', () 
     git('tag', '-l', '--format=%(contents)', 'v1.0.1').trim(),
     'MobileDeviceFarm v1.0.1\n\n**Fixed**\n\n- The button works again.'
   );
-  assert.match(readFileSync(path.join(repo, 'CHANGELOG.md'), 'utf8'), /## v1\.0\.1 — \d{4}-\d\d-\d\d\n\n\*\*Fixed/);
+  assert.match(readFileSync(path.join(repo, 'CHANGELOG.md'), 'utf8'), /## v1\.0\.1 - \d{4}-\d\d-\d\d\n\n\*\*Fixed/);
   assert.match(readFileSync(path.join(repo, 'packages/a/package.json'), 'utf8'), /"1\.0\.1"/);
 });
