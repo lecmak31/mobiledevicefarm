@@ -37,9 +37,9 @@ function node(attributes: Record<string, string>, children = ''): string {
 
 const BUTTON = {
   class: 'android.widget.Button',
-  package: 'pl.bank.app',
+  package: 'com.example.shop',
   text: '',
-  'resource-id': 'pl.bank.app:id/zaplac',
+  'resource-id': 'com.example.shop:id/zaplac',
   'content-desc': '',
   hint: '',
   clickable: 'true',
@@ -272,7 +272,7 @@ describe('Kontrast', () => {
   it('zgłasza szary tekst na białym tle, a czarnego nie rusza', () => {
     const gray = decodePng(png(20, 20, (_x, y) => (y < 15 ? [255, 255, 255, 255] : [170, 170, 170, 255])))!;
     const black = decodePng(png(20, 20, (_x, y) => (y < 15 ? [255, 255, 255, 255] : [0, 0, 0, 255])))!;
-    const xml = screen(node({ ...BUTTON, text: 'Saldo', bounds: '[0,0][20,20]' }));
+    const xml = screen(node({ ...BUTTON, text: 'Koszyk', bounds: '[0,0][20,20]' }));
     const nodes: UiNode[] = parseTree(xml);
 
     const withGray = audit({ nodes: nodes, density: DENSITY, image: gray }).violations;
@@ -286,7 +286,7 @@ describe('Kontrast', () => {
     // is 3:1 — so the middle of the range stays a question, not a verdict.
     const barely = decodePng(png(20, 20, (_x, y) => (y < 15 ? [255, 255, 255, 255] : [140, 140, 140, 255])))!;
     const awful = decodePng(png(20, 20, (_x, y) => (y < 15 ? [255, 255, 255, 255] : [220, 220, 220, 255])))!;
-    const nodes = parseTree(screen(node({ ...BUTTON, text: 'Saldo', bounds: '[0,0][20,20]' })));
+    const nodes = parseTree(screen(node({ ...BUTTON, text: 'Koszyk', bounds: '[0,0][20,20]' })));
 
     const a = audit({ nodes: nodes, density: DENSITY, image: barely }).violations.find((n) => n.rule === 'slaby-kontrast');
     const b = audit({ nodes: nodes, density: DENSITY, image: awful }).violations.find((n) => n.rule === 'slaby-kontrast');
@@ -299,8 +299,8 @@ describe('Reguła: kontrast ikon (1.4.11)', () => {
   const ICON = {
     ...BUTTON,
     class: 'android.widget.ImageView',
-    'resource-id': 'pl.bank.app:id/ikonaSaldo',
-    'content-desc': 'Saldo',
+    'resource-id': 'com.example.shop:id/ikonaKoszyk',
+    'content-desc': 'Koszyk',
     text: '',
     bounds: '[0,0][20,20]',
   };
@@ -390,7 +390,7 @@ describe('Różnica dwóch przebiegów', () => {
   const at200 = result(
     screen(
       node({ ...BUTTON, text: 'Zapłać rachu…', bounds: '[0,0][500,300]' }),
-      node({ ...BUTTON, text: 'Ok', 'resource-id': 'pl.bank.app:id/ok', bounds: '[0,400][90,490]' })
+      node({ ...BUTTON, text: 'Ok', 'resource-id': 'com.example.shop:id/ok', bounds: '[0,400][90,490]' })
     )
   );
 

@@ -498,13 +498,13 @@ describe('Lista urządzeń dla roli z prawem sterowania', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /zmień nazwę|rename/i }));
     const field = screen.getByRole('textbox', { name: '' }) ?? screen.getByDisplayValue('');
-    await userEvent.type(field, 'Bankowość');
+    await userEvent.type(field, 'Zakupy');
     await userEvent.keyboard('{Enter}');
 
     await waitFor(() => expect(updateMock).toHaveBeenCalled());
-    expect(updateMock.mock.calls[0][1]).toEqual({ customName: 'Bankowość' });
+    expect(updateMock.mock.calls[0][1]).toEqual({ customName: 'Zakupy' });
     // The name appears immediately, since they're usually assigned in batches.
-    expect(await screen.findByText('Bankowość')).toBeInTheDocument();
+    expect(await screen.findByText('Zakupy')).toBeInTheDocument();
   });
 
   it('nie pokazuje edycji nazwy komuś bez prawa do sprzętu', async () => {

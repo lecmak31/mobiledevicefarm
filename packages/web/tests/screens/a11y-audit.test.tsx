@@ -150,9 +150,9 @@ describe('Zakładka audytu dostępności', () => {
   });
 
   it('pokazuje, w którą apkę pierwszoplanową celował audyt', async () => {
-    api.a11yAudit.mockResolvedValue({ ...RESULT, pkg: 'com.example.bank' });
+    api.a11yAudit.mockResolvedValue({ ...RESULT, pkg: 'com.example.shop' });
     await checkScreen();
-    expect(screen.getByText(/com\.example\.bank/)).toBeInTheDocument();
+    expect(screen.getByText(/com\.example\.shop/)).toBeInTheDocument();
   });
 
   it('nieudane sprawdzenie mówi o sobie zamiast zostawiać stary wynik', async () => {

@@ -392,7 +392,7 @@ test.describe('Farm settings → the form itself', () => {
     await page.getByPlaceholder(/com\.firma\.apka/).fill('com.e2e.gui.build');
 
     await switchSection(page, 'Interface');
-    await page.getByPlaceholder(/com\.example\.bankingapp/).fill('com.e2e.gui.pinned');
+    await page.getByPlaceholder(/com\.example\.myapp/).fill('com.e2e.gui.pinned');
 
     // Every touched section carries the unsaved dot.
     for (const s of ['Announcement', 'Artifacts', 'Alerts', 'Cleanup', 'Interface']) {

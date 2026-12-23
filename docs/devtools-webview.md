@@ -106,7 +106,7 @@ ostatecznością: łączy się wyłącznie z localhost, więc działa jedynie na
 maszynie farmy.
 
 Granice WebView na ekranie (do mapowania kliknięć na współrzędne strony) bierzemy
-z drzewa UI (uiautomator); gdy jest puste (apki **Compose**/bankowe) — szacujemy
+z drzewa UI (uiautomator); gdy jest puste (apki **Compose**/z zabezpieczonym UI) — szacujemy
 je z viewportu CDP i insetów pasków systemowych. Stąd badge „obszar WebView
 oszacowany" i możliwe drobne przesunięcie trafienia.
 

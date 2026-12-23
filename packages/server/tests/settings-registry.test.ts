@@ -26,7 +26,7 @@ function validSamples(def: Def): unknown[] {
     case 'text': return ['', 'x'.repeat(def.maxLength ?? 10)];
     case 'enum': return [...(def.values ?? [])];
     case 'enumList': return [[], [def.values![0]]];
-    case 'packageList': return [[], ['com.example.app', 'pl.bank.mobile']];
+    case 'packageList': return [[], ['com.example.app', 'com.example.other']];
   }
 }
 

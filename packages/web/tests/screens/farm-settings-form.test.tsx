@@ -136,7 +136,7 @@ describe('Ustawienia farmy — każda sekcja i jej pola', () => {
       'cleanup.keepRunning': ['com.a.run', 'com.b.run'],
       'cleanup.keepInstalled': ['com.c.keep'],
       'nav.hidden': ['/bookings'],
-      'apps.pinned': ['com.example.bank'],
+      'apps.pinned': ['com.example.shop'],
       'apps.openUrlDefault': 'https://portal.example.com/',
     });
     await renderForm();
@@ -173,7 +173,7 @@ describe('Ustawienia farmy — każda sekcja i jej pola', () => {
     expect(within(group).getByRole('checkbox', { name: /^(bookings|rezerwacje)$/i })).not.toBeChecked();
     expect(within(group).getByRole('checkbox', { name: /^(dashboard|pulpit)$/i })).toBeChecked();
     expect(screen.getByRole('textbox', { name: /open url/i })).toHaveValue('https://portal.example.com/');
-    expect(screen.getByPlaceholderText(/com\.example\.bankingapp/)).toHaveValue('com.example.bank');
+    expect(screen.getByPlaceholderText(/com\.example\.myapp/)).toHaveValue('com.example.shop');
   });
 
   it('na start nic nie jest oznaczone jako niezapisane', async () => {
@@ -282,8 +282,8 @@ const EDITS: {
       ),
   },
   {
-    key: 'apps.pinned', tab: 'interface', expected: ['com.example.bank', 'com.example.corp'],
-    edit: async () => userEvent.type(screen.getByPlaceholderText(/com\.example\.bankingapp/), 'com.example.bank{Enter}{Enter}com.example.corp'),
+    key: 'apps.pinned', tab: 'interface', expected: ['com.example.shop', 'com.example.corp'],
+    edit: async () => userEvent.type(screen.getByPlaceholderText(/com\.example\.myapp/), 'com.example.shop{Enter}{Enter}com.example.corp'),
   },
   {
     key: 'apps.openUrlDefault', tab: 'interface', expected: 'https://portal.example.com/',

@@ -109,7 +109,7 @@ is only a last resort: it connects to localhost only, so it works just on the fa
 machine itself.
 
 The WebView's bounds on screen (for mapping clicks to page coordinates) come from
-the UI tree (uiautomator); when it's empty (**Compose**/banking apps) — we estimate
+the UI tree (uiautomator); when it's empty (**Compose**/hardened apps) — we estimate
 them from the CDP viewport and the system bar insets. Hence the "WebView area
 estimated" badge and a possible slight hit offset.
 

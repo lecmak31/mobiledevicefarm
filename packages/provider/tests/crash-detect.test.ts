@@ -5,20 +5,20 @@ const { createDetector, feedChunk, collectRecords } = __testing;
 
 const JAVA = [
   '10-29 08:15:01.123  1234  1234 E AndroidRuntime: FATAL EXCEPTION: main',
-  '10-29 08:15:01.123  1234  1234 E AndroidRuntime: Process: com.example.bank, PID: 1234',
+  '10-29 08:15:01.123  1234  1234 E AndroidRuntime: Process: com.example.shop, PID: 1234',
   '10-29 08:15:01.123  1234  1234 E AndroidRuntime: java.lang.NullPointerException: boom',
-  '10-29 08:15:01.123  1234  1234 E AndroidRuntime: \tat com.example.bank.Foo.bar(Foo.java:42)',
+  '10-29 08:15:01.123  1234  1234 E AndroidRuntime: \tat com.example.shop.Foo.bar(Foo.java:42)',
 ].join('\n');
 
 const ANR = [
-  '10-29 08:16:00.000  2000  2000 E ActivityManager: ANR in com.example.bank (com.example.bank/.MainActivity)',
+  '10-29 08:16:00.000  2000  2000 E ActivityManager: ANR in com.example.shop (com.example.shop/.MainActivity)',
   '10-29 08:16:00.000  2000  2000 E ActivityManager: Reason: Input dispatching timed out',
 ].join('\n');
 
 const NATIVE = [
-  '10-29 08:17:00.100  1234  1234 F libc    : Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0 in tid 1234 (example.bank)',
+  '10-29 08:17:00.100  1234  1234 F libc    : Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0 in tid 1234 (example.shop)',
   '10-29 08:17:00.200  1300  1300 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***',
-  '10-29 08:17:00.200  1300  1300 F DEBUG   : pid: 1234, tid: 1234, name: com.example.bank  >>> com.example.bank <<<',
+  '10-29 08:17:00.200  1300  1300 F DEBUG   : pid: 1234, tid: 1234, name: com.example.shop  >>> com.example.shop <<<',
   '10-29 08:17:00.200  1300  1300 F DEBUG   : signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0',
   '10-29 08:17:00.200  1300  1300 F DEBUG   :     #00 pc 00012345  /system/lib/libfoo.so (bar+12)',
 ].join('\n');
@@ -30,7 +30,7 @@ describe('Wykrywanie crash/ANR w logcacie', () => {
     const r = collectRecords(d);
     expect(r).toHaveLength(1);
     expect(r[0].type).toBe('java');
-    expect(r[0].process).toBe('com.example.bank');
+    expect(r[0].process).toBe('com.example.shop');
     expect(r[0].summary).toContain('FATAL EXCEPTION');
     expect(r[0].detail).toContain('NullPointerException');
     expect(r[0].detail).toContain('Foo.java:42');
@@ -42,8 +42,8 @@ describe('Wykrywanie crash/ANR w logcacie', () => {
     const r = collectRecords(d);
     expect(r).toHaveLength(1);
     expect(r[0].type).toBe('anr');
-    expect(r[0].process).toBe('com.example.bank');
-    expect(r[0].summary).toContain('ANR in com.example.bank');
+    expect(r[0].process).toBe('com.example.shop');
+    expect(r[0].summary).toContain('ANR in com.example.shop');
   });
 
   it('łapie natywny crash jako JEDEN rekord mimo dwóch linii-triggerów', () => {
@@ -52,7 +52,7 @@ describe('Wykrywanie crash/ANR w logcacie', () => {
     const r = collectRecords(d);
     expect(r).toHaveLength(1); // "Fatal signal" + "*** ***" is one crash
     expect(r[0].type).toBe('native');
-    expect(r[0].process).toBe('com.example.bank');
+    expect(r[0].process).toBe('com.example.shop');
     expect(r[0].detail).toContain('SIGSEGV');
     expect(r[0].detail).toContain('#00 pc');
   });
@@ -73,7 +73,7 @@ describe('Wykrywanie crash/ANR w logcacie', () => {
     const r = collectRecords(d);
     expect(r).toHaveLength(1);
     expect(r[0].type).toBe('java');
-    expect(r[0].process).toBe('com.example.bank');
+    expect(r[0].process).toBe('com.example.shop');
   });
 
   it('zwykły log bez wywrotek nie daje rekordów', () => {

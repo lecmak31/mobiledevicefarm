@@ -329,11 +329,11 @@ describe('Ekran sterowania urządzeniem', () => {
   it('wynosi przypięte aplikacje (z ustawień) na górę listy', async () => {
     // Pinning is configured in farm settings (apps.pinned), matched by package
     // prefix.
-    pinnedApps = ['com.example.bank'];
+    pinnedApps = ['com.example.shop'];
     api.listApps.mockResolvedValue({
       apps: [
         'com.zzz.inna',
-        'com.example.bank.quality',
+        'com.example.shop.staging',
         'com.aaa.pierwsza',
       ],
     });
@@ -341,7 +341,7 @@ describe('Ekran sterowania urządzeniem', () => {
     await screen.findByTestId('podglad');
     await openTab(/^(aplikacje|apps)$/i);
 
-    const pinned = await screen.findByText('com.example.bank.quality');
+    const pinned = await screen.findByText('com.example.shop.staging');
     const other = screen.getByText('com.zzz.inna');
     // the SECOND one is pinned in the data, but on the list it must come before "com.zzz.inna".
     expect(
@@ -637,7 +637,7 @@ describe('Ekran sterowania urządzeniem', () => {
   it('z sms.reader.enabled pokazuje zakładkę SMS z wiadomościami i kodem do skopiowania', async () => {
     farmSettings = { 'sms.reader.enabled': true };
     api.getSms.mockResolvedValue({
-      messages: [{ address: 'BANK', body: 'Twój kod: 482913', date: Date.now() }],
+      messages: [{ address: 'SKLEP', body: 'Twój kod: 482913', date: Date.now() }],
     });
     renderControl();
     await screen.findByTestId('podglad');

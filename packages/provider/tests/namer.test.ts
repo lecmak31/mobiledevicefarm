@@ -87,11 +87,11 @@ describe('nazwijTrafienie', () => {
 
   it('dokłada kontekst: pakiet, podpowiedź i znormalizowany prostokąt', () => {
     const xml = screen(
-      `<node class="android.widget.EditText" package="com.bank.app" resource-id="com.app:id/email" ` +
+      `<node class="android.widget.EditText" package="com.example.notes" resource-id="com.app:id/email" ` +
         `hint="Adres e-mail" enabled="true" bounds="[108,234][972,468]"/>`
     );
     const el = describeHitElement(xml, 0.5, 0.15);
-    expect(el!.package).toBe('com.bank.app');
+    expect(el!.package).toBe('com.example.notes');
     expect(el!.hint).toBe('Adres e-mail');
     // We add enabled only when false — here the control is active.
     expect(el!.enabled).toBeUndefined();

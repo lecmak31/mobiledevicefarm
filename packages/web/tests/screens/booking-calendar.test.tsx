@@ -20,7 +20,7 @@ beforeAll(() => {
 });
 
 const PHONES = [
-  { serial: 'RZCX1', model: 'SM-A556B', customName: 'Bankowość' },
+  { serial: 'RZCX1', model: 'SM-A556B', customName: 'Zakupy' },
   { serial: 'PIX1', model: 'Pixel 10', customName: null },
 ];
 
@@ -42,7 +42,7 @@ describe('Kalendarz rezerwacji', () => {
     // People recognize a phone by its custom name, but without model and serial
     // you can't tell which hardware it is.
     renderCalendar();
-    expect(screen.getByText('Bankowość')).toBeInTheDocument();
+    expect(screen.getByText('Zakupy')).toBeInTheDocument();
     expect(screen.getByText(/SM-A556B/)).toBeInTheDocument();
     expect(screen.getByText('RZCX1')).toBeInTheDocument();
   });

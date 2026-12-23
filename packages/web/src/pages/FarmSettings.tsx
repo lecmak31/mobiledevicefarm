@@ -647,7 +647,7 @@ export default function FarmSettings() {
               aria-label={t('settings.pinnedApps')}
               value={(Array.isArray(values['apps.pinned']) ? values['apps.pinned'] : []).join('\n')}
               onChange={(e) => change('apps.pinned', e.target.value.split('\n'))}
-              placeholder={'com.example.bankingapp\ncom.example.corp'}
+              placeholder={'com.example.myapp\ncom.example.corp'}
               className="w-full border border-border-strong rounded px-2 py-1.5 text-sm font-mono disabled:opacity-50"
             />
           </div>
