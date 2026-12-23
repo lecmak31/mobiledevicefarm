@@ -1,103 +1,108 @@
-# Noty o oprogramowaniu firm trzecich
+# Third-party notices
 
-MobileDeviceFarm jest objęty licencją [MIT](LICENSE). Korzysta jednak z
-komponentów firm trzecich — część **dołączamy** do repozytorium (`vendor/`),
-część jest **wymagana w środowisku** (instalowana przez operatora albo wołana
-jako osobny proces). Każdy z tych komponentów zachowuje swoją własną licencję;
-poniżej zebrane są noty wymagane przy ich używaniu i redystrybucji.
+**English** · [Polski](THIRD-PARTY-NOTICES.pl.md)
 
-Pełne teksty licencji — Apache License 2.0 i MIT — są w dodatkach na końcu pliku.
+MobileDeviceFarm is licensed under [MIT](LICENSE). It does, however, use
+third-party components - some are **bundled** in the repository (`vendor/`),
+others are **required in the environment** (installed by the operator or run
+as a separate process). Each of these components keeps its own license; the
+notices required for using and redistributing them are collected below.
 
----
-
-## Komponenty dołączone do repozytorium (`vendor/`)
-
-### scrcpy‑server 4.1
-- **Co to:** serwer uruchamiany na urządzeniu Android, strumieniujący obraz
-  (H.264) i przyjmujący zdarzenia wejścia. Plik: `vendor/scrcpy-server.jar`.
-  MobileDeviceFarm używa **wyłącznie** tego serwera (czysta Java) i dekoduje
-  H.264 w przeglądarce (WebCodecs) — nie wykorzystuje klienta desktopowego
-  scrcpy ani jego zależności (FFmpeg, SDL).
-- **Prawa autorskie:** © 2018 Genymobile; © 2018–2025 Romain Vimont i kontrybutorzy.
-- **Licencja:** Apache License 2.0 (patrz *Dodatek A*).
-- **Źródło:** https://github.com/Genymobile/scrcpy
-
-> `vendor/mdf-uidump.jar` jest **naszym** komponentem (szybki zrzut drzewa UI
-> przez UiAutomation) i podlega licencji MIT całego projektu — nie jest
-> oprogramowaniem firm trzecich.
+The full license texts - Apache License 2.0 and MIT - are in the appendices at
+the end of this file.
 
 ---
 
-## Narzędzia wymagane w środowisku (nie dołączane do repozytorium)
+## Components bundled in the repository (`vendor/`)
 
-Poniższe narzędzia muszą być zainstalowane na maszynie farmy. **Nie**
-redystrybuujemy ich binarek — noty podajemy informacyjnie oraz na wypadek, gdyby
-w przyszłości któreś zostało dołączone do paczki dystrybucyjnej.
+### scrcpy-server 4.1
+- **What it is:** a server run on the Android device that streams the screen
+  (H.264) and accepts input events. File: `vendor/scrcpy-server.jar`.
+  MobileDeviceFarm uses **only** this server (pure Java) and decodes H.264 in
+  the browser (WebCodecs) - it does not use the scrcpy desktop client or its
+  dependencies (FFmpeg, SDL).
+- **Copyright:** © 2018 Genymobile; © 2018-2025 Romain Vimont and contributors.
+- **License:** Apache License 2.0 (see *Appendix A*).
+- **Source:** https://github.com/Genymobile/scrcpy
 
-### Android platform‑tools (`adb`)
-- **Użycie:** host; sterowanie urządzeniami Android. Instalowany osobno.
-- **Prawa autorskie:** © Google / Android Open Source Project.
-- **Licencja:** Apache License 2.0 (patrz *Dodatek A*).
-- **Źródło:** https://developer.android.com/tools/releases/platform-tools
+> `vendor/mdf-uidump.jar` is **our own** component (a fast UI tree dump via
+> UiAutomation) and falls under the project's MIT license - it is not
+> third-party software.
 
-### go‑ios
-- **Użycie:** host (w `PATH`); tunel userspace do urządzeń iOS, start WDA,
-  komunikaty HID. Instalowany osobno.
-- **Prawa autorskie:** © 2020 Daniel Paulus i kontrybutorzy go‑ios.
-- **Licencja:** MIT (patrz *Dodatek B*). Tekst autorytatywny: `LICENSE` w repo źródłowym.
-- **Źródło:** https://github.com/danielpaulus/go-ios
+---
+
+## Tools required in the environment (not bundled in the repository)
+
+The tools below must be installed on the farm machine. We do **not**
+redistribute their binaries - the notices are given for information, and in
+case any of them is ever included in a distribution package.
+
+### Android platform-tools (`adb`)
+- **Use:** host; controlling Android devices. Installed separately.
+- **Copyright:** © Google / Android Open Source Project.
+- **License:** Apache License 2.0 (see *Appendix A*).
+- **Source:** https://developer.android.com/tools/releases/platform-tools
+
+### go-ios
+- **Use:** host (in `PATH`); userspace tunnel to iOS devices, starting WDA,
+  HID messages. Installed separately.
+- **Copyright:** © 2020 Daniel Paulus and go-ios contributors.
+- **License:** MIT (see *Appendix B*). Authoritative text: `LICENSE` in the source repository.
+- **Source:** https://github.com/danielpaulus/go-ios
 
 ### WebDriverAgent (Appium)
-- **Użycie:** budowany i podpisywany **lokalnie** przez operatora (patrz
-  `docs/ios-setup.md`) — klonujesz oficjalne repo i nakładasz nasz dodatek
-  `FBFastInputServer`. Kod WDA **nie** jest redystrybuowany w tym repozytorium.
-- **Prawa autorskie:** © Meta Platforms, Inc. i kontrybutorzy Appium.
-- **Licencja:** Apache License 2.0 (patrz *Dodatek A*).
-- **Źródło:** https://github.com/appium/WebDriverAgent
+- **Use:** built and signed **locally** by the operator (see
+  `docs/en/ios-setup.md`) - you clone the official repository and apply our
+  `FBFastInputServer` addition. WDA code is **not** redistributed in this
+  repository.
+- **Copyright:** © Meta Platforms, Inc. and Appium contributors.
+- **License:** Apache License 2.0 (see *Appendix A*).
+- **Source:** https://github.com/appium/WebDriverAgent
 
 ### FFmpeg
-- **Użycie:** wołany jako **zewnętrzny proces** (`ffmpeg`) do nagrywania ekranu
-  iOS (MJPEG → MP4). Nie jest dołączany ani linkowany statycznie — operator
-  instaluje go samodzielnie.
-- **Prawa autorskie:** © zespół FFmpeg i kontrybutorzy.
-- **Licencja:** LGPL‑2.1‑or‑later (niektóre buildy mogą być GPL, zależnie od
-  włączonych komponentów). Ponieważ wołamy osobny proces, licencja FFmpeg nie
-  rozciąga się na kod MobileDeviceFarm. **Jeśli kiedykolwiek dołączysz binarkę
-  FFmpeg do dystrybucji**, obowiązki (L)GPL zaczną obowiązywać.
-- **Źródło:** https://ffmpeg.org — tekst licencji: https://www.gnu.org/licenses/lgpl-2.1.html
+- **Use:** run as an **external process** (`ffmpeg`) to record the iOS screen
+  (MJPEG → MP4). It is neither bundled nor statically linked - the operator
+  installs it themselves.
+- **Copyright:** © the FFmpeg team and contributors.
+- **License:** LGPL-2.1-or-later (some builds may be GPL, depending on the
+  enabled components). Because we run it as a separate process, the FFmpeg
+  license does not extend to MobileDeviceFarm code. **If you ever include an
+  FFmpeg binary in a distribution**, the (L)GPL obligations will apply.
+- **Source:** https://ffmpeg.org - license text: https://www.gnu.org/licenses/lgpl-2.1.html
 
 ### PostgreSQL
-- **Użycie:** baza danych (self‑host, przez Dockera).
-- **Licencja:** PostgreSQL License (permisywna, zbliżona do BSD/MIT).
-- **Źródło:** https://www.postgresql.org/about/licence/
+- **Use:** database (self-hosted, via Docker).
+- **License:** PostgreSQL License (permissive, similar to BSD/MIT).
+- **Source:** https://www.postgresql.org/about/licence/
 
 ### Redis
-- **Użycie:** cache / pub‑sub (self‑host, przez Dockera).
-- **Licencja:** od wersji 7.4 — RSALv2 / SSPLv1 (source‑available). Wersje ≤ 7.2
-  były na BSD‑3‑Clause. Self‑hosting jako wewnętrzny cache jest dozwolony;
-  ograniczenia dotyczą oferowania Redisa jako usługi zarządzanej osobom trzecim.
-  Alternatywa czysto OSS: **Valkey** (fork BSD‑3‑Clause, zgodny „drop‑in").
-- **Źródło:** https://redis.io/legal/licenses/ · https://valkey.io
+- **Use:** cache / pub-sub (self-hosted, via Docker).
+- **License:** from version 7.4 - RSALv2 / SSPLv1 (source-available). Versions
+  ≤ 7.2 were BSD-3-Clause. Self-hosting as an internal cache is allowed; the
+  restrictions apply to offering Redis as a managed service to third parties.
+  A purely OSS alternative: **Valkey** (a BSD-3-Clause fork, a drop-in
+  replacement).
+- **Source:** https://redis.io/legal/licenses/ · https://valkey.io
 
 ---
 
-## Zależności npm i Go
+## npm and Go dependencies
 
-Pozostałe zależności czasu wykonania (m.in. Fastify, React, Vite, Tailwind CSS —
-MIT; Drizzle ORM — Apache‑2.0 / MIT; oraz biblioteki Go used przez go‑ios)
-zachowują własne licencje — w przeważającej części permisywne (MIT, ISC,
-Apache‑2.0, BSD). Autorytatywna lista jest w:
+The remaining runtime dependencies (among others Fastify, React, Vite, Tailwind
+CSS - MIT; Drizzle ORM - Apache-2.0 / MIT; and the Go libraries used by go-ios)
+keep their own licenses - mostly permissive ones (MIT, ISC, Apache-2.0, BSD).
+The authoritative list is in:
 - `package.json` + `pnpm-lock.yaml` (npm),
-- metadanych modułów Go w repozytorium `go‑ios`.
+- the Go module metadata in the `go-ios` repository.
 
-Zbiorczy raport licencji npm można wygenerować narzędziem w rodzaju
+A combined npm license report can be generated with a tool such as
 `pnpm licenses list`.
 
 ---
 
-## Dodatek A — Apache License 2.0
+## Appendix A - Apache License 2.0
 
-Dotyczy: scrcpy‑server, Android platform‑tools (adb), WebDriverAgent, Drizzle ORM.
+Applies to: scrcpy-server, Android platform-tools (adb), WebDriverAgent, Drizzle ORM.
 
 ```
                                  Apache License
@@ -280,10 +285,10 @@ Dotyczy: scrcpy‑server, Android platform‑tools (adb), WebDriverAgent, Drizzl
 
 ---
 
-## Dodatek B — MIT License
+## Appendix B - MIT License
 
-Dotyczy: go‑ios (oraz większości zależności npm). Autorytatywny tekst z notą
-praw autorskich znajduje się w pliku `LICENSE` każdego z repozytoriów źródłowych.
+Applies to: go-ios (and most npm dependencies). The authoritative text with the
+copyright notice is in the `LICENSE` file of each source repository.
 
 ```
 MIT License

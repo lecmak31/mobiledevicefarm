@@ -303,4 +303,4 @@ jak wypadnięty kabel, a naprawia się kliknięciem.
 
 Oprogramowanie firm trzecich (scrcpy, adb, go-ios, WebDriverAgent, FFmpeg i in.)
 zachowuje własne licencje — zob.
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[THIRD-PARTY-NOTICES.pl.md](THIRD-PARTY-NOTICES.pl.md).
