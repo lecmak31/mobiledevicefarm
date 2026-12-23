@@ -1,7 +1,9 @@
 # iOS installation — step by step
 
+**English** · [Polski](../pl/ios-setup.md)
+
 A concrete guide to connecting an iPhone to the farm. The design/rationale is in
-[wsparcie-ios.md](wsparcie-ios.md) — here only **what to do**.
+[wsparcie-ios.md](ios-support.md) — here only **what to do**.
 
 First set up the farm core (server+web) per [README.md](../../README.md) → "Install on a new
 machine". iOS is **an additional provider on a Mac**.
@@ -87,4 +89,4 @@ Done — the device will appear on the list, preview and control work.
   when the native one yields no frames.
 - **Density**: ~10 phones per one Mac (each: go-ios tunnel + WDA + ports).
 - A corporate/paid team and a permanent Mac: see
-  [przeniesienie-ios.md](przeniesienie-ios.md).
+  [przeniesienie-ios.md](ios-relocation.md).

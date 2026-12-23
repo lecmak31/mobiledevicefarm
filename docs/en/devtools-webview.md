@@ -1,5 +1,7 @@
 # DevTools — WebView inspection (Android)
 
+**English** · [Polski](../pl/devtools-webview.md)
+
 The **DevTools** tab on the Android phone control screen lets you inspect
 **WebView** content just like in Chrome DevTools — without leaving the farm and
 without any setup on the developer's side. It's the **web** layer (HTML DOM, CSS,
@@ -120,4 +122,4 @@ estimated" badge and a possible slight hit offset.
 - **For heavy debugging** (breakpoints, the Sources panel, full Network with
   timing) use the **"Full DevTools"** button. The alternative without the farm in
   between: **`chrome://inspect`** over the remote‑ADB bridge (needs a local `adb`),
-  see [zdalny-debug-android.md](zdalny-debug-android.md).
+  see [zdalny-debug-android.md](android-remote-debug.md).

@@ -33,7 +33,7 @@ export const config = {
   /**
    * TLS cert and key — the same as the server's. When present, video streams
    * run over `wss://`, because a page served over https is not allowed to open
-   * `ws://`. Issued by `ops/cert.sh`, see docs/https.md.
+   * `ws://`. Issued by `ops/cert.sh`, see docs/en/https.md.
    */
   TLS_CERT: process.env.TLS_CERT?.trim() ?? '',
   TLS_KEY: process.env.TLS_KEY?.trim() ?? '',

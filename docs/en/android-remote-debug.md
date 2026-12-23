@@ -1,5 +1,7 @@
 # Remote debugging an Android phone (adb + Android Studio)
 
+**English** · [Polski](../pl/android-remote-debug.md)
+
 A dev on their own laptop connects over the network to a farm phone and works as
 if local: `adb install` of a debug build, `adb logcat`, `adb shell`, `adb forward`,
 and **attaching the debugger from Android Studio / IntelliJ** (JDWP). Underneath is
@@ -31,7 +33,7 @@ laptop. Workaround: if you're on the same network as the phone, point the servic
 at the laptop's LAN address instead of `reverse`.
 
 ## Network requirements
-The bridge is **raw adb over TCP** — **the TLS reverse proxy from `docs/https.md`
+The bridge is **raw adb over TCP** — **the TLS reverse proxy from `docs/en/https.md`
 does NOT carry it**. You need direct L4 (TCP) access to the provider on the port
 from the `adb connect` command (by default a range from 28100). Behind NAT/VPN, set
 `EXTERNAL_HOST` on the provider to an address actually reachable from your network.

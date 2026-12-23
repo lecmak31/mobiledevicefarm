@@ -4,7 +4,7 @@
 // through go-ios: "next element" takes ~20–60 ms, versus ~6 s for a VoiceOver
 // gesture through WDA (XCTest waits ~5.8 s per gesture while VoiceOver runs).
 // It has its OWN focus — VoiceOver's cursor doesn't follow (verified on iPhone 17,
-// docs/ios-podglad-cmio.md) — but the order and the spoken descriptions are the
+// docs/en/ios-preview-cmio.md) — but the order and the spoken descriptions are the
 // accessibility ones.
 //
 // One process per phone; the connection is kept because a new one starts again

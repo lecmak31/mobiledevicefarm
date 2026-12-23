@@ -63,8 +63,8 @@ Zrzuty pokazują interfejs po angielsku; język przełącza się w nagłówku (P
   Linux i macOS.
 - **iOS** - osobny provider; wymaga **macOS + Xcode + WebDriverAgent**
   (uruchamiany przez `go-ios`). Steruje fizycznymi iPhone'ami. Instalacja:
-  [docs/ios-setup.md](docs/ios-setup.md) (krok po kroku) · projekt:
-  [docs/wsparcie-ios.md](docs/wsparcie-ios.md).
+  [docs/pl/ios-setup.md](docs/pl/ios-setup.md) (krok po kroku) · projekt:
+  [docs/pl/ios-support.md](docs/pl/ios-support.md).
 
 ## Architektura
 
@@ -131,7 +131,7 @@ obraz zobaczy tylko przeglądarka na samym serwerze.
 WebCodecs wyłącznie w bezpiecznym kontekście, więc po zwykłym `http://adres:port`
 obraz telefonu nie ruszy nigdzie poza samą maszyną farmy. Certyfikat na adres IP
 wystawia `ops/cert.sh <ip>`, a nowym osobom wysyła się jeden adres - stronę
-z certyfikatem i instrukcją. Całość: `docs/https.md`.
+z certyfikatem i instrukcją. Całość: `docs/pl/https.md`.
 
 Do tego zapora musi przepuścić **28001** (interfejs i API), **28004 i wyżej**
 (po jednym porcie na telefon - obraz) oraz **28100 i wyżej**, jeśli zespół ma
@@ -203,7 +203,7 @@ Wdrożenie i powrót do poprzedniej wersji:
 ./ops/rollback.sh           # powrót do poprzedniej wersji w kilka sekund
 ```
 
-Szczegóły, zasady migracji i przywracanie danych: [docs/wersjonowanie.md](docs/wersjonowanie.md).
+Szczegóły, zasady migracji i przywracanie danych: [docs/pl/versioning.md](docs/pl/versioning.md).
 
 Farma ma **jeden numer wersji** - paczki wdrażają się razem, więc osobne
 numery zawsze byłyby równe. Numer jest znacznikiem wdrożenia, nie kontraktem;
@@ -276,13 +276,13 @@ jak wypadnięty kabel, a naprawia się kliknięciem.
 
 ## Dokumentacja
 
-- [docs/https.md](docs/https.md) - TLS, certyfikat na adres IP, podgląd z innych urządzeń
-- [docs/zdalny-debug-android.md](docs/zdalny-debug-android.md) - zdalny ADB dla developerów
-- [docs/devtools-webview.md](docs/devtools-webview.md) - zakładka DevTools: inspekcja WebView (DOM, Console, Storage) i pełne Chrome DevTools
-- [docs/reset-hasla.md](docs/reset-hasla.md) - reset hasła (kod + e-mail, konfiguracja SMTP)
-- [docs/session-recording.md](docs/session-recording.md) - dziennik akcji sesji ([plan](docs/session-recording-plan.md))
-- iOS: [instalacja krok po kroku](docs/ios-setup.md) · [projekt](docs/wsparcie-ios.md) · [sesje](docs/sesje-ios.md) · [audio/VoiceOver](docs/ios-audio-voiceover.md) · [przeniesienie na dedykowany Mac](docs/przeniesienie-ios.md)
-- [docs/dalszy-rozwoj.md](docs/dalszy-rozwoj.md) - pomysły na dalszy rozwój
+- [docs/pl/https.md](docs/pl/https.md) - TLS, certyfikat na adres IP, podgląd z innych urządzeń
+- [docs/pl/android-remote-debug.md](docs/pl/android-remote-debug.md) - zdalny ADB dla developerów
+- [docs/pl/devtools-webview.md](docs/pl/devtools-webview.md) - zakładka DevTools: inspekcja WebView (DOM, Console, Storage) i pełne Chrome DevTools
+- [docs/pl/password-reset.md](docs/pl/password-reset.md) - reset hasła (kod + e-mail, konfiguracja SMTP)
+- [docs/pl/session-recording.md](docs/pl/session-recording.md) - dziennik akcji sesji ([plan](docs/pl/session-recording-plan.md))
+- iOS: [instalacja krok po kroku](docs/pl/ios-setup.md) · [projekt](docs/pl/ios-support.md) · [sesje](docs/pl/ios-sessions.md) · [audio/VoiceOver](docs/pl/ios-audio-voiceover.md) · [przeniesienie na dedykowany Mac](docs/pl/ios-relocation.md)
+- [docs/pl/roadmap.md](docs/pl/roadmap.md) - pomysły na dalszy rozwój
 
 ## Porty
 

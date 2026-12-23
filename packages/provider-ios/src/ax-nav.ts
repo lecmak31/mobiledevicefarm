@@ -7,7 +7,7 @@ import readline from 'node:readline';
  * Keyboard navigation over the phone's accessibility elements, through the
  * Accessibility Inspector service (native/ios-ax-nav). ~20–60 ms per step; a
  * VoiceOver gesture through WDA takes ~6 s. Its own focus, not VoiceOver's
- * (docs/ios-podglad-cmio.md).
+ * (docs/en/ios-preview-cmio.md).
  */
 
 export const AX_NAV_BIN = fileURLToPath(new URL('../native/ios-ax-nav/ios-ax-nav', import.meta.url));

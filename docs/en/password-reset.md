@@ -1,5 +1,7 @@
 # Password reset
 
+**English** · [Polski](../pl/password-reset.md)
+
 The farm offers two ways to regain access when someone forgets their password.
 Both end the same way: with a one-time **reset code** that the user enters on the
 login screen in the "Forgot your password?" section and sets a new password there.

@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Switch the farm back to an earlier release — see docs/wersjonowanie.md.
+# Switch the farm back to an earlier release — see docs/en/versioning.md.
 #
 # Seconds, not minutes: the release is already built, so this only moves the
 # `current` link and restarts. The database is NOT touched — migrations are kept

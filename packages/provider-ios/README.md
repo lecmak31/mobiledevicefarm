@@ -5,7 +5,7 @@ dla iPhone'ów/iPadów. Odkrywa telefony, rejestruje je do wspólnej puli (Redis
 wystawia HTTP API komend dla serwera i **sam pilnuje WDA** (uruchamia, sprawdza
 zdrowie, restartuje przy degradacji).
 
-Pełny projekt i decyzje: `docs/wsparcie-ios.md`. Chudy kanał wejścia i fork WDA:
+Pełny projekt i decyzje: `docs/pl/ios-support.md`. Chudy kanał wejścia i fork WDA:
 `packages/ios-agent`.
 
 ## Co robi
@@ -81,7 +81,7 @@ dodaj `export MDF_USLUGI="server provider-ios"` do profilu, by przeżyło reboot
 ## Uwaga o pamięci/skali
 
 `go-ios runwda` ≈ 38 MB/telefon (vs ~103 MB `xcodebuild`). Kilkanaście telefonów
-≈ ~1 GB hosta — limitem jest USB/hub i tunele, nie RAM (patrz `docs/wsparcie-ios.md`).
+≈ ~1 GB hosta — limitem jest USB/hub i tunele, nie RAM (patrz `docs/pl/ios-support.md`).
 
 ## SIM i kondycja na liście urządzeń
 

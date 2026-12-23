@@ -21,7 +21,7 @@ prawdziwym `POST /auth/login`. Pozostałe konta zakłada ten administrator przez
 (czyta ją moduł serwera), więc farma i scenariusze muszą wskazywać tę samą.
 
 Pełny katalog scenariuszy całej aplikacji (z tym, co jest automatyczne, a co
-ręczne) jest w `docs/e2e-scenariusze.md`.
+ręczne) jest w `docs/pl/e2e-scenarios.md`.
 
 ## Co jest sprawdzane
 

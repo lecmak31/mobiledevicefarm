@@ -4,7 +4,7 @@ import { findUnsafeStatements } from '../scripts/check-migrations.mjs';
 
 /**
  * Rollback switches code back without touching the database, so a migration must
- * not break the previous release (expand, then contract — docs/wersjonowanie.md).
+ * not break the previous release (expand, then contract — docs/en/versioning.md).
  */
 describe('Migracje bezpieczne dla powrotu do poprzedniej wersji', () => {
   it('przepuszcza dodawanie tabel, kolumn i indeksów', () => {

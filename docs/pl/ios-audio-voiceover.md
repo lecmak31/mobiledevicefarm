@@ -1,5 +1,7 @@
 # Dźwięk iPhone'a na podglądzie (VoiceOver na głośnikach laptopa)
 
+[English](../en/ios-audio-voiceover.md) · **Polski**
+
 Odpowiednik audio z TalkBacka Androida: włączasz VoiceOver na telefonie i słyszysz
 go w przeglądarce. Dźwięk telefonu po USB wyciągamy natywnie przez CoreMediaIO
 (protokół QuickTime), bo `go-ios` tego nie umie.
@@ -55,7 +57,7 @@ urządzenie. `list` to narzędzie offline do odczytania uniqueID pod mapę
 | `IOS_AUDIO_WS_PORT` | `27906` | jeden port WS audio (udid w ścieżce) |
 | `IOS_AUDIO_UNIQUE_IDS` | — | `udid:uniqueID,...` przy wielu telefonach |
 | `EXTERNAL_HOST` | `IOS_API_HOST`/127.0.0.1 | host w URL-u strumienia (zdalny dostęp) |
-| `TLS_CERT`/`TLS_KEY` | — | wss (te same pliki co Android, `docs/https.md`) |
+| `TLS_CERT`/`TLS_KEY` | — | wss (te same pliki co Android, `docs/pl/https.md`) |
 
 ## Status etapów
 - **Etap 1 — native helper** ✅ zrobione i zweryfikowane na sprzęcie

@@ -13,7 +13,7 @@ const envSchema = z.object({
    * TLS certificate and key. Without them the farm runs over http and only a
    * browser on the same machine will see the phone screen — browsers expose
    * WebCodecs only in a secure context. A certificate for an IP address is issued
-   * by `ops/cert.sh`, see docs/https.md.
+   * by `ops/cert.sh`, see docs/en/https.md.
    */
   TLS_CERT: z.string().optional(),
   TLS_KEY: z.string().optional(),

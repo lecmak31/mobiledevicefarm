@@ -1,5 +1,7 @@
 # Sesje i sprzątanie iOS
 
+[English](../en/ios-sessions.md) · **Polski**
+
 Zwykłe wejście na ekran iOS zajmuje wolne urządzenie albo ponownie używa aktywnej
 sesji tej samej osoby, zachowując jej pierwotną migawkę aplikacji. Równoległe
 żądania nie tworzą drugiej sesji. Cudza sesja powoduje `409 code: in_use`, także

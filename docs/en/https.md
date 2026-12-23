@@ -1,5 +1,7 @@
 # The farm over https
 
+**English** · [Polski](../pl/https.md)
+
 Without this, the phone's image will be seen only by the browser on the machine
 where the farm runs. From another computer or phone the preview will not start —
 and this is not a farm setting, just a rule of browsers.

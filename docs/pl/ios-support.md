@@ -1,5 +1,7 @@
 # Wsparcie iOS — projekt i plan wdrożenia
 
+[English](../en/ios-support.md) · **Polski**
+
 Projekt drugiej platformy: **sterowanie telefonem iPhone/iPad analogicznie do
 Androida** (podgląd na żywo + wejście), wpięte w istniejącą farmę. Dokument jest
 planem, nie zobowiązaniem: mówi, **co ponownie wykorzystać** z tego, co już mamy,

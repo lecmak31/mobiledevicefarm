@@ -58,7 +58,7 @@ export const SETTINGS = {
    *
    * OFF by default, unlike logcat — the log carries typed text, so it's
    * enabled deliberately, and the tester should know the session is being
-   * recorded. Details: `docs/session-recording.md`.
+   * recorded. Details: `docs/en/session-recording.md`.
    */
   'artifacts.actions.enabled': { default: false, type: 'boolean' },
 
@@ -69,7 +69,7 @@ export const SETTINGS = {
    * is fail-safe (hides text until it confirms the field is ordinary), so it's
    * worth enabling in a shared environment. Note: it does not cover on-screen
    * PIN keypads — those are plain digit buttons, not password fields. See
-   * `docs/session-recording-plan.md`.
+   * `docs/en/session-recording-plan.md`.
    */
   'artifacts.actions.redactPasswords': { default: false, type: 'boolean' },
 

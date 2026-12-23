@@ -1,5 +1,7 @@
 # Possible directions for further development
 
+**English** · [Polski](../pl/roadmap.md)
+
 Candidates for future features, not commitments. Conclusions from market research
 (commercial farms: BrowserStack, Sauce Labs, LambdaTest, AWS Device Farm, Kobiton,
 HeadSpin, Perfecto, pCloudy; emulator-based: Genymotion, Appetize; open-source:
@@ -93,7 +95,7 @@ Implemented, typecheck/tests/lint green, but **not verified live**
   activity, `userActivity` instead of `data`, the `REMOTE_DEBUG_MAX_HOLD_MS` limit),
   `stopRemoteDebug` (does not hang), closing the bridge in `domknijUrzadzenie`
   (expiry/booking). Additionally: a port pool with reuse, an admin does not replace
-  the owner's keys, `status` with diagnostics, `docs/zdalny-debug-android.md`.
+  the owner's keys, `status` with diagnostics, `docs/en/android-remote-debug.md`.
   (Check on hardware: `adb connect` + attach from Android Studio, a breakpoint >30 min,
   release, unplug/replug the phone. `adb reverse` does not work as a rule.)
 
@@ -198,7 +200,7 @@ to actually get in the way.
 The result of analyzing the remote-adb track; requires a decision/measurement, not urgent:
 - **`acquire-any` for debugging** — `POST /devices/acquire-any` `{model?,sdk?,abi?,pool?, remoteDebug:true}`: "give me any free phone for debugging", returns a session + `adb connect`. To reuse: the visibility condition, bookings, the atomic lock from `/:serial/control` — after extracting the takeover logic into `services/allocation.service.ts`. No queue (no free device = 409); the `device_queue` table stays unused.
 - **`features=` in the bridge's CNXN banner** — today the bridge offers legacy `shell:` (no `shell_v2`): install takes the slower path, no exit codes/stderr. Overriding adbkit's `_deviceId()` with values from `host-serial:<serial>:features` would give `shell_v2`/streaming install/`abb_exec` → faster deploy from Android Studio. Plus `-s <serial>` on `pkill -f app_process` in `index.ts` (today, without `-s`, it touches other processes on a shared host).
-- **WebView inspection via `chrome://inspect` (HTTP/WS without MITM)** — when an app has `setWebContentsDebuggingEnabled(true)` (debug builds; not a production release), DevTools over the remote-adb bridge shows the WebView's HTTP traffic and WebSocket frames **at the application level, already past TLS** — so pinning does not get in the way and no CA is needed. To analyze: whether the bridge carries the `localabstract:webview_devtools_remote_<pid>` socket (it should — it is a plain `adb forward`), ergonomics (expose a ready DevTools URL / "open WebView inspection" instead of a manual `chrome://inspect`), and limits (applies only to WebView, not native OkHttp; depends on the WebView being debuggable). A complement to logcat (the app's own network logs) — see also `docs/zdalny-debug-android.md`.
+- **WebView inspection via `chrome://inspect` (HTTP/WS without MITM)** — when an app has `setWebContentsDebuggingEnabled(true)` (debug builds; not a production release), DevTools over the remote-adb bridge shows the WebView's HTTP traffic and WebSocket frames **at the application level, already past TLS** — so pinning does not get in the way and no CA is needed. To analyze: whether the bridge carries the `localabstract:webview_devtools_remote_<pid>` socket (it should — it is a plain `adb forward`), ergonomics (expose a ready DevTools URL / "open WebView inspection" instead of a manual `chrome://inspect`), and limits (applies only to WebView, not native OkHttp; depends on the WebView being debuggable). A complement to logcat (the app's own network logs) — see also `docs/en/android-remote-debug.md`.
 
 ## To analyze (action log — next steps)
 

@@ -1,5 +1,7 @@
 # DevTools — inspekcja WebView (Android)
 
+[English](../en/devtools-webview.md) · **Polski**
+
 Zakładka **DevTools** na ekranie sterowania telefonem z Androidem pozwala badać
 zawartość **WebView** jak w Chrome DevTools — bez wychodzenia z farmy i bez
 konfiguracji po stronie developera. To warstwa **web** (HTML DOM, CSS, console,
@@ -117,4 +119,4 @@ oszacowany" i możliwe drobne przesunięcie trafienia.
 - **Do ciężkiego debugowania** (breakpointy, panel Sources, pełny Network z
   timingiem) użyj przycisku **„Pełne DevTools"**. Alternatywa bez farmy w środku:
   **`chrome://inspect`** przez most remote‑ADB (potrzebny lokalny `adb`), zob.
-  [zdalny-debug-android.md](zdalny-debug-android.md).
+  [zdalny-debug-android.md](android-remote-debug.md).

@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Deploy a tagged release — see docs/wersjonowanie.md.
+# Deploy a tagged release — see docs/en/versioning.md.
 #
 # Unlike ops/install.sh (first setup, builds in place), this builds the tag in its
 # own directory while the farm keeps running, backs up the database, migrates,

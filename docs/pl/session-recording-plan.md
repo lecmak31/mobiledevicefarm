@@ -1,5 +1,7 @@
 # Dziennik akcji sesji — plan wdrożenia (podejście A)
 
+[English](../en/session-recording-plan.md) · **Polski**
+
 Realizuje podejście A z [session-recording.md](session-recording.md): nazwa
 elementu ze zrzutu drzewa UI, w wariancie ze **stałym połączeniem
 `UiAutomation`** (zrzut ~100–300 ms zamiast 1–5 s). Napisane tak, żeby całość

@@ -1,5 +1,7 @@
 # Farma po https
 
+[English](../en/https.md) · **Polski**
+
 Bez tego obraz telefonu zobaczy wyłącznie przeglądarka na maszynie, na której
 farma stoi. Z innego komputera czy telefonu podgląd nie ruszy — i nie jest to
 ustawienie farmy, tylko reguła przeglądarek.

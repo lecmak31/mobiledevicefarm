@@ -1,5 +1,7 @@
 # Reset hasła
 
+[English](../en/password-reset.md) · **Polski**
+
 Farma daje dwie drogi na odzyskanie dostępu, gdy ktoś zapomni hasła. Obie
 kończą się tak samo: jednorazowym **kodem resetu**, który użytkownik wpisuje na
 ekranie logowania w sekcji „Nie pamiętasz hasła?" i ustawia tam nowe hasło.

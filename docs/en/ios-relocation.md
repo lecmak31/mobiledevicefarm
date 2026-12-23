@@ -1,5 +1,7 @@
 # iOS provider on a dedicated Mac
 
+**English** · [Polski](../pl/ios-relocation.md)
+
 iOS support is run by a separate provider (`packages/provider-ios`) on macOS —
 Android works independently and without it. This document describes what iOS
 support comprises and how to run the provider on a Mac with connected devices.

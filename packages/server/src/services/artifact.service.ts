@@ -141,7 +141,7 @@ export async function finishIosCrashCapture(
  *
  * Twin of `startLogcatCapture`: the server decides (via a setting), the provider
  * executes and stores. Off by default — see the settings registry and
- * `docs/session-recording.md`.
+ * `docs/en/session-recording.md`.
  */
 export async function startActionCapture(
   serial: string,

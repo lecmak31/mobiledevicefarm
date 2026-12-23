@@ -1,5 +1,7 @@
 # Katalog scenariuszy E2E
 
+[English](../en/e2e-scenarios.md) · **Polski**
+
 Spis prawdziwych dróg użytkownika przez całą farmę — od logowania po awarię
 telefonu w środku sesji — z informacją, **gdzie** dany scenariusz jest dziś
 sprawdzany. To uzupełnienie [planu testów](test-plan.md): plan mówi, które
@@ -137,7 +139,7 @@ ten zespół, telefon bez puli = tylko admin. Cudzy telefon to **404, nie 403**.
 |---|---|---|---|---|---|
 | LIVE-01 | Android, localhost | przejęcie | podgląd „Streaming” < 5 s (scrcpy → WebSocket do providera → WebCodecs) | W | G:hardware, R |
 | LIVE-02 | LIVE-01 | dotknięcie, przewinięcie, długie przytrzymanie, klawiatura fizyczna | telefon reaguje; Tab przy fokusie na ramce idzie do telefonu, Shift+Tab wychodzi | W | J:web/device-control, R |
-| LIVE-03 | inna maszyna w sieci, HTTPS (`docs/https.md`) | przejęcie | podgląd działa; po http poza localhostem czytelny komunikat o braku WebCodecs | W | J:web/decoder-reason, R |
+| LIVE-03 | inna maszyna w sieci, HTTPS (`docs/pl/https.md`) | przejęcie | podgląd działa; po http poza localhostem czytelny komunikat o braku WebCodecs | W | J:web/decoder-reason, R |
 | LIVE-04 | bilet strumienia | dwukrotne użycie tego samego biletu / po 60 s | drugie użycie i przeterminowany bilet odrzucone | W | — (brak testu biletu), R |
 | LIVE-05 | ekran sterowania | „Separate window” | podgląd sam w nowym oknie z modelem w tytule; zamknięcie okna nie zwalnia telefonu | Ś | J:web/device-screen, R |
 | LIVE-06 | Android | „Sound: on” | dźwięk telefonu w przeglądarce | Ś | J:web/audio-schedule, R |

@@ -74,7 +74,7 @@ debug session paused on a breakpoint won't be killed).
 **Note on the bridge:** it carries install/shell/logcat/forward/**JDWP**, but
 **NOT \`adb reverse\`**, and requires direct L4 access to the provider on the
 port from the command (a reverse TLS proxy doesn't carry raw adb). Details and
-gotchas: \`docs/zdalny-debug-android.md\`.
+gotchas: \`docs/en/android-remote-debug.md\`.
 
 ## Response codes worth handling
 

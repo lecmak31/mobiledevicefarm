@@ -1,5 +1,7 @@
 # Session action log
 
+**English** · [Polski](../pl/session-recording.md)
+
 A record of what a human did on the phone during a session: what they tapped,
 what they typed, where they scrolled, which screen they moved to — and showing
 it later in a readable form. This is not implemented; this document describes

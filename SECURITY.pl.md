@@ -19,7 +19,7 @@ nie na publicznym internecie. Przy tym założeniu zwróć uwagę na:
   przy pierwszym starcie); na produkcji serwer odmawia startu z wartością
   domyślną. Zmiana sekretu unieważnia wszystkie sesje.
 - **TLS** — uruchamiaj za HTTPS i ustaw `COOKIE_SECURE=true` (zob.
-  [docs/https.md](docs/https.md)). Bez tego ciasteczko sesji może pójść po http.
+  [docs/pl/https.md](docs/pl/https.md)). Bez tego ciasteczko sesji może pójść po http.
 - **Konta i role** — zamknij otwartą rejestrację, gdy zespół ma już konta
   (Ustawienia → Konta). Konto daje dostęp ADB do telefonów, więc to realna władza.
 - **Dane wrażliwe w artefaktach** — czytnik SMS/OTP oraz dziennik akcji są

@@ -7,7 +7,7 @@ import pino from 'pino';
  * The iPhone's own H.264 screen stream (CoreMediaIO, like Vysor) — the fast
  * preview. The native helper (native/ios-screen-capture) runs ONCE per phone and
  * stays up: starting or stopping a capture switches the phone's USB configuration,
- * which drops the go-ios tunnel and WDA (docs/ios-podglad-cmio.md). Viewers come
+ * which drops the go-ios tunnel and WDA (docs/en/ios-preview-cmio.md). Viewers come
  * and go; the capture doesn't.
  */
 

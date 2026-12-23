@@ -1,5 +1,7 @@
 # Podgląd iPhone'a przez CoreMediaIO (jak Vysor) — pomiary
 
+[English](../en/ios-preview-cmio.md) · **Polski**
+
 Pomiary z 2026-11-07, iPhone 17 / iOS 26, Mac z macOS 26, kabel USB.
 Narzędzie: `packages/provider-ios/native/ios-video-probe` (sonda, nie część farmy).
 Tło: raport „Szybkość podglądu iPhone Vysor” — Vysor na Macu bierze obraz tą drogą

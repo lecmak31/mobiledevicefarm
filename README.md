@@ -63,7 +63,7 @@ to teams, bookings, usage log and session artifacts.
 - **iOS** - a separate provider; requires **macOS + Xcode + WebDriverAgent**
   (launched via `go-ios`). Controls physical iPhones. Setup:
   [docs/en/ios-setup.md](docs/en/ios-setup.md) (step-by-step) · design:
-  [docs/en/wsparcie-ios.md](docs/en/wsparcie-ios.md).
+  [docs/en/ios-support.md](docs/en/ios-support.md).
 
 ## Architecture
 
@@ -204,7 +204,7 @@ Deploying and rolling back:
 ./ops/rollback.sh           # back to the previous version in seconds
 ```
 
-Details, migration rules and restoring data: [docs/en/wersjonowanie.md](docs/en/wersjonowanie.md).
+Details, migration rules and restoring data: [docs/en/versioning.md](docs/en/versioning.md).
 
 The farm has **one version number** - packages deploy together, so separate
 numbers would always be equal. The number marks a deployment, not a contract;
@@ -280,12 +280,12 @@ to an unplugged cable, and it's fixed with one click.
 English docs below; the Polish originals are in [`docs/`](docs/):
 
 - [docs/en/https.md](docs/en/https.md) - TLS, a certificate for an IP, preview from other devices
-- [docs/en/zdalny-debug-android.md](docs/en/zdalny-debug-android.md) - remote ADB for developers
+- [docs/en/android-remote-debug.md](docs/en/android-remote-debug.md) - remote ADB for developers
 - [docs/en/devtools-webview.md](docs/en/devtools-webview.md) - DevTools tab: inspect a WebView (DOM, Console, Storage) and full Chrome DevTools
-- [docs/en/reset-hasla.md](docs/en/reset-hasla.md) - password reset (code + email, SMTP config)
+- [docs/en/password-reset.md](docs/en/password-reset.md) - password reset (code + email, SMTP config)
 - [docs/en/session-recording.md](docs/en/session-recording.md) - session action log ([plan](docs/en/session-recording-plan.md))
-- iOS: [setup step-by-step](docs/en/ios-setup.md) · [design](docs/en/wsparcie-ios.md) · [sessions](docs/en/sesje-ios.md) · [audio/VoiceOver](docs/en/ios-audio-voiceover.md) · [moving to a dedicated Mac](docs/en/przeniesienie-ios.md)
-- [docs/en/dalszy-rozwoj.md](docs/en/dalszy-rozwoj.md) - ideas for further development
+- iOS: [setup step-by-step](docs/en/ios-setup.md) · [design](docs/en/ios-support.md) · [sessions](docs/en/ios-sessions.md) · [audio/VoiceOver](docs/en/ios-audio-voiceover.md) · [moving to a dedicated Mac](docs/en/ios-relocation.md)
+- [docs/en/roadmap.md](docs/en/roadmap.md) - ideas for further development
 
 ## Ports
 

@@ -6,7 +6,7 @@
  * works if an older release can run on a newer schema. Adding tables, columns and
  * indexes keeps that true; dropping or renaming something, or changing a column's
  * type, breaks the old code. Such a change goes in a later release than the one
- * that stopped using the thing ("expand, then contract" — docs/wersjonowanie.md),
+ * that stopped using the thing ("expand, then contract" — docs/en/versioning.md),
  * and its file must say so with a `-- contract: <why it is safe now>` line.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -44,7 +44,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error('Migrations unsafe for rollback (old code would break on the new schema):');
     for (const p of problems) console.error(`  ${p.f}: ${p.why}\n    ${p.stmt}`);
     console.error('\nSplit it: stop using the thing in one release, drop it in a later one, and mark that');
-    console.error('file with "-- contract: <why it is safe now>". See docs/wersjonowanie.md.');
+    console.error('file with "-- contract: <why it is safe now>". See docs/en/versioning.md.');
     process.exit(1);
   }
   console.log('Migrations: all safe for rolling code back.');

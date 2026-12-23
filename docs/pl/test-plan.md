@@ -1,5 +1,7 @@
 # Plan testów przed wydaniem
 
+[English](../en/test-plan.md) · **Polski**
+
 Cel: zanim farma trafi do ludzi, wiemy, co jest sprawdzone automatycznie, co
 ręcznie na sprzęcie, i jakie błędy są znane. Dokument jest listą kontrolną,
 nie esejem — przy każdym wydaniu przejdź „Listę kontrolną wydania” i uzupełnij
@@ -13,7 +15,7 @@ Androidem (`DeviceControl.tsx`) i iOS (`IosControl.tsx`), provider Android
 i provider iOS w zakresie tego, co widać w interfejsie.
 
 Poza zakresem: wydajność przy wielu telefonach, bezpieczeństwo sieciowe poza
-RBAC (TLS, certyfikaty — `docs/https.md`), APK `packages/agent` i demon
+RBAC (TLS, certyfikaty — `docs/pl/https.md`), APK `packages/agent` i demon
 `packages/uidump` (sprawdzane ręcznie na sprzęcie przy zmianie).
 
 Poziomy testów:
@@ -112,7 +114,7 @@ Wszystkie kroki na gałęzi wydania, z czystym drzewem roboczym.
 | 1 | brama jakości | `pnpm check` | zero błędów (lint, typecheck, build, `db:drift`, testy jednostkowe) |
 | 2 | wdrożenie na farmie testowej | `./ops/install.sh` (albo build + `./ops/farm.sh restart`) | `curl :28001/healthz` → `status: ok`, `commit` = commit wydania (§6/9) |
 | 3 | provider iOS z aktualnego kodu | restart `provider-ios` z tego repo | na pulpicie jeden provider `ios-…` z wersją wydania, żadnych „sierot” |
-| 4 | E2E API | `pnpm e2e` | wszystko zielone (138 testów; własne konta, scenariusze: `docs/e2e-scenariusze.md`) |
+| 4 | E2E API | `pnpm e2e` | wszystko zielone (138 testów; własne konta, scenariusze: `docs/pl/e2e-scenarios.md`) |
 | 5 | GUI na zbudowanym interfejsie | `GUI_BASE_URL=http://localhost:28001 pnpm test:gui` | 0 failed; liczba known-fail nie rośnie |
 | 6 | GUI na dev (opcjonalnie) | `pnpm test:gui` (Vite na 28000) | jw. |
 | 7 | testy ręczne na sprzęcie | §5 | każdy punkt odhaczony na ≥1 Androidzie i ≥1 iPhonie |
@@ -158,7 +160,7 @@ telefonie. Każdy punkt: Android (min. jeden telefon) i iPhone, gdzie dotyczy.
 
 **Wspólne**
 
-- [ ] HTTPS z innego komputera w sieci (`docs/https.md`) — podgląd działa (WebCodecs).
+- [ ] HTTPS z innego komputera w sieci (`docs/pl/https.md`) — podgląd działa (WebCodecs).
 - [ ] Dwa okna/dwie osoby: przejęcie w drugim oknie → pierwsze pokazuje „taken over elsewhere”.
 - [ ] Admin wymusza zwolnienie cudzego telefonu z listy — widok użytkownika się rozłącza.
 

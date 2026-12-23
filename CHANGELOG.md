@@ -135,7 +135,7 @@ A fix to v0.5.3, found while checking it on a phone.
 
 - Every version carries its description of changes in the tag
   (`git show v0.5.3`) and on GitHub's Releases page. `ops/release.sh` won't
-  release until the CHANGELOG.md entry is written (docs/wersjonowanie.md).
+  release until the CHANGELOG.md entry is written (docs/en/versioning.md).
 
 ## v0.5.2 — 2026-11-07
 
@@ -195,7 +195,7 @@ v0.5.0.
 A new look, security fixes and — for the first time — a deployment you can roll
 back. **After updating:** from this version on, the farm is updated with
 `ops/deploy.sh <tag>`, not `git pull && ./ops/install.sh`
-(docs/wersjonowanie.md). On the Mac with iPhones, run the first deploy once with
+(docs/en/versioning.md). On the Mac with iPhones, run the first deploy once with
 `MDF_SERVICES="server provider provider-ios"`.
 
 **Security**

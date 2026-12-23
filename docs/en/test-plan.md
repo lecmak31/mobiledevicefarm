@@ -1,5 +1,7 @@
 # Pre-release test plan
 
+**English** · [Polski](../pl/test-plan.md)
+
 Goal: before the farm reaches people, we know what is checked automatically, what
 is checked manually on hardware, and which bugs are known. This document is a
 checklist, not an essay — at each release, go through the "Release checklist" and
@@ -13,7 +15,7 @@ UI (all screens from `packages/web/src/App.tsx`), the Android control screen
 iOS provider as far as what is visible in the UI.
 
 Out of scope: performance with many phones, network security beyond RBAC (TLS,
-certificates — `docs/https.md`), the `packages/agent` APK and the `packages/uidump`
+certificates — `docs/en/https.md`), the `packages/agent` APK and the `packages/uidump`
 daemon (checked manually on hardware when changed).
 
 Test levels:
@@ -112,7 +114,7 @@ All steps on the release branch, with a clean working tree.
 | 1 | quality gate | `pnpm check` | zero errors (lint, typecheck, build, `db:drift`, unit tests) |
 | 2 | deploy to the test farm | `./ops/install.sh` (or build + `./ops/farm.sh restart`) | `curl :28001/healthz` → `status: ok`, `commit` = the release commit (§6/9) |
 | 3 | iOS provider from current code | restart `provider-ios` from this repo | on the dashboard one `ios-…` provider with the release version, no "orphans" |
-| 4 | E2E API | `pnpm e2e` | all green (138 tests; its own accounts, scenarios: `docs/e2e-scenariusze.md`) |
+| 4 | E2E API | `pnpm e2e` | all green (138 tests; its own accounts, scenarios: `docs/en/e2e-scenarios.md`) |
 | 5 | GUI on the built UI | `GUI_BASE_URL=http://localhost:28001 pnpm test:gui` | 0 failed; the known-fail count does not grow |
 | 6 | GUI on dev (optional) | `pnpm test:gui` (Vite on 28000) | same as above |
 | 7 | manual tests on hardware | §5 | every item checked off on ≥1 Android and ≥1 iPhone |
@@ -158,7 +160,7 @@ given phone. Each item: Android (at least one phone) and iPhone, where applicabl
 
 **Common**
 
-- [ ] HTTPS from another computer on the network (`docs/https.md`) — preview works (WebCodecs).
+- [ ] HTTPS from another computer on the network (`docs/en/https.md`) — preview works (WebCodecs).
 - [ ] Two windows/two people: takeover in the second window → the first shows "taken over elsewhere".
 - [ ] An admin forces the release of someone else's phone from the list — the user's view disconnects.
 

@@ -10,7 +10,7 @@
  *
  * This way an iPhone lands in the SAME pool as Android phones — the server
  * doesn't distinguish providers, it listens on channels. A Phase 2 step from
- * docs/wsparcie-ios.md.
+ * docs/en/ios-support.md.
  *
  * NOTE: this is a skeleton to validate registration. It uses a minimal RESP
  * client (no dependencies) so it can run standalone. The final iOS provider will

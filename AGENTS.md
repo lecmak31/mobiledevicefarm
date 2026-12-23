@@ -58,7 +58,7 @@ separately: `./packages/uidump/build.sh` (needs the Android SDK).
 `pnpm e2e` needs a running farm (`./ops/farm.sh start`); it creates its own
 accounts (`e2e-*`, not from `.env`), and scenarios use real HTTP and real Chrome.
 GUI: `pnpm test:gui` (Playwright, `packages/gui-tests`). End-to-end scenarios:
-`docs/e2e-scenariusze.md`. Deploying and rolling back: `docs/wersjonowanie.md`.
+`docs/en/e2e-scenarios.md`. Deploying and rolling back: `docs/en/versioning.md`.
 
 ## Architecture
 
@@ -91,7 +91,7 @@ server. The address the provider announces is chosen by
 `packages/provider/src/addresses.ts` (from `EXTERNAL_HOST` or the network
 interfaces). Video comes from `scrcpy-server.jar` (`vendor/`) pushed to the phone,
 the provider splits the stream (`scrcpy-stream-parser.ts`), and the browser decodes
-with WebCodecs — **hence https is required outside localhost** (`docs/https.md`).
+with WebCodecs — **hence https is required outside localhost** (`docs/en/https.md`).
 Remote ADB uses separate ports 28100+.
 
 **Control and the action log.** Taps/scrolls go by WebSocket to
@@ -100,7 +100,7 @@ The `packages/provider/src/recording/` module records the session action log fro
 those points (artifact `kind:'actions'`) and names the hit element from a UI tree
 dump through the swappable `TreeSource` seam (lazy `uiautomator dump` or the fast
 `packages/uidump` daemon). Password-field redaction and the rest are described in
-`docs/session-recording*.md`. Releasing/expiring a session **closes the control
+`docs/en/session-recording*.md`. Releasing/expiring a session **closes the control
 stream** (`disconnectViewers`, WS code 4001) — otherwise a separate open window
 would keep controlling a phone that was handed back.
 

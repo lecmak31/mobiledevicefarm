@@ -1,5 +1,7 @@
 # iPhone preview via CoreMediaIO (like Vysor) — measurements
 
+**English** · [Polski](../pl/ios-preview-cmio.md)
+
 Measurements from 2026-11-07, iPhone 17 / iOS 26, Mac running macOS 26, USB cable.
 Tool: `packages/provider-ios/native/ios-video-probe` (a probe, not part of the farm).
 Background: the "iPhone Vysor preview speed" report — Vysor on a Mac grabs the image

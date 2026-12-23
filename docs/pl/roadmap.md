@@ -1,5 +1,7 @@
 # Możliwe punkty dalszego rozwoju
 
+[English](../en/roadmap.md) · **Polski**
+
 Kandydaci na przyszłe funkcje, nie zobowiązania. Wnioski z rozeznania rynku
 (farmy komercyjne: BrowserStack, Sauce Labs, LambdaTest, AWS Device Farm, Kobiton,
 HeadSpin, Perfecto, pCloudy; emulatorowe: Genymotion, Appetize; open-source:
@@ -92,7 +94,7 @@ Zaimplementowane, typecheck/testy/lint zielone, ale **nie zweryfikowane na żywo
   połączenie = praca, `userActivity` zamiast `data`, limit `REMOTE_DEBUG_MAX_HOLD_MS`),
   `stopRemoteDebug` (nie zwisa), zamknięcie mostu w `domknijUrzadzenie`
   (wygaśnięcie/rezerwacja). Dodatkowo: pula portów z reużyciem, admin nie podmienia
-  kluczy właściciela, `status` z diagnostyką, `docs/zdalny-debug-android.md`.
+  kluczy właściciela, `status` z diagnostyką, `docs/pl/android-remote-debug.md`.
   (Sprawdzić na sprzęcie: `adb connect` + attach z Android Studio, breakpoint >30 min,
   zwolnienie, odpięcie/wpięcie telefonu. `adb reverse` z zasady nie działa.)
 
@@ -195,7 +197,7 @@ przeszkadzać.
 Wynik analizy toru remote-adb; wymaga decyzji/pomiaru, nie jest pilne:
 - **`acquire-any` dla debugowania** — `POST /devices/acquire-any` `{model?,sdk?,abi?,pool?, remoteDebug:true}`: „daj mi dowolny wolny telefon do debugowania", zwraca sesję + `adb connect`. Do reużycia: warunek widoczności, rezerwacje, atomowy zamek z `/:serial/control` — po wyciągnięciu logiki przejęcia do `services/allocation.service.ts`. Bez kolejki (brak wolnego = 409); tabela `device_queue` zostaje nieużyta.
 - **`features=` w banerze CNXN mostu** — dziś most daje legacy `shell:` (bez `shell_v2`): install leci wolniejszą ścieżką, brak kodów wyjścia/stderr. Nadpisanie `_deviceId()` adbkita wartościami z `host-serial:<serial>:features` dałoby `shell_v2`/strumieniowy install/`abb_exec` → szybszy deploy z Android Studio. Do tego `-s <serial>` przy `pkill -f app_process` w `index.ts` (dziś bez `-s` rusza cudze procesy na wspólnym hoście).
-- **Podgląd WebView przez `chrome://inspect` (HTTP/WS bez MITM)** — gdy apka ma `setWebContentsDebuggingEnabled(true)` (debug-buildy; release produkcyjny nie), DevTools przez most remote-adb pokazuje ruch HTTP i ramki WebSocket WebView **na poziomie aplikacji, już po TLS** — więc pinning nie przeszkadza i nie trzeba CA. Do przeanalizowania: czy most przenosi socket `localabstract:webview_devtools_remote_<pid>` (powinien — to zwykły `adb forward`), ergonomia (wystawić gotowy URL DevTools / „otwórz inspekcję WebView" zamiast ręcznego `chrome://inspect`), i granice (dotyczy tylko WebView, nie natywnego OkHttp; zależy od debuggowalności WebView). Komplement do logcatu (własne logi sieci apki) — patrz też `docs/zdalny-debug-android.md`.
+- **Podgląd WebView przez `chrome://inspect` (HTTP/WS bez MITM)** — gdy apka ma `setWebContentsDebuggingEnabled(true)` (debug-buildy; release produkcyjny nie), DevTools przez most remote-adb pokazuje ruch HTTP i ramki WebSocket WebView **na poziomie aplikacji, już po TLS** — więc pinning nie przeszkadza i nie trzeba CA. Do przeanalizowania: czy most przenosi socket `localabstract:webview_devtools_remote_<pid>` (powinien — to zwykły `adb forward`), ergonomia (wystawić gotowy URL DevTools / „otwórz inspekcję WebView" zamiast ręcznego `chrome://inspect`), i granice (dotyczy tylko WebView, nie natywnego OkHttp; zależy od debuggowalności WebView). Komplement do logcatu (własne logi sieci apki) — patrz też `docs/pl/android-remote-debug.md`.
 
 ## Do przeanalizowania (dziennik akcji — kolejne kroki)
 

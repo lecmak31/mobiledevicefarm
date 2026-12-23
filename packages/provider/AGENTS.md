@@ -17,12 +17,12 @@ don't mix the paths; the Android one is not touched when working on iOS.
   stream is split by `scrcpy-stream-parser.ts` (frames `[type:u8][pts:u64be][data]`),
   the front decodes with WebCodecs. The address the provider announces is chosen
   by **`addresses.ts`** (`EXTERNAL_HOST` or the network interfaces). **https is
-  required outside localhost** (WebCodecs) — `docs/https.md`.
+  required outside localhost** (WebCodecs) — `docs/en/https.md`.
 - **`recording/`** — the session action log (artifact `kind:'actions'`) from the
   same input points; it names the hit element through the `TreeSource` seam:
   the lazy `dump-uiautomator.ts` or the fast `dump-daemon.ts` daemon
   (`packages/uidump`). Password-field redaction and the rest —
-  `docs/session-recording*.md`.
+  `docs/en/session-recording*.md`.
 - **Remote ADB** — separate ports `28100+` (`REMOTE_DEBUG_PORT_BASE`).
 
 ## Ports

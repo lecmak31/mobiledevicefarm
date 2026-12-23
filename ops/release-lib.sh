@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Shared by ops/deploy.sh and ops/rollback.sh — see docs/wersjonowanie.md.
+# Shared by ops/deploy.sh and ops/rollback.sh — see docs/en/versioning.md.
 #
 # Layout under $STATE (the farm's state dir):
 #   releases/<tag>/   one built checkout per release (git worktree, own node_modules)

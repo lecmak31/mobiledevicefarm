@@ -1,7 +1,9 @@
 # Instalacja iOS — krok po kroku
 
+[English](../en/ios-setup.md) · **Polski**
+
 Konkretny przewodnik, jak podłączyć iPhone'a do farmy. Projekt/uzasadnienie jest
-w [wsparcie-ios.md](wsparcie-ios.md) — tutaj tylko **co zrobić**.
+w [wsparcie-ios.md](ios-support.md) — tutaj tylko **co zrobić**.
 
 Najpierw postaw rdzeń farmy (serwer+web) wg `README.md` → „Install on a new
 machine". iOS to **dodatkowy provider na Macu**.
@@ -84,4 +86,4 @@ Gotowe — urządzenie pojawi się na liście, podgląd i sterowanie działają.
   `IOS_VIDEO=1` w `.env`. Na części sprzętu H.264 przycina „na klatkach", dlatego
   nie jest domyślny; front i tak spada na MJPEG, gdy natywny nie daje klatek.
 - **Gęstość**: ~10 telefonów na jednego Maca (każdy: tunel go-ios + WDA + porty).
-- Firmowy/płatny team i stały Mac: zob. [przeniesienie-ios.md](przeniesienie-ios.md).
+- Firmowy/płatny team i stały Mac: zob. [przeniesienie-ios.md](ios-relocation.md).

@@ -1,5 +1,7 @@
 # Provider iOS na dedykowanym Macu
 
+[English](../en/ios-relocation.md) · **Polski**
+
 Obsługę iOS prowadzi osobny provider (`packages/provider-ios`) na macOS — Android
 działa niezależnie i bez niego. Ten dokument opisuje, co wchodzi w skład wsparcia
 iOS i jak uruchomić providera na Macu z podłączonymi urządzeniami.
@@ -44,5 +46,5 @@ Serwer i `provider-ios` muszą działać na tej samej maszynie: API providera ni
 własnego logowania, więc od v0.5.3 odpowiada tylko na połączenia z localhosta
 (z sieci przechodzi wyłącznie podgląd MJPEG z jednorazowym biletem). Provider na
 osobnej maszynie wymagałby wspólnego tokenu — dziś nie jest obsługiwany. Opis konfiguracji:
-[`packages/provider-ios/README.md`](../packages/provider-ios/README.md). Testy na
+[`packages/provider-ios/README.md`](../../packages/provider-ios/README.md). Testy na
 fizycznym iPhonie/iPadzie wymagają osobnej weryfikacji po przygotowaniu WDA.

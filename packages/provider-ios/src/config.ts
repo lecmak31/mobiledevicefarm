@@ -135,7 +135,7 @@ export const config = {
 
   /** Address at which browsers see the provider (remote access); locally = API_HOST. */
   EXTERNAL_HOST: process.env.EXTERNAL_HOST ?? process.env.IOS_API_HOST ?? '127.0.0.1',
-  /** TLS for the WS audio (wss) — the same files as Android (see docs/https.md). */
+  /** TLS for the WS audio (wss) — the same files as Android (see docs/en/https.md). */
   TLS_CERT: process.env.TLS_CERT ?? '',
   TLS_KEY: process.env.TLS_KEY ?? '',
 };

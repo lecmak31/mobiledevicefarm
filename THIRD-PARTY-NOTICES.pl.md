@@ -51,7 +51,7 @@ w przyszłości któreś zostało dołączone do paczki dystrybucyjnej.
 
 ### WebDriverAgent (Appium)
 - **Użycie:** budowany i podpisywany **lokalnie** przez operatora (patrz
-  `docs/ios-setup.md`) - klonujesz oficjalne repo i nakładasz nasz dodatek
+  `docs/pl/ios-setup.md`) - klonujesz oficjalne repo i nakładasz nasz dodatek
   `FBFastInputServer`. Kod WDA **nie** jest redystrybuowany w tym repozytorium.
 - **Prawa autorskie:** © Meta Platforms, Inc. i kontrybutorzy Appium.
 - **Licencja:** Apache License 2.0 (patrz *Dodatek A*).

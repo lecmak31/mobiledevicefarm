@@ -2,7 +2,7 @@
 #
 # Restore the database from an ops/backup-db.sh dump.
 #
-# Rarely needed: thanks to expand-then-contract migrations (docs/wersjonowanie.md)
+# Rarely needed: thanks to expand-then-contract migrations (docs/en/versioning.md)
 # an older release runs on a newer schema, so ops/rollback.sh does NOT restore the
 # database. This is for a migration that damaged data. Everything written after the
 # dump is lost — hence the explicit --yes and a safety dump of the current state.

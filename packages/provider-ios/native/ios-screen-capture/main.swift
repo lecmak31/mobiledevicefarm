@@ -6,7 +6,7 @@
 //
 // Starting AND stopping a capture switches the phone's USB configuration — the
 // go-ios tunnel and WDA drop. So the provider runs this ONCE per phone and keeps
-// it running (docs/ios-podglad-cmio.md).
+// it running (docs/en/ios-preview-cmio.md).
 //
 // stdout frames: [type u8][len u32 BE][pts u64 BE µs][payload]
 //   1 = config  payload = JSON {codec,width,height,description(base64 avcC)}

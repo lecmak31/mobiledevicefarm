@@ -1,5 +1,7 @@
 # Dziennik akcji sesji
 
+[English](../en/session-recording.md) · **Polski**
+
 Zapis tego, co człowiek zrobił na telefonie w czasie sesji: co kliknął, co
 wpisał, gdzie przewinął, na jaki ekran przeszedł — i pokazanie tego później
 w czytelnej formie. To nie jest zaimplementowane; ten dokument opisuje drogę,

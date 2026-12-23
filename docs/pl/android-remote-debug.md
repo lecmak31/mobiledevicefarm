@@ -1,5 +1,7 @@
 # Zdalne debugowanie telefonu Android (adb + Android Studio)
 
+[English](../en/android-remote-debug.md) · **Polski**
+
 Dev na swoim laptopie podłącza się po sieci do telefonu farmy i pracuje jak
 lokalnie: `adb install` debug-buildu, `adb logcat`, `adb shell`, `adb forward`
 i **attach debuggera z Android Studio / IntelliJ** (JDWP). Pod spodem jest most
@@ -31,7 +33,7 @@ laptopie. Obejście: jeśli jesteś z telefonem w tej samej sieci, wskaż usłud
 adres LAN laptopa zamiast `reverse`.
 
 ## Wymagania sieciowe
-Most to **surowy adb po TCP** — **odwrotne proxy TLS z `docs/https.md` go NIE
+Most to **surowy adb po TCP** — **odwrotne proxy TLS z `docs/pl/https.md` go NIE
 przenosi**. Potrzebujesz bezpośredniego dostępu L4 (TCP) do providera na porcie
 z komendy `adb connect` (domyślnie zakres od 28100). Za NAT/VPN ustaw na
 providerze `EXTERNAL_HOST` na adres faktycznie osiągalny z Twojej sieci.

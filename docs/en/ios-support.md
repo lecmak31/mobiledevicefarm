@@ -1,5 +1,7 @@
 # iOS support — design and rollout plan
 
+**English** · [Polski](../pl/ios-support.md)
+
 A second-platform project: **controlling an iPhone/iPad the same way as
 Android** (live preview + input), plugged into the existing farm. This document
 is a plan, not a commitment: it states **what to reuse** from what we already

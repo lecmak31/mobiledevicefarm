@@ -1,5 +1,7 @@
 # Wersjonowanie, wdrożenie i powrót do poprzedniej wersji
 
+[English](../en/versioning.md) · **Polski**
+
 Cel: każdą wersję farmy da się nazwać, wdrożyć bez przestoju na budowanie i —
 gdy coś pójdzie źle — wrócić do poprzedniej w kilka sekund, bez utraty danych.
 

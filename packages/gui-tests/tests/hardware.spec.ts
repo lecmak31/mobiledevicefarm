@@ -7,7 +7,7 @@ import { test, expect } from '../support/fixtures.js';
  *
  *   GUI_HARDWARE=1 GUI_ANDROID_SERIAL=<serial> GUI_IOS_SERIAL=<udid> pnpm test:gui -- --grep @hardware
  *
- * Never reboots, never unplugs — those stay manual (docs/test-plan.md).
+ * Never reboots, never unplugs — those stay manual (docs/en/test-plan.md).
  */
 const hardware = process.env.GUI_HARDWARE === '1';
 const android = process.env.GUI_ANDROID_SERIAL;

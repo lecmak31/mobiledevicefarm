@@ -1,5 +1,7 @@
 # Session action log — rollout plan (approach A)
 
+**English** · [Polski](../pl/session-recording-plan.md)
+
 Implements approach A from [session-recording.md](session-recording.md): an
 element name from a UI tree dump, in the variant with a **persistent
 `UiAutomation` connection** (dump ~100–300 ms instead of 1–5 s). Written so that

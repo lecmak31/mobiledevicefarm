@@ -1,5 +1,7 @@
 # E2E scenario catalog
 
+**English** · [Polski](../pl/e2e-scenarios.md)
+
 A list of real user journeys through the whole farm — from login to a phone
 dying mid-session — noting **where** each scenario is checked today. It
 complements [the test plan](test-plan.md): the plan says which features are in
@@ -138,7 +140,7 @@ not a 403**.
 |---|---|---|---|---|---|
 | LIVE-01 | Android, localhost | takeover | "Streaming" preview in < 5 s (scrcpy → WebSocket to the provider → WebCodecs) | H | G:hardware, R |
 | LIVE-02 | LIVE-01 | touch, scroll, long-press, physical keyboard | the phone reacts; Tab with focus on the frame goes to the phone, Shift+Tab exits | H | J:web/device-control, R |
-| LIVE-03 | another machine on the network, HTTPS (`docs/https.md`) | takeover | the preview works; over http outside localhost a readable message about missing WebCodecs | H | J:web/decoder-reason, R |
+| LIVE-03 | another machine on the network, HTTPS (`docs/en/https.md`) | takeover | the preview works; over http outside localhost a readable message about missing WebCodecs | H | J:web/decoder-reason, R |
 | LIVE-04 | a stream ticket | using the same ticket twice / after 60 s | the second use and an expired ticket rejected | H | — (no ticket test), R |
 | LIVE-05 | the control screen | "Separate window" | the preview alone in a new window with the model in the title; closing the window doesn't release the phone | M | J:web/device-screen, R |
 | LIVE-06 | Android | "Sound: on" | the phone's audio in the browser | M | J:web/audio-schedule, R |

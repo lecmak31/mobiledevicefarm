@@ -1,5 +1,7 @@
 # Versioning, deployment and rolling back to the previous version
 
+**English** · [Polski](../pl/versioning.md)
+
 Goal: every version of the farm can be named, deployed without downtime for
 building and — when something goes wrong — rolled back to the previous one in a
 few seconds, without data loss.

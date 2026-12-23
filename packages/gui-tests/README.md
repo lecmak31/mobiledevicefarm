@@ -4,7 +4,7 @@ Testy interfejsu w Playwright (`@playwright/test`) po **działającej farmie** �
 domyślnie po interfejsie deweloperskim Vite (`http://localhost:28000`, który
 przekazuje `/api` do serwera na 28001). Pakiet niczego nie uruchamia ani nie
 zatrzymuje: farma i Vite muszą już działać. Plan testów przed wydaniem:
-[`docs/test-plan.md`](../../docs/test-plan.md).
+[`docs/pl/test-plan.md`](../../docs/pl/test-plan.md).
 
 ## Uruchamianie
 
@@ -68,7 +68,7 @@ GUI_HARDWARE=1 GUI_ANDROID_SERIAL=<serial> GUI_IOS_SERIAL=<udid> pnpm test:gui -
 Testy oznaczone `knownBug(...)` (opakowanie `test.fail`) dokumentują otwarte
 błędy aplikacji — liczą się jako zaliczone, dopóki błąd istnieje, i **wywalą
 przebieg, gdy ktoś go naprawi** („expected to fail, but passed”). Wtedy usuń
-oznaczenie. Lista z opisem: `docs/test-plan.md`, sekcja „Znane błędy”.
+oznaczenie. Lista z opisem: `docs/pl/test-plan.md`, sekcja „Znane błędy”.
 
 ## Pliki
 

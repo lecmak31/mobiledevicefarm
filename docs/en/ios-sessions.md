@@ -1,5 +1,7 @@
 # iOS sessions and cleanup
 
+**English** · [Polski](../pl/ios-sessions.md)
+
 A normal entry into the iOS screen takes a free device or reuses the same
 person's active session, preserving its original app snapshot. Parallel requests
 don't create a second session. Someone else's session causes `409 code: in_use`,
