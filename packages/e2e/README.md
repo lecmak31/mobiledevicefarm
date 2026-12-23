@@ -1,49 +1,47 @@
-# Scenariusze E2E
+# E2E scenarios
 
-Testy chodzą po **działającej farmie**: tym samym HTTP, którym rozmawia
-przeglądarka, i prawdziwym Chrome dla części interfejsowej. Nie ma tu atrap —
-chodzi o sprawdzenie, czy uprawnienia, widoczność i interfejs zgadzają się ze
-sobą w prawdziwym uruchomieniu.
+The tests run against a **live farm**: over the same HTTP the browser uses, and
+with a real Chrome for the UI part. There are no mocks here - the point is to
+check that permissions, visibility and the UI agree with each other in a real
+run.
 
-## Uruchamianie
+## Running
 
 ```bash
-./ops/farm.sh start     # farma musi działać
-pnpm e2e                # wszystkie scenariusze
+./ops/farm.sh start     # the farm must be running
+pnpm e2e                # all scenarios
 ```
 
-Scenariusze **nie** korzystają z `ADMIN_EMAIL`/`ADMIN_PASSWORD` z `.env` (z pliku
-czytane są tylko porty `PORT`/`WEB_PORT`). Każdy plik zakłada własnego
-administratora `e2e-<run>-admin@example.com` wprost w bazie, serwerowym
-`registerUser` (tak jak `packages/gui-tests`), z losowym hasłem, i loguje się nim
-prawdziwym `POST /auth/login`. Pozostałe konta zakłada ten administrator przez
-`/auth/register`, też z losowymi hasłami. Baza to ta z `DATABASE_URL` w `.env`
-(czyta ją moduł serwera), więc farma i scenariusze muszą wskazywać tę samą.
+The scenarios do **not** use `ADMIN_EMAIL`/`ADMIN_PASSWORD` from `.env` (only the
+`PORT`/`WEB_PORT` ports are read from that file). Each file creates its own
+administrator `e2e-<run>-admin@example.com` directly in the database, with the
+server's `registerUser` (like `packages/gui-tests`) and a random password, and
+signs in with it through the real `POST /auth/login`. That administrator creates
+the other accounts through `/auth/register`, also with random passwords. The
+database is the one from `DATABASE_URL` in `.env` (read by the server module), so
+the farm and the scenarios must point at the same one.
 
-Pełny katalog scenariuszy całej aplikacji (z tym, co jest automatyczne, a co
-ręczne) jest w `notes/pl/e2e-scenarios.md`.
+## What is checked
 
-## Co jest sprawdzane
-
-| plik | pytanie |
+| file | question |
 |---|---|
-| `widocznosc.test.ts` | kto widzi które telefony i czy zakres trzyma się poza listą urządzeń (rezerwacje, artefakty, ostrzeżenia, analityka) |
-| `uprawnienia.test.ts` | macierz „rola × trasa", w obie strony: czy ktoś sięga za daleko i czy ktoś nie może zrobić tego, do czego został powołany |
-| `interfejs.test.ts` | czy ekran pokazuje dokładnie to, na co pozwala API — zakładki, lista, ślepe zaułki |
-| `przeniesienia.test.ts` | przenoszenie ludzi między zespołami i telefonów między pulami — krzyżówka „gdzie widać, gdzie nie" oraz telefon zabrany spod pracującego |
-| `sciezki.test.ts` | całe drogi, którymi idą ludzie: założenie konta → pierwsze logowanie → zespół → praca z telefonem → zmiany po stronie administratora |
+| `widocznosc.test.ts` | who sees which phones, and whether that scope holds beyond the device list (bookings, artifacts, alerts, analytics) |
+| `uprawnienia.test.ts` | the "role × route" matrix, both ways: whether anyone reaches too far, and whether anyone can't do what their role is for |
+| `interfejs.test.ts` | whether the screen shows exactly what the API allows - tabs, the list, dead ends |
+| `przeniesienia.test.ts` | moving people between teams and phones between pools - a "visible where, hidden where" cross-check, and a phone taken away from someone working on it |
+| `sciezki.test.ts` | whole journeys people take: creating an account → first sign-in → team → working with a phone → changes on the administrator's side |
 
-## Dane testowe
+## Test data
 
-Wszystko z przedrostkiem `e2e-` (zespoły, pule, konta; w nazwach kont jest
-losowy identyfikator przebiegu) oraz urządzenia `E2E-*`. Przedrostki
-`e2e-gui-`/`E2E-GUI-` należą do `packages/gui-tests` i sprzątanie ich nie rusza.
-Numerów prawdziwych telefonów farmy (`RZCW82JZ5EK`, `00008150-001131CA1AE1401C`)
-harness odmawia zapisać.
-Telefony testowe to atrapy wierszy w bazie: do sprawdzania widoczności
-i uprawnień nie trzeba prawdziwego sprzętu, a **prawdziwy sprzęt nie znosi,
-gdy mu się zabiera sesję w środku pracy**. Sprzątanie leci przed i po
-każdym pliku, więc przerwany bieg nie blokuje następnego. Konta, do których
-odwołuje się dziennik zdarzeń (`audit_logs`) albo `app_settings.updated_by`, nie
-dają się usunąć (klucz obcy) — są **dezaktywowane** (bez hasła, z `deletedAt`,
-więc znikają z listy administratora), a wpisy dziennika zostają jako dowód.
+Everything has the `e2e-` prefix (teams, pools, accounts; account names carry a
+random run id), and devices are `E2E-*`. The `e2e-gui-`/`E2E-GUI-` prefixes belong
+to `packages/gui-tests` and cleanup leaves them alone. The harness refuses to
+write the serials of the farm's real phones (`RZCW82JZ5EK`,
+`00008150-001131CA1AE1401C`).
+Test phones are fake rows in the database: checking visibility and permissions
+doesn't need real hardware, and **real hardware doesn't take kindly to having its
+session pulled away mid-work**. Cleanup runs before and after every file, so an
+interrupted run doesn't block the next one. Accounts referenced by the audit log
+(`audit_logs`) or by `app_settings.updated_by` can't be deleted (foreign key) -
+they are **deactivated** (no password, with `deletedAt`, so they disappear from the
+administrator's list), and the log entries stay as evidence.
