@@ -48,7 +48,9 @@ test('każdy tag ma opis w CHANGELOG.md', () => {
 
 test('release.sh: bez opisu nie wydaje, z opisem - tag niesie opis zmian', () => {
   const repo = mkdtempSync(path.join(tmpdir(), 'mdf-release-'));
-  const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
+  // Its own identity: a CI runner has no global git user, and `git tag -a` needs one.
+  const ident = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', env: { ...process.env, ...ident } });
   mkdirSync(path.join(repo, 'ops'));
   mkdirSync(path.join(repo, 'packages/a'), { recursive: true });
   for (const f of ['release.sh', 'changelog.mjs']) copyFileSync(path.join(OPS, f), path.join(repo, 'ops', f));
