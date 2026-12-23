@@ -135,11 +135,12 @@ is added there.
   **comments**, developer messages (logger/console/`Error`, CLI texts in `ops`)
   and **commit messages** (conventional commits with an English description:
   `feat(web): booking calendar with a grid`; older history is in Polish).
-  Only these stay in **Polish**: documentation in `docs/` (English translations
-  live in `docs/en/`; README, SECURITY, THIRD-PARTY-NOTICES and AGENTS files are
-  English, with `README.pl.md`, `SECURITY.pl.md` and `THIRD-PARTY-NOTICES.pl.md`
-  as the Polish versions), UI texts and translation **values** (`pl.ts` is the
-  app's Polish locale). Some **file names** stayed Polish (`adresy.test.ts`,
+  **Documentation is bilingual**: `docs/en/` and `docs/pl/` hold the same files
+  under the same English names (a change to one gets mirrored in the other), and
+  root README, SECURITY and THIRD-PARTY-NOTICES are English with `*.pl.md`
+  Polish versions. Code and English files link to `docs/en/`, Polish ones to
+  `docs/pl/`. Only these stay in **Polish**: UI texts and translation **values**
+  (`pl.ts` is the app's Polish locale). Some **file names** stayed Polish (`adresy.test.ts`,
   `uprawnienia-tras.test.ts`, `scenariusze/`, `motyw.test.ts`) — they weren't
   migrated; a new file preferably in English, but follow the directory's style.
 - **A comment says "why" — in English and concisely.** The dominant style, worth
