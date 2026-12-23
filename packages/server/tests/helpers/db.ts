@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, getTableName, sql } from 'drizzle-orm';
 import { db } from '../../src/db/client.js';
 import {
   teams,
@@ -18,34 +18,43 @@ import {
   passwordResetTokens,
 } from '../../src/db/schema.js';
 
+/** Every table the tests write to. Adding a table here is enough. */
+const TABLES = [
+  deviceAlerts,
+  sessionArtifacts,
+  deviceBookings,
+  bookingSeries,
+  deviceSessions,
+  deviceQueue,
+  adbKeys,
+  accessTokens,
+  passwordResetTokens,
+  auditLogs,
+  devices,
+  devicePools,
+  appSettings,
+  users,
+  teams,
+];
+
 /**
- * Clears the database between tests in foreign-key order (dependent tables
- * first, the tables they reference last).
+ * Clears the database between tests.
+ *
+ * One TRUNCATE for all tables, not a DELETE per table: the audit log is written
+ * in the onResponse hook, after the previous test already got its response.
+ * With separate DELETEs a late audit row could land between clearing
+ * audit_logs and clearing users and break the foreign key (it did on CI). A
+ * single TRUNCATE takes all the locks at once, so there is no gap to land in.
  *
  * One place, because each test file used to keep its own list and adding
- * device_bookings broke three files at once. Adding a table here is enough.
+ * device_bookings broke three files at once.
  */
 export async function resetDatabase(): Promise<void> {
-  // Short wait: the audit log is written in the onResponse hook, so without this
-  // the cleanup can race the write from the previous test.
+  // Let the previous test's audit write finish first, so it isn't left
+  // waiting on the TRUNCATE lock and then failing in the background.
   await new Promise((r) => setTimeout(r, 50));
-
-  // Alerts hang off devices — they must go first.
-  await db.delete(deviceAlerts);
-  await db.delete(sessionArtifacts);
-  await db.delete(deviceBookings);
-  await db.delete(bookingSeries);
-  await db.delete(deviceSessions);
-  await db.delete(deviceQueue);
-  await db.delete(adbKeys);
-  await db.delete(accessTokens);
-  await db.delete(passwordResetTokens);
-  await db.delete(auditLogs);
-  await db.delete(devices);
-  await db.delete(devicePools);
-  await db.delete(appSettings);
-  await db.delete(users);
-  await db.delete(teams);
+  const names = TABLES.map((t) => `"${getTableName(t)}"`).join(', ');
+  await db.execute(sql.raw(`TRUNCATE ${names} CASCADE`));
 }
 
 /**
