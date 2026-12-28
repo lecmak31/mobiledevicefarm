@@ -130,15 +130,38 @@ health check and automatic fallback; `rollback.sh` works the same.
   phone (the hash after "@"). Without `--devtools` the bundle takes the frontends
   already in `packages/provider/vendor/devtools-frontend/`.
 
-**First install / jumping from an old version without `deploy.sh`** (e.g. 0.4.x):
-stop the farm with its own `./ops/farm.sh stop`, back up the database (`pg_dump`),
-set the old directory aside, unpack the bundle **at the same path** (`.env` holds
-absolute paths), bring over `.env`, `var/`, `selfIdentity.plist` and
-`docker-compose.yml` (the database name) from the old directory, rebuild the iOS
-helpers (`for f in packages/provider-ios/native/*/build.sh; do bash "$f"; done`)
-and start `MDF_SERVICES="server provider provider-ios" ./ops/farm.sh start prod`.
-Not `./ops/install.sh` - it runs `pnpm install`. Back: stop the new one, swap the
-directories back, start the old one.
+**First install / jumping from an old version without `deploy.sh`** (e.g. 0.4.x).
+Not `./ops/install.sh` - it runs `pnpm install`. `FARM` is the farm directory:
+
+```bash
+FARM=~/mobiledevicefarm
+cd "$FARM" && ./ops/farm.sh stop                       # with the old script; containers stay up
+docker exec mdf-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' > ~/mdf-backup.sql
+cd .. && mv "$FARM" "$FARM-old"                        # set the old directory aside
+tar -xzf mdf-<tag>-offline-darwin-arm64.tar.gz         # at the SAME path (.env holds absolute paths)
+OLD="$FARM-old"
+cp "$OLD/.env" "$OLD/docker-compose.yml" "$FARM/"      # docker-compose.yml: database and volume name
+cp -Rp "$OLD/var" "$FARM/"                             # var/tls - HTTPS certificates
+[ -d "$OLD/packages/provider/var" ] && cp -Rp "$OLD/packages/provider/var" "$FARM/packages/provider/"
+[ -d "$OLD/packages/provider-ios/var" ] && cp -Rp "$OLD/packages/provider-ios/var" "$FARM/packages/provider-ios/"
+[ -f "$OLD/packages/provider-ios/selfIdentity.plist" ] && cp "$OLD/packages/provider-ios/selfIdentity.plist" "$FARM/packages/provider-ios/"
+cd "$FARM"
+(cd packages/server && set -a && . ../../.env && set +a && ./node_modules/.bin/tsx src/db/migrate.ts)
+for f in packages/provider-ios/native/*/build.sh; do bash "$f"; done   # only with iPhones
+MDF_SERVICES="server provider" ./ops/farm.sh start prod                # + provider-ios if there are iPhones
+```
+
+- **Migrations are mandatory** - the server doesn't migrate on start (`install.sh`
+  and `deploy.sh` do). Without them login fails with 500 (`Failed query … from
+  "users"`): the code asks for columns the old database doesn't have.
+- **`provider-ios` only with iPhones** - it needs go-ios (`ios` on `PATH`) and
+  `WDA_TEAM` in `.env`. The service list is saved for later starts.
+- **`Permission denied` on `~/Library/Application Support/mdf`** - the old farm was
+  once started with `sudo`; `sudo chown -R "$USER":staff
+  ~/Library/Application\ Support/mdf ~/Library/Logs/mdf`.
+
+Back: stop the new one, swap the directories back, start the old one (migrations
+only add columns - the old version ignores them).
 
 ## "Add first, remove later" migrations
 

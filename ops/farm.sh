@@ -3,7 +3,7 @@
 # Supervisor for the farm services.
 #
 # Why this exists: the provider can die on a single phone's error and drag all
-# the others down with it, and `tsx watch` does NOT fix that — the file watcher
+# the others down with it, and `tsx watch` does NOT fix that - the file watcher
 # stays alive, so from the outside the process looks healthy while the farm is
 # down. This really happened: the provider was down for hours before anyone
 # noticed, and the server ran half a day on stale code because nobody checked
@@ -13,10 +13,10 @@
 # stricter: a process that's alive but hung, or listening without serving, looks
 # fine to `ps` while the farm gets nothing out of it.
 #
-# Postgres and Redis run in Docker with their own restart policy — left alone.
+# Postgres and Redis run in Docker with their own restart policy - left alone.
 #
 # Why not launchd: the repo lives in ~/Documents, and macOS (TCC) won't let
-# launchd agents run from there — the process gets "Operation not permitted"
+# launchd agents run from there - the process gets "Operation not permitted"
 # before it even starts (verified, exit code 126). A supervisor launched from
 # the terminal inherits its permissions and works right away. The price: after a
 # machine reboot you have to run `farm.sh start` once.
@@ -29,7 +29,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 # Overridable only so the release scripts can be exercised in a sandbox.
 STATE="${MDF_STATE_DIR:-$HOME/Library/Application Support/mdf}"
 LOGS="${MDF_LOGS_DIR:-$HOME/Library/Logs/mdf}"
-# Run mode remembered across invocations — `status` and `restart` need to know
+# Run mode remembered across invocations - `status` and `restart` need to know
 # what's actually running.
 MODE_FILE="$STATE/tryb"
 MODE="$(cat "$MODE_FILE" 2>/dev/null || echo dev)"
@@ -37,7 +37,7 @@ MODE="$(cat "$MODE_FILE" 2>/dev/null || echo dev)"
 # restart run without it silently dropped provider-ios (it kept running old code).
 SERVICES_FILE="$STATE/uslugi"
 
-# In production the server serves the interface, so there is no `web` service —
+# In production the server serves the interface, so there is no `web` service -
 # one less thing to start and watch over.
 # This machine's service list: MDF_SERVICES (also saved for later runs), else the
 # saved list, else the mode default. On a Mac with iPhones, once:
@@ -60,7 +60,7 @@ resolve_services() {
 resolve_services
 
 # How long to wait before treating a freshly started service as unhealthy. The
-# server takes a few seconds to come up (migrations, DB connection) — without a
+# server takes a few seconds to come up (migrations, DB connection) - without a
 # grace period the supervisor would kill it mid-startup and loop on restarts.
 GRACE=45
 INTERVAL=10
@@ -101,7 +101,7 @@ service_program() {
   esac
 }
 
-# `farm.sh __program <service>` — one argument per line, for checking the quoting.
+# `farm.sh __program <service>` - one argument per line, for checking the quoting.
 service_port() {
   case "$1" in
     server)       echo 28001 ;;
@@ -111,8 +111,17 @@ service_port() {
   esac
 }
 
+# Every port a service listens on. The server also runs the certificate page
+# (CERT_PORT, 28099); waiting only for 28001 let a quick start hit EADDRINUSE on it.
+service_ports() {
+  case "$1" in
+    server) echo "28001 ${CERT_PORT:-28099}" ;;
+    *)      service_port "$1" ;;
+  esac
+}
+
 port_pid() {
-  # `lsof` with no results exits with code 1 — under `set -e` that crashed the
+  # `lsof` with no results exits with code 1 - under `set -e` that crashed the
   # script instead of meaning "port free".
   lsof -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | awk 'NR==2 {print $2}' || true
 }
@@ -120,13 +129,13 @@ port_pid() {
 # Whether the server runs over https.
 #
 # The supervisor asks `/healthz`, so it must ask over the same protocol the
-# server answers on. An http request to a TLS server always fails — and then the
+# server answers on. An http request to a TLS server always fails - and then the
 # supervisor treats a healthy service as dead and restarts it every ten seconds.
 # This really happened: after enabling the certificate the interface kept losing
 # its connection, phones dropped off the list, and requests came back "connection
 # refused" because the server was mid-restart again.
 #
-# We read the same entry the services use instead of keeping a separate setting —
+# We read the same entry the services use instead of keeping a separate setting -
 # two sources of truth would diverge on the first change.
 server_scheme() {
   if grep -qE '^[[:space:]]*TLS_CERT[[:space:]]*=[[:space:]]*[^[:space:]#]' "$REPO/.env" 2>/dev/null; then
@@ -160,13 +169,13 @@ log_line() {
 # Stops a service together with its children.
 #
 # `tsx` is only a wrapper: it runs the real service as a child process. Killing
-# just the recorded PID left an orphaned process still holding the port — a new
+# just the recorded PID left an orphaned process still holding the port - a new
 # start failed on the busy port and the supervisor fell into a restart loop. So
 # the port decides: whoever listens on it is the service.
 stop_service() {
   local u="$1"
   local pidfile="$STATE/$u.pid"
-  local port; port="$(service_port "$u")"
+  local ports; ports="$(service_ports "$u")"
 
   if [ -f "$pidfile" ]; then
     local pid; pid="$(cat "$pidfile")"
@@ -174,17 +183,24 @@ stop_service() {
     kill -TERM "$pid" 2>/dev/null || true
   fi
 
-  local listener; listener="$(port_pid "$port")"
-  [ -n "$listener" ] && kill -TERM $listener 2>/dev/null || true
+  local port listener busy
+  for port in $ports; do
+    listener="$(port_pid "$port")"
+    [ -n "$listener" ] && kill -TERM $listener 2>/dev/null || true
+  done
 
-  # Wait for the port to free up, because only that means "really gone".
+  # Wait for the ports to free up, because only that means "really gone".
   for _ in 1 2 3 4 5 6 7 8; do
-    [ -z "$(port_pid "$port")" ] && return 0
+    busy=""
+    for port in $ports; do [ -n "$(port_pid "$port")" ] && busy=1; done
+    [ -z "$busy" ] && return 0
     sleep 1
   done
 
-  listener="$(port_pid "$port")"
-  [ -n "$listener" ] && kill -9 $listener 2>/dev/null || true
+  for port in $ports; do
+    listener="$(port_pid "$port")"
+    [ -n "$listener" ] && kill -9 $listener 2>/dev/null || true
+  done
   sleep 1
 }
 
@@ -223,7 +239,7 @@ supervisor_loop() {
     for u in "${SERVICES[@]}"; do
       is_healthy "$u" && continue
       in_grace "$u" && continue
-      log_line "service $u not responding — starting it"
+      log_line "service $u not responding - starting it"
       start_service "$u"
     done
     sleep "$INTERVAL"
@@ -231,7 +247,7 @@ supervisor_loop() {
 }
 
 cmd_start() {
-  # `start prod` switches the mode permanently — later invocations (status,
+  # `start prod` switches the mode permanently - later invocations (status,
   # restart) will see the same thing that's actually running.
   if [ "${1:-}" = "prod" ] || [ "${1:-}" = "dev" ]; then
     MODE="$1"
@@ -276,14 +292,14 @@ cmd_stop() {
 
 # Restart with no arguments ALSO covers the supervisor.
 #
-# The supervisor is a long-running bash process — once started it won't reload
+# The supervisor is a long-running bash process - once started it won't reload
 # changes to this file. Reloading only the services after a code update thus left
 # the old supervision logic running against new services. That cost an hour of
 # hunting: after enabling TLS the supervisor kept checking the server's health
 # over http, judged it dead and restarted it every ten seconds, which from the
 # outside looked like random connection drops.
 #
-# With a service name (`restart server`) only the reload happens — that's about
+# With a service name (`restart server`) only the reload happens - that's about
 # one service, not a farm update.
 cmd_restart() {
   if [ $# -eq 0 ]; then
@@ -323,7 +339,7 @@ cmd_status() {
   echo "restarts: tail $LOGS/nadzorca.log"
 }
 
-# Exit 0 only if every service of this machine answers /healthz — for ops/deploy.sh.
+# Exit 0 only if every service of this machine answers /healthz - for ops/deploy.sh.
 cmd_health() {
   local bad=0
   for u in "${SERVICES[@]}"; do
@@ -347,7 +363,7 @@ case "${1:-}" in
     echo "  start [dev|prod]  brings services up and watches them"
     echo "                    prod: built artifact, interface from the server (no Vite)"
     echo "  status   process and health state"
-    echo "  stop     stops everything — do this before working with 'pnpm dev'"
+    echo "  stop     stops everything - do this before working with 'pnpm dev'"
     exit 1
     ;;
 esac

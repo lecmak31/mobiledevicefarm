@@ -145,6 +145,12 @@ export function startCertHelper(options: CertHelperOptions) {
     res.end();
   });
 
+  // The certificate page is an extra: a busy port (e.g. the previous server still
+  // shutting down) must not take the farm API down with it.
+  server.on('error', (err) => {
+    options.log.warn({ port: options.port, err: err.message }, 'Certificate page did not start');
+  });
+
   server.listen(options.port, () => {
     options.log.info(
       { port: options.port },

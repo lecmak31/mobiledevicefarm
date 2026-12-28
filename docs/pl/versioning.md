@@ -126,15 +126,38 @@ sprawdzenie zdrowia i automatyczny powrót, `rollback.sh` działa tak samo.
   telefonie (hash po „@"). Bez `--devtools` paczka bierze frontendy, które już
   leżą w `packages/provider/vendor/devtools-frontend/`.
 
-**Pierwsza instalacja / skok ze starej wersji bez `deploy.sh`** (np. z 0.4.x):
-zatrzymaj farmę jej własnym `./ops/farm.sh stop`, zrób kopię bazy (`pg_dump`),
-odłóż stary katalog, rozpakuj paczkę **pod tę samą ścieżką** (w `.env` są ścieżki
-bezwzględne), przenieś ze starego katalogu `.env`, `var/`, `selfIdentity.plist`
-i `docker-compose.yml` (nazwa bazy), przebuduj pomocniki iOS
-(`for f in packages/provider-ios/native/*/build.sh; do bash "$f"; done`) i uruchom
-`MDF_SERVICES="server provider provider-ios" ./ops/farm.sh start prod`. Bez
-`./ops/install.sh` - ten robi `pnpm install`. Powrót: zatrzymaj nową, zamień
-katalogi z powrotem, uruchom starą.
+**Pierwsza instalacja / skok ze starej wersji bez `deploy.sh`** (np. z 0.4.x).
+Bez `./ops/install.sh` - ten robi `pnpm install`. `FARM` to katalog farmy:
+
+```bash
+FARM=~/mobiledevicefarm
+cd "$FARM" && ./ops/farm.sh stop                       # starym skryptem; kontenery zostają
+docker exec mdf-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' > ~/mdf-backup.sql
+cd .. && mv "$FARM" "$FARM-old"                        # odłóż stary katalog
+tar -xzf mdf-<tag>-offline-darwin-arm64.tar.gz         # pod TĄ SAMĄ ścieżką (.env ma ścieżki bezwzględne)
+OLD="$FARM-old"
+cp "$OLD/.env" "$OLD/docker-compose.yml" "$FARM/"      # docker-compose.yml: nazwa bazy i wolumenu
+cp -Rp "$OLD/var" "$FARM/"                             # var/tls - certyfikaty HTTPS
+[ -d "$OLD/packages/provider/var" ] && cp -Rp "$OLD/packages/provider/var" "$FARM/packages/provider/"
+[ -d "$OLD/packages/provider-ios/var" ] && cp -Rp "$OLD/packages/provider-ios/var" "$FARM/packages/provider-ios/"
+[ -f "$OLD/packages/provider-ios/selfIdentity.plist" ] && cp "$OLD/packages/provider-ios/selfIdentity.plist" "$FARM/packages/provider-ios/"
+cd "$FARM"
+(cd packages/server && set -a && . ../../.env && set +a && ./node_modules/.bin/tsx src/db/migrate.ts)
+for f in packages/provider-ios/native/*/build.sh; do bash "$f"; done   # tylko z iPhone'ami
+MDF_SERVICES="server provider" ./ops/farm.sh start prod                # + provider-ios, jeśli są iPhone'y
+```
+
+- **Migracje są obowiązkowe** - serwer nie migruje sam przy starcie (robią to
+  `install.sh` i `deploy.sh`). Bez nich logowanie kończy się 500 (`Failed query …
+  from "users"`), bo kod pyta o kolumny, których stara baza nie ma.
+- **`provider-ios` tylko z iPhone'ami** - potrzebuje go-ios (`ios` w `PATH`)
+  i `WDA_TEAM` w `.env`. Lista usług zapisuje się na stałe.
+- **`Permission denied` na `~/Library/Application Support/mdf`** - stara farma
+  była kiedyś uruchomiona przez `sudo`; `sudo chown -R "$USER":staff
+  ~/Library/Application\ Support/mdf ~/Library/Logs/mdf`.
+
+Powrót: zatrzymaj nową, zamień katalogi z powrotem, uruchom starą (migracje tylko
+dodają kolumny - stara wersja je pomija).
 
 ## Migracje „najpierw dodaj, usuń później”
 

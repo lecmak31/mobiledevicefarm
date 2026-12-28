@@ -335,7 +335,10 @@ async function ensureTunnel(): Promise<void> {
     await new Promise((r) => setTimeout(r, 1000));
   }
   log.info('starting the go-ios userspace tunnel');
-  spawn('ios', ['tunnel', 'start', '--userspace'], { stdio: 'ignore', env: GOIOS_ENV });
+  // An unhandled 'error' (e.g. go-ios not installed: spawn ENOENT) kills the
+  // whole provider; log it and let the next check retry.
+  spawn('ios', ['tunnel', 'start', '--userspace'], { stdio: 'ignore', env: GOIOS_ENV })
+    .on('error', (err) => log.error({ err: err.message }, 'go-ios tunnel failed to start (is `ios` on PATH?)'));
   await new Promise((r) => setTimeout(r, 4000));
 }
 
@@ -369,7 +372,8 @@ async function ensureForward(udid: string): Promise<void> {
   if (await isPortBusy(p.fastInput)) return;
   spawn('iproxy', [`${p.wda}:8100`, `${p.fastInput}:8300`, `${p.mjpeg}:9100`, '-u', udid], {
     stdio: 'ignore', detached: true,
-  }).unref();
+  }).on('error', (err) => log.error({ udid, err: err.message }, 'iproxy failed to start (is libimobiledevice installed?)'))
+    .unref();
   await new Promise((r) => setTimeout(r, 1500));
 }
 
@@ -618,6 +622,10 @@ function ensureSyslog(udid: string) {
     if (s.buffer.length > 3000) s.buffer.splice(0, s.buffer.length - 2000); // bounded buffer
   });
   proc.on('exit', () => { if (syslogs.get(udid) === s) syslogs.delete(udid); });
+  proc.on('error', (err) => {
+    log.error({ udid, err: err.message }, 'ios syslog failed to start');
+    if (syslogs.get(udid) === s) syslogs.delete(udid);
+  });
   syslogs.set(udid, s);
   return s;
 }
@@ -844,6 +852,7 @@ const api = http.createServer(async (req, res) => {
         '-y', '-f', 'mjpeg', '-i', `http://127.0.0.1:${p.mjpeg}/`,
         '-t', String(config.RECORD_MAX_SEC), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path,
       ], { stdio: ['ignore', 'ignore', 'ignore'] });
+      proc.on('error', (err) => log.error({ udid: u, err: err.message }, 'ffmpeg failed to start (recording)'));
       recordings.set(u, { proc, path: path });
     }
     res.writeHead(200, { 'Content-Type': 'application/json' });

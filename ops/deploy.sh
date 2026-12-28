@@ -102,7 +102,9 @@ BACKUP="$("$MAIN/ops/backup-db.sh" "before-$TAG")"
 echo "  $BACKUP"
 
 say "Database migrations"
-(cd "$REL" && pnpm --filter @mdf/server db:migrate)
+# tsx straight from node_modules (what `pnpm db:migrate` runs): an offline farm
+# may have no pnpm. The server reads .env itself (loadEnv).
+(cd "$REL/packages/server" && ./node_modules/.bin/tsx src/db/migrate.ts)
 
 # First switch to releases: artifacts written by the in-place farm move to shared data.
 if [ "$PREV" = "$MAIN" ] && [ -d "$MAIN/packages/provider/var" ] && [ ! -L "$MAIN/packages/provider/var" ]; then

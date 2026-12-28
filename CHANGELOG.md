@@ -40,6 +40,13 @@ together.
   the phone's exact version isn't there.
 - Deploy's health check reads the server port from `.env` instead of assuming
   28001, so a farm on another port deploys too.
+- `farm.sh stop` waits for every port of a service (the server's certificate
+  page too), so a quick `start` no longer dies on `EADDRINUSE :28099`; a busy
+  certificate port no longer takes the server down either.
+- The iOS provider no longer crashes when go-ios, iproxy or ffmpeg is missing -
+  it logs the error and keeps running.
+- The first jump from an old version without `deploy.sh` is documented step by
+  step, including the database migrations and the `var/` certificates.
 
 ## v0.7.2 - 2026-11-13
 
