@@ -30,6 +30,7 @@ import { httpRequestsTotal, httpRequestDuration } from './telemetry/metrics.js';
 import { auditHook } from './middleware/audit.js';
 import { startDeviceSubscriber } from './messaging/device-subscriber.js';
 import { registerOpenApi } from './docs/openapi.js';
+import { isDeviceSerial } from './provider-url.js';
 
 /**
  * Loads the certificate if the farm is to run over https.
@@ -163,6 +164,16 @@ export async function buildApp() {
     async (api) => {
       // Audit hook for all mutating requests under /api/v1
       api.addHook('onResponse', auditHook);
+
+      // A device serial in the path goes on into requests to the provider APIs,
+      // which trust the server; one that could change their path stops here,
+      // before any permission check or handler (see provider-url.ts).
+      api.addHook('preValidation', async (request, reply) => {
+        const serial = (request.params as { serial?: unknown } | undefined)?.serial;
+        if (serial !== undefined && !isDeviceSerial(serial)) {
+          return reply.status(400).send({ error: 'Invalid device serial', code: 'invalid_serial' });
+        }
+      });
 
       await api.register(deviceRoutes, { prefix: '/devices' });
       await api.register(iosRoutes, { prefix: '/ios' });

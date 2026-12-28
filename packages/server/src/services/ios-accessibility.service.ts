@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { providerBaseFor } from '../messaging/device-subscriber.js';
 import { env } from '../config/env.js';
+import { deviceUrl } from '../provider-url.js';
 
 const stateSchema = z.object({ voiceOver: z.boolean(), changed: z.boolean().optional() });
 export const iosAccessibilityChange = z.object({ voiceOver: z.boolean() }).strict();
 
 export async function iosAccessibility(serial: string, change?: { voiceOver: boolean }) {
-  const res = await fetch(`${providerBaseFor(serial)}/devices/${serial}/accessibility`, {
+  const res = await fetch(`${deviceUrl(providerBaseFor(serial), serial)}/accessibility`, {
     ...(change ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change) } : {}),
     signal: AbortSignal.timeout(22_000),
   });

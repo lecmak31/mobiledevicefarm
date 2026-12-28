@@ -36,6 +36,7 @@ import {
   startActionCapture,
   finishActionCapture,
 } from '../services/artifact.service.js';
+import { deviceUrl } from '../provider-url.js';
 
 /**
  * How far ahead to show upcoming bookings. Three hours covers planning for the
@@ -827,7 +828,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       // Disable remote debug if active
       try {
         await fetch(
-          `${env.PROVIDER_API_URL}/devices/${request.params.serial}/remote-debug/disable`,
+          `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/remote-debug/disable`,
           { method: 'POST', signal: AbortSignal.timeout(5000) }
         );
       } catch {}
@@ -960,7 +961,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/shell`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/shell`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -985,7 +986,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       const lines = query.lines ?? '100';
 
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/logcat?lines=${lines}`
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/logcat?lines=${lines}`
       );
 
       if (!res.ok) {
@@ -1002,7 +1003,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:view') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/screenshot`
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/screenshot`
       );
 
       if (!res.ok) {
@@ -1027,7 +1028,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/install`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/install`,
         {
           method: 'POST',
           headers: { 'Content-Type': contentType },
@@ -1060,7 +1061,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/input`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/input`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1077,7 +1078,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/keyevent`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/keyevent`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1094,7 +1095,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/camera`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/camera`,
         { method: 'POST' }
       );
       return reply.status(res.status).send(await res.json());
@@ -1109,7 +1110,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       const checked = checkOpenUrl((request.body as { url?: unknown } | undefined)?.url);
       if (!checked.ok) return reply.status(400).send(checked.body);
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/open-url`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/open-url`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1130,7 +1131,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.status(403).send({ error: 'Czytnik SMS jest wyłączony', code: 'feature_disabled' });
       }
       const qs = request.query.limit ? `?limit=${encodeURIComponent(request.query.limit)}` : '';
-      const res = await fetch(`${env.PROVIDER_API_URL}/devices/${request.params.serial}/sms${qs}`);
+      const res = await fetch(`${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/sms${qs}`);
       await auditDeviceAction(request, request.params.serial, 'device.sms.read');
       return reply.status(res.status).send(await res.json());
     }
@@ -1142,7 +1143,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/clipboard`
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/clipboard`
       );
       // The fact of the read, without content: the clipboard can carry a
       // password, and the log shouldn't be a second place it sits.
@@ -1157,7 +1158,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/clipboard`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/clipboard`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1173,7 +1174,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     '/:serial/apps',
     { preHandler: requirePermission('device:view') },
     async (request, reply) => {
-      const res = await fetch(`${env.PROVIDER_API_URL}/devices/${request.params.serial}/apps`);
+      const res = await fetch(`${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/apps`);
       return reply.status(res.status).send(await res.json());
     }
   );
@@ -1184,7 +1185,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/launch`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/launch`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }
       );
       return reply.status(res.status).send(await res.json());
@@ -1197,7 +1198,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/uninstall`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/uninstall`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }
       );
       // Uninstalling changes the phone's state for the next person — the
@@ -1214,7 +1215,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     '/:serial/accessibility',
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
-      const res = await fetch(`${env.PROVIDER_API_URL}/devices/${request.params.serial}/accessibility`);
+      const res = await fetch(`${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/accessibility`);
       return reply.status(res.status).send(await res.json());
     }
   );
@@ -1230,7 +1231,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     '/:serial/presentation',
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
-      const res = await fetch(`${env.PROVIDER_API_URL}/devices/${request.params.serial}/presentation`);
+      const res = await fetch(`${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/presentation`);
       return reply.status(res.status).send(await res.json());
     }
   );
@@ -1246,7 +1247,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/a11y-audit`
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/a11y-audit`
       );
       return reply.status(res.status).send(await res.json());
     }
@@ -1263,7 +1264,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/a11y-audit/scale`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/a11y-audit/scale`,
         { method: 'POST' }
       );
       return reply.status(res.status).send(await res.json());
@@ -1276,7 +1277,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/accessibility`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/accessibility`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }
       );
       return reply.status(res.status).send(await res.json());
@@ -1288,7 +1289,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     '/:serial/accessibility/dump',
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
-      const res = await fetch(`${env.PROVIDER_API_URL}/devices/${request.params.serial}/accessibility/dump`);
+      const res = await fetch(`${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/accessibility/dump`);
       return reply.status(res.status).send(await res.json());
     }
   );
@@ -1305,7 +1306,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       const body = { ...(request.body as object), maxDuration: maxMinutes * 60 };
 
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/record/start`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/record/start`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
       );
       return reply.status(res.status).send(await res.json());
@@ -1318,7 +1319,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/record/stop`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/record/stop`,
         { method: 'POST' }
       );
       if (!res.ok) {
@@ -1342,7 +1343,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/rotate`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/rotate`,
         { method: 'POST' }
       );
       return reply.status(res.status).send(await res.json());
@@ -1355,7 +1356,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/screen-power`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/screen-power`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }
       );
       return reply.status(res.status).send(await res.json());
@@ -1368,7 +1369,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/panels`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/panels`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }
       );
       return reply.status(res.status).send(await res.json());
@@ -1381,7 +1382,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/scrcpy-clipboard`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/scrcpy-clipboard`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }
       );
       return reply.status(res.status).send(await res.json());
@@ -1394,7 +1395,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/scrcpy-text`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/scrcpy-text`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }
       );
       return reply.status(res.status).send(await res.json());
@@ -1406,7 +1407,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     '/:serial/info',
     { preHandler: requirePermission('device:view') },
     async (request, reply) => {
-      const res = await fetch(`${env.PROVIDER_API_URL}/devices/${request.params.serial}/info`);
+      const res = await fetch(`${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/info`);
       return reply.status(res.status).send(await res.json());
     }
   );
@@ -1417,7 +1418,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/wifi`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/wifi`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }
       );
       return reply.status(res.status).send(await res.json());
@@ -1430,7 +1431,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/bluetooth`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/bluetooth`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }
       );
       return reply.status(res.status).send(await res.json());
@@ -1444,7 +1445,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const query = request.query as { path?: string };
       const qs = query.path ? `?path=${encodeURIComponent(query.path)}` : '';
-      const res = await fetch(`${env.PROVIDER_API_URL}/devices/${request.params.serial}/files${qs}`);
+      const res = await fetch(`${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/files${qs}`);
       return reply.status(res.status).send(await res.json());
     }
   );
@@ -1457,7 +1458,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       const query = request.query as { path?: string };
       if (!query.path) return reply.status(400).send({ error: 'path is required', code: 'path_required' });
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/files/pull?path=${encodeURIComponent(query.path)}`
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/files/pull?path=${encodeURIComponent(query.path)}`
       );
       if (!res.ok) return reply.status(res.status).send(await res.json());
       const buffer = Buffer.from(await res.arrayBuffer());
@@ -1481,7 +1482,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       const contentType = request.headers['content-type'];
       if (!contentType?.includes('multipart')) return reply.status(400).send({ error: 'Multipart required', code: 'multipart_required' });
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/files/push?path=${encodeURIComponent(query.path)}`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/files/push?path=${encodeURIComponent(query.path)}`,
         { method: 'POST', headers: { 'Content-Type': contentType }, body: request.raw, duplex: 'half' }
       );
       return reply.status(res.status).send(await res.json());
@@ -1494,7 +1495,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/files`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/files`,
         { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }
       );
       return reply.status(res.status).send(await res.json());
@@ -1506,7 +1507,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     '/:serial/forward',
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
-      const res = await fetch(`${env.PROVIDER_API_URL}/devices/${request.params.serial}/forward`);
+      const res = await fetch(`${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/forward`);
       return reply.status(res.status).send(await res.json());
     }
   );
@@ -1517,7 +1518,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/forward`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/forward`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }
       );
       return reply.status(res.status).send(await res.json());
@@ -1530,7 +1531,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/forward`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/forward`,
         { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }
       );
       return reply.status(res.status).send(await res.json());
@@ -1542,7 +1543,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     '/:serial/reverse',
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
-      const res = await fetch(`${env.PROVIDER_API_URL}/devices/${request.params.serial}/reverse`);
+      const res = await fetch(`${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/reverse`);
       return reply.status(res.status).send(await res.json());
     }
   );
@@ -1553,7 +1554,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/reverse`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/reverse`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }
       );
       return reply.status(res.status).send(await res.json());
@@ -1566,7 +1567,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/reverse`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/reverse`,
         { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request.body) }
       );
       return reply.status(res.status).send(await res.json());
@@ -1658,7 +1659,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/remote-debug/enable`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/remote-debug/enable`,
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -1690,7 +1691,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/remote-debug/disable`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/remote-debug/disable`,
         { method: 'POST' }
       );
       if (!res.ok) {
@@ -1717,7 +1718,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/remote-debug/status`
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/remote-debug/status`
       );
       return reply.status(res.status).send(await res.json());
     }
@@ -1729,7 +1730,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/enable`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/inspect/enable`,
         { method: 'POST' }
       );
       return reply.status(res.status).send(await res.json());
@@ -1743,7 +1744,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { x, y } = (request.body ?? {}) as { x?: number; y?: number };
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/at`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/inspect/at`,
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -1760,7 +1761,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/tree`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/inspect/tree`,
         { method: 'POST' }
       );
       return reply.status(res.status).send(await res.json());
@@ -1774,7 +1775,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { path } = (request.body ?? {}) as { path?: number[] };
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/node`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/inspect/node`,
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -1791,7 +1792,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/disable`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/inspect/disable`,
         { method: 'POST' }
       );
       return reply.status(res.status).send(await res.json());
@@ -1829,7 +1830,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${device.serial}/inspect/devtools/prepare`,
+        `${deviceUrl(env.PROVIDER_API_URL, device.serial)}/inspect/devtools/prepare`,
         { method: 'POST' }
       );
       const body = (await res.json()) as {
@@ -1856,7 +1857,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
     { preHandler: requirePermission('device:control') },
     async (request, reply) => {
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/devtools/close`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/inspect/devtools/close`,
         { method: 'POST' }
       );
       return reply.status(res.status).send(await res.json());
@@ -1870,7 +1871,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       { preHandler: requirePermission('device:control') },
       async (request, reply) => {
         const res = await fetch(
-          `${env.PROVIDER_API_URL}/devices/${request.params.serial}/inspect/${sub}`,
+          `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/inspect/${sub}`,
           {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
@@ -1892,7 +1893,7 @@ const deviceRoutes: FastifyPluginAsync = async (fastify) => {
       const mode = raw === 'recovery' || raw === 'bootloader' ? raw : undefined;
 
       const res = await fetch(
-        `${env.PROVIDER_API_URL}/devices/${request.params.serial}/reboot`,
+        `${deviceUrl(env.PROVIDER_API_URL, request.params.serial)}/reboot`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

@@ -9,6 +9,13 @@ together.
 
 ## Unreleased
 
+- **Security:** a device serial from the request path can no longer steer the
+  server's requests to the provider APIs (an encoded `../` used to reach other
+  provider routes). Serials are checked on the way in (400 `invalid_serial`) and
+  encoded in every provider URL; the provider API checks serials and session ids
+  itself too. The last adb calls that went through a shell now pass arguments
+  directly, and a crafted ADB key can no longer make the key parser backtrack
+  for seconds.
 - **Security:** the Android provider no longer passes user- or phone-supplied
   values through a shell. Removing a port forward/reverse, pulling/pushing files
   and opening DevTools ran `adb` via `/bin/sh`, so a crafted spec, file path or a

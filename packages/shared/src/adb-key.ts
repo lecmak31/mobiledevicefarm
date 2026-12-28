@@ -13,9 +13,15 @@ import crypto from 'node:crypto';
  * not OpenSSH), optionally with a "user@host" comment after a space.
  */
 
-/** The same pattern adbkit uses when parsing a key. */
+const MAX_KEY_LENGTH = 8192;
+
+/**
+ * The pattern adbkit uses when parsing a key, minus its trailing `\s*`: it runs
+ * on trimmed input, and `.*` followed by `\s*` backtracks quadratically on a
+ * long run of spaces.
+ */
 const ADB_PUBKEY_RE =
-  /^((?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?)\0?( .*|)\s*$/;
+  /^((?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?)\0?( .*|)$/;
 
 export interface ParsedAdbKey {
   /** Normalized key: base64 only, without the comment or whitespace. */
@@ -47,6 +53,11 @@ export function parseAdbPublicKey(raw: string): ParsedAdbKey {
   const trimmed = raw.trim();
   if (!trimmed) {
     throw new InvalidAdbKeyError('Key is empty');
+  }
+  // A real adbkey.pub is ~700 characters plus a short comment. The cap keeps a
+  // pasted megabyte from ever reaching the regex.
+  if (trimmed.length > MAX_KEY_LENGTH) {
+    throw new InvalidAdbKeyError('Key is too long');
   }
 
   const match = ADB_PUBKEY_RE.exec(trimmed);

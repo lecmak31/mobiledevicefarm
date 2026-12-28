@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { captureIosAppBaseline, captureIosCrashBaseline } from '../services/ios-cleanup.service.js';
 import { teardownDevice } from '../services/session-teardown.service.js';
 import { iosAccessibility, iosAccessibilityChange } from '../services/ios-accessibility.service.js';
+import { deviceUrl } from '../provider-url.js';
 
 /**
  * iOS device control — a separate, independent module.
@@ -82,7 +83,7 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
 
   /** Forward a command to the iOS provider for the given device. */
   async function toProvider(serial: string, path: string, body: unknown) {
-    const res = await fetch(`${providerBaseFor(serial)}/devices/${serial}${path}`, {
+    const res = await fetch(`${deviceUrl(providerBaseFor(serial), serial)}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body ?? {}),
@@ -269,7 +270,7 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
     return reply.status(r.status).send(r.body);
   });
   fastify.post<{ Params: { serial: string } }>('/:serial/record/stop', controlSession, async (request, reply) => {
-    const res = await fetch(`${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/record/stop`, { method: 'POST' });
+    const res = await fetch(`${deviceUrl(providerBaseFor(request.params.serial), request.params.serial)}/record/stop`, { method: 'POST' });
     if (!res.ok) return reply.status(res.status).send(await res.json().catch(() => ({ error: 'record_stop_failed', code: 'record_stop_failed' })));
     return reply
       .type('video/mp4')
@@ -283,7 +284,7 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Params: { serial: string } }>('/:serial/screenshot', control, async (request, reply) => {
     const dev = await device(request.params.serial);
     if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
-    const res = await fetch(`${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/screenshot`);
+    const res = await fetch(`${deviceUrl(providerBaseFor(request.params.serial), request.params.serial)}/screenshot`);
     if (!res.ok) return reply.status(res.status).send({ error: 'screenshot_failed', code: 'screenshot_failed' });
     return reply.type('image/png').send(Buffer.from(await res.arrayBuffer()));
   });
@@ -292,14 +293,14 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
     if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
     const qs = new URLSearchParams();
     if (request.query.after) qs.set('after', request.query.after);
-    const res = await fetch(`${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/syslog/tail?${qs}`);
+    const res = await fetch(`${deviceUrl(providerBaseFor(request.params.serial), request.params.serial)}/syslog/tail?${qs}`);
     const text = await res.text();
     return reply.status(res.status).send(text ? JSON.parse(text) : {});
   });
   fastify.get<{ Params: { serial: string } }>('/:serial/source', control, async (request, reply) => {
     const dev = await device(request.params.serial);
     if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
-    const res = await fetch(`${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/source`);
+    const res = await fetch(`${deviceUrl(providerBaseFor(request.params.serial), request.params.serial)}/source`);
     const text = await res.text();
     return reply.status(res.status).send(text ? JSON.parse(text) : {});
   });
@@ -307,7 +308,7 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Params: { serial: string } }>('/:serial/a11y-audit', control, async (request, reply) => {
     const dev = await device(request.params.serial);
     if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
-    const res = await fetch(`${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/a11y-audit`, {
+    const res = await fetch(`${deviceUrl(providerBaseFor(request.params.serial), request.params.serial)}/a11y-audit`, {
       // Above the provider's 30 s WDA limit, so its own error message gets through.
       signal: AbortSignal.timeout(40_000),
     });
@@ -318,7 +319,7 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
     const dev = await device(request.params.serial);
     if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
     try {
-      const res = await fetch(`${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/info`, {
+      const res = await fetch(`${deviceUrl(providerBaseFor(request.params.serial), request.params.serial)}/info`, {
         signal: AbortSignal.timeout(12_000),
       });
       const text = await res.text();
@@ -338,7 +339,7 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get<{ Params: { serial: string } }>('/:serial/apps', control, async (request, reply) => {
     const dev = await device(request.params.serial);
     if (!dev) return reply.status(404).send({ error: 'Device not found', code: 'device_not_found' });
-    const res = await fetch(`${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/apps`);
+    const res = await fetch(`${deviceUrl(providerBaseFor(request.params.serial), request.params.serial)}/apps`);
     const text = await res.text();
     return reply.status(res.status).send(text ? JSON.parse(text) : {});
   });
@@ -358,7 +359,7 @@ const iosRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const name = encodeURIComponent(request.query.name ?? 'app.ipa');
       const res = await fetch(
-        `${providerBaseFor(request.params.serial)}/devices/${request.params.serial}/install?name=${name}`,
+        `${deviceUrl(providerBaseFor(request.params.serial), request.params.serial)}/install?name=${name}`,
         { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: request.raw, duplex: 'half' },
       );
       const text = await res.text();

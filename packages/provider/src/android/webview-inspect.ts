@@ -1,6 +1,5 @@
 import net from 'node:net';
 import { adb, isSafeSocketName } from './adb-args.js';
-import { execSync } from 'node:child_process';
 import WebSocket from 'ws';
 import pino from 'pino';
 import { executeShell } from './shell.js';
@@ -528,7 +527,7 @@ interface CdpTarget {
 
 function removeForward(serial: string, port: number): void {
   try {
-    execSync(`adb -s ${serial} forward --remove tcp:${port}`, { stdio: 'pipe' });
+    adb(serial, 'forward', '--remove', `tcp:${port}`);
   } catch {
     /* already gone */
   }
@@ -558,7 +557,7 @@ export function sweepDevtoolsForwards(serial: string): void {
   if (link) keep.add(link.port);
   let list = '';
   try {
-    list = execSync(`adb -s ${serial} forward --list`, { stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+    list = adb(serial, 'forward', '--list').toString();
   } catch {
     return;
   }
@@ -891,7 +890,7 @@ export async function disableInspect(serial: string): Promise<void> {
     /* ignore */
   }
   try {
-    execSync(`adb -s ${serial} forward --remove tcp:${session.port}`, { stdio: 'pipe' });
+    adb(serial, 'forward', '--remove', `tcp:${session.port}`);
   } catch {
     /* already gone */
   }

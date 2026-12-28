@@ -2,11 +2,12 @@ import { providerBaseFor } from '../messaging/device-subscriber.js';
 import { env } from '../config/env.js';
 import { getSetting } from './settings.service.js';
 import type { CleanupReport } from './cleanup.service.js';
+import { deviceUrl } from '../provider-url.js';
 
 const TIMEOUT = 30_000;
 
 export async function iosProviderPost(serial: string, path: string, body: unknown = {}) {
-  return fetch(`${providerBaseFor(serial)}/devices/${serial}${path}`, {
+  return fetch(`${deviceUrl(providerBaseFor(serial), serial)}${path}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT),
   });
@@ -16,7 +17,7 @@ export async function iosProviderPost(serial: string, path: string, body: unknow
 export async function captureIosAppBaseline(serial: string): Promise<string[] | null> {
   if (!env.DEVICE_CLEANUP_ENABLED) return null;
   try {
-    const res = await fetch(`${providerBaseFor(serial)}/devices/${serial}/apps`, {
+    const res = await fetch(`${deviceUrl(providerBaseFor(serial), serial)}/apps`, {
       signal: AbortSignal.timeout(TIMEOUT),
     });
     if (!res.ok) return null;
@@ -33,7 +34,7 @@ export async function captureIosAppBaseline(serial: string): Promise<string[] | 
 export async function captureIosCrashBaseline(serial: string): Promise<string[] | null> {
   if (!(await getSetting('artifacts.crash.enabled').catch(() => true))) return null;
   try {
-    const res = await fetch(`${providerBaseFor(serial)}/devices/${serial}/crash/list`, {
+    const res = await fetch(`${deviceUrl(providerBaseFor(serial), serial)}/crash/list`, {
       signal: AbortSignal.timeout(TIMEOUT),
     });
     if (!res.ok) return null;

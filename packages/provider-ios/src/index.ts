@@ -2,7 +2,7 @@ import http from 'node:http';
 import net from 'node:net';
 import fs from 'node:fs';
 import os from 'node:os';
-import { execFile, spawn, execSync, type ChildProcess } from 'node:child_process';
+import { execFile, execFileSync, spawn, execSync, type ChildProcess } from 'node:child_process';
 import { promisify } from 'node:util';
 import { Redis } from 'ioredis';
 import pino from 'pino';
@@ -417,7 +417,7 @@ async function restartWda(udid: string): Promise<void> {
     }
     log.warn({ udid, installed }, installed ? 'WDA unhealthy — restart' : 'WDA not installed — installing (zero-touch)');
     wdaProcesses.get(udid)?.kill();
-    try { execSync(`pkill -f "id=${udid}"`); } catch {}
+    try { execFileSync('pkill', ['-f', `id=${udid}`], { stdio: 'pipe' }); } catch {}
     clients.delete(udid);
     sizes.delete(udid);
     mjpegConfigured.delete(udid); // new WDA process → configure MJPEG again

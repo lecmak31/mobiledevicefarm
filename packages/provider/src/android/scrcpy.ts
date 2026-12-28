@@ -1,6 +1,7 @@
 import path from 'node:path';
 import net from 'node:net';
 import { execSync as nodeExecSync } from 'node:child_process';
+import { adb } from './adb-args.js';
 import pino from 'pino';
 import type { DeviceTracker } from '../tracker.js';
 
@@ -115,7 +116,6 @@ async function runOnce(
   serial: string,
   options: ScrcpyOptions = {}
 ): Promise<ScrcpySession> {
-  const { execSync } = await import('node:child_process');
   const fs = await import('node:fs');
 
   const maxSize = options.maxSize ?? 800;
@@ -129,13 +129,13 @@ async function runOnce(
   if (!fs.existsSync(SCRCPY_JAR_LOCAL)) {
     throw new Error(`scrcpy-server.jar not found at ${SCRCPY_JAR_LOCAL}`);
   }
-  execSync(`adb -s ${serial} push "${SCRCPY_JAR_LOCAL}" ${SCRCPY_SERVER_PATH}`, { stdio: 'pipe' });
+  adb(serial, 'push', SCRCPY_JAR_LOCAL, SCRCPY_SERVER_PATH);
   logger.debug({ serial }, 'scrcpy-server.jar pushed');
 
   // 2. Forward local port via adb CLI
   const scid = Math.floor(Math.random() * 0x7FFFFFFF).toString(16);
   const localPort = await findFreePort();
-  execSync(`adb -s ${serial} forward tcp:${localPort} localabstract:scrcpy_${scid}`, { stdio: 'pipe' });
+  adb(serial, 'forward', `tcp:${localPort}`, `localabstract:scrcpy_${scid}`);
   logger.debug({ serial, localPort, scid }, 'Port forwarded');
 
 
@@ -201,12 +201,12 @@ async function runOnce(
       // The process may already be gone.
     }
     try {
-      execSync(`adb -s ${serial} shell pkill -f scrcpy`, { stdio: 'pipe' });
+      adb(serial, 'shell', 'pkill', '-f', 'scrcpy');
     } catch {
       // No process on the phone is the desired state, not an error.
     }
     try {
-      execSync(`adb -s ${serial} forward --remove tcp:${localPort}`, { stdio: 'pipe' });
+      adb(serial, 'forward', '--remove', `tcp:${localPort}`);
     } catch {
       // The forward may not have existed.
     }
@@ -633,7 +633,7 @@ export function removeStaleForwards(serial: string): number {
 
     for (const [, local] of ours) {
       try {
-        nodeExecSync(`adb -s ${serial} forward --remove ${local}`, { stdio: 'pipe' });
+        adb(serial, 'forward', '--remove', local);
       } catch {
         // It may have vanished in the meantime.
       }

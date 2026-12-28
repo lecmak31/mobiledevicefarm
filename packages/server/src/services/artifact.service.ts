@@ -4,6 +4,7 @@ import { sessionArtifacts, deviceSessions, devices, users } from '../db/schema.j
 import { env } from '../config/env.js';
 import { getSetting } from './settings.service.js';
 import { providerBaseFor } from '../messaging/device-subscriber.js';
+import { deviceUrl } from '../provider-url.js';
 
 /**
  * Session artifacts — logcat for now.
@@ -28,7 +29,7 @@ export async function startLogcatCapture(
   if (!(await getSetting('artifacts.logcat.enabled'))) return;
 
   try {
-    await fetch(`${env.PROVIDER_API_URL}/devices/${serial}/logcat-capture/start`, {
+    await fetch(`${deviceUrl(env.PROVIDER_API_URL, serial)}/logcat-capture/start`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ sessionId }),
@@ -55,7 +56,7 @@ export async function finishLogcatCapture(
 
   try {
     const res = await fetch(
-      `${env.PROVIDER_API_URL}/devices/${serial}/logcat-capture/stop`,
+      `${deviceUrl(env.PROVIDER_API_URL, serial)}/logcat-capture/stop`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -114,7 +115,7 @@ export async function finishIosCrashCapture(
   if (!Array.isArray(baseline)) return; // without a snapshot we don't know what's new
 
   try {
-    const res = await fetch(`${providerBaseFor(serial)}/devices/${serial}/crash/collect`, {
+    const res = await fetch(`${deviceUrl(providerBaseFor(serial), serial)}/crash/collect`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ sessionId, baseline }),
@@ -154,7 +155,7 @@ export async function startActionCapture(
   try {
     // providerBaseFor routes to the right provider (iOS/Android); for Android
     // it returns env.PROVIDER_API_URL anyway — backward compatible.
-    await fetch(`${providerBaseFor(serial)}/devices/${serial}/recording/start`, {
+    await fetch(`${deviceUrl(providerBaseFor(serial), serial)}/recording/start`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ sessionId, redact }),
@@ -180,7 +181,7 @@ export async function finishActionCapture(
 
   try {
     const res = await fetch(
-      `${providerBaseFor(serial)}/devices/${serial}/recording/stop`,
+      `${deviceUrl(providerBaseFor(serial), serial)}/recording/stop`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },

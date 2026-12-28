@@ -76,6 +76,7 @@ import {
   daemonOwned,
   daemonKept,
 } from './recording/dump-daemon.js';
+import { isDeviceSerial, isSessionId } from '@mdf/shared';
 
 const logger = pino({ level: 'info' });
 
@@ -97,6 +98,20 @@ export async function startProviderApi(options: ProviderApiOptions) {
 
   await app.register(multipart, {
     limits: { fileSize: 500 * 1024 * 1024 }, // 500MB max APK
+  });
+
+  // Identifiers that name files and adb targets must look like what they claim
+  // to be before anything uses them - the server checks too, this API does not
+  // rely on it (see @mdf/shared device-ids).
+  app.addHook('preValidation', async (request, reply) => {
+    const serial = (request.params as { serial?: unknown } | undefined)?.serial;
+    if (serial !== undefined && !isDeviceSerial(serial)) {
+      return reply.status(400).send({ error: 'Invalid device serial', code: 'invalid_serial' });
+    }
+    const body = request.body as { sessionId?: unknown } | undefined;
+    if (body && typeof body === 'object' && body.sessionId !== undefined && !isSessionId(body.sessionId)) {
+      return reply.status(400).send({ error: 'Invalid session id', code: 'invalid_session_id' });
+    }
   });
 
   // Check device exists and is connected

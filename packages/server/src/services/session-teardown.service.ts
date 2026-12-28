@@ -10,6 +10,7 @@ import {
   restoreAccessibility,
   type CleanupReport,
 } from './cleanup.service.js';
+import { deviceUrl } from '../provider-url.js';
 
 /**
  * Disconnects stream viewers on the provider.
@@ -22,7 +23,7 @@ import {
  */
 export async function disconnectViewers(serial: string): Promise<void> {
   try {
-    await fetch(`${env.PROVIDER_API_URL}/devices/${serial}/stream/disconnect`, {
+    await fetch(`${deviceUrl(env.PROVIDER_API_URL, serial)}/stream/disconnect`, {
       method: 'POST',
       signal: AbortSignal.timeout(5000),
     });
@@ -40,7 +41,7 @@ export async function disconnectViewers(serial: string): Promise<void> {
  */
 export async function stopRemoteDebug(serial: string): Promise<void> {
   try {
-    await fetch(`${env.PROVIDER_API_URL}/devices/${serial}/remote-debug/disable`, {
+    await fetch(`${deviceUrl(env.PROVIDER_API_URL, serial)}/remote-debug/disable`, {
       method: 'POST',
       signal: AbortSignal.timeout(5000),
     });
@@ -56,12 +57,12 @@ export async function stopRemoteDebug(serial: string): Promise<void> {
  */
 export async function stopInspect(serial: string): Promise<void> {
   try {
-    await fetch(`${env.PROVIDER_API_URL}/devices/${serial}/inspect/disable`, {
+    await fetch(`${deviceUrl(env.PROVIDER_API_URL, serial)}/inspect/disable`, {
       method: 'POST',
       signal: AbortSignal.timeout(5000),
     });
     // Full DevTools too: the next holder must not inherit an open JS console.
-    await fetch(`${env.PROVIDER_API_URL}/devices/${serial}/inspect/devtools/close`, {
+    await fetch(`${deviceUrl(env.PROVIDER_API_URL, serial)}/inspect/devtools/close`, {
       method: 'POST',
       signal: AbortSignal.timeout(5000),
     });

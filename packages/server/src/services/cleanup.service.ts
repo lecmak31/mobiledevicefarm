@@ -1,5 +1,6 @@
 import { getSetting } from './settings.service.js';
 import { env } from '../config/env.js';
+import { deviceUrl } from '../provider-url.js';
 
 /**
  * Device cleanup between sessions.
@@ -39,7 +40,7 @@ export async function capturePackageBaseline(
 
   try {
     const res = await fetch(
-      `${env.PROVIDER_API_URL}/devices/${serial}/packages`,
+      `${deviceUrl(env.PROVIDER_API_URL, serial)}/packages`,
       { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }
     );
     if (!res.ok) return null;
@@ -81,7 +82,7 @@ export async function runDeviceCleanup(
 
   try {
     const res = await fetch(
-      `${env.PROVIDER_API_URL}/devices/${serial}/cleanup`,
+      `${deviceUrl(env.PROVIDER_API_URL, serial)}/cleanup`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -220,7 +221,7 @@ export async function captureAccessibilityBaseline(
 
   try {
     const res = await fetch(
-      `${env.PROVIDER_API_URL}/devices/${serial}/accessibility`,
+      `${deviceUrl(env.PROVIDER_API_URL, serial)}/accessibility`,
       { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }
     );
     if (!res.ok) return null;
@@ -253,7 +254,7 @@ export async function restoreAccessibility(
     const changed = Object.keys(diff);
     if (changed.length === 0) return [];
 
-    await fetch(`${env.PROVIDER_API_URL}/devices/${serial}/accessibility`, {
+    await fetch(`${deviceUrl(env.PROVIDER_API_URL, serial)}/accessibility`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(diff),
