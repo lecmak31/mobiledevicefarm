@@ -44,7 +44,12 @@ import { listThirdPartyPackages, cleanupDevice } from './android/cleanup.js';
 import { readPresentation, forgetPresentation } from './android/screen-presentation.js';
 import { collectHealth } from './android/health.js';
 import { audit, decodePng, parseTree, auditDiff } from './android/a11y-audit.js';
-import { maxRecordingSeconds, recordingSize } from './android/screen-record.js';
+import {
+  maxRecordingSeconds,
+  recordingSize,
+  showTouchesOnCommand,
+  showTouchesRestoreCommand,
+} from './android/screen-record.js';
 import {
   QUERY_SERVICES_CMD,
   QUERY_TTS_CMD,
@@ -489,6 +494,10 @@ export async function startProviderApi(options: ProviderApiOptions) {
           .status(400)
           .send({ error: 'baseline must be a list of packages or null' });
       }
+
+      // A recording cut off by the end of the session (or a provider restart)
+      // must not leave the taps on for the next person.
+      await executeShell(tracker, request.params.serial, showTouchesRestoreCommand()).catch(() => undefined);
 
       const report = await cleanupDevice(
         tracker,
@@ -1537,8 +1546,8 @@ export async function startProviderApi(options: ProviderApiOptions) {
     '/devices/:serial/record/start',
     async (request, reply) => {
       const serial = request.params.serial;
-      const { maxDuration, resolution } =
-        (request.body as { maxDuration?: number; resolution?: string }) || {};
+      const { maxDuration, resolution, showTouches } =
+        (request.body as { maxDuration?: number; resolution?: string; showTouches?: boolean }) || {};
 
       // The limit is the smaller of two values: what the phone allows and what
       // the farm set. Exceeding the first ends in an error and no file, so we clamp
@@ -1553,9 +1562,24 @@ export async function startProviderApi(options: ProviderApiOptions) {
       const { spawn } = await import('node:child_process');
       const filePath = `/data/local/tmp/mdf-record-${Date.now()}.mp4`;
       const argSize = size ? `--size ${size} ` : '';
+      // Taps drawn by Android itself, so they end up in the clip (see
+      // `showTouchesOnCommand`). Off only on request; a failure here costs the
+      // dots, not the recording.
+      const touches = showTouches !== false;
+      if (touches) {
+        await executeShell(tracker, serial, showTouchesOnCommand()).catch((err) =>
+          logger.warn({ err, serial }, 'Could not turn on show_touches for the recording')
+        );
+      }
       const proc = spawn('adb', ['-s', serial, 'shell', `screenrecord ${argSize}--bit-rate 1500000 --time-limit ${duration} ${filePath}`], {
         stdio: 'ignore',
       });
+      // Also when `screenrecord` hits its time limit with nobody pressing stop.
+      if (touches) {
+        proc.on('exit', () => {
+          executeShell(tracker, serial, showTouchesRestoreCommand()).catch(() => undefined);
+        });
+      }
       // Store recording state
       const worker = workers.get(serial);
       if (worker) {
@@ -1568,6 +1592,7 @@ export async function startProviderApi(options: ProviderApiOptions) {
         maxDuration: duration,
         deviceMax,
         resolution: size ?? 'native',
+        showTouches: touches,
       });
     }
   );
@@ -1591,6 +1616,7 @@ export async function startProviderApi(options: ProviderApiOptions) {
         // Wait for file to finalize
         await new Promise(r => setTimeout(r, 2000));
       }
+      await executeShell(tracker, serial, showTouchesRestoreCommand()).catch(() => undefined);
 
       // Pull file from device
       const localPath = path.join(os.tmpdir(), `mdf-record-${serial}-${Date.now()}.mp4`);

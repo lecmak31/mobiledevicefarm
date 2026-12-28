@@ -153,3 +153,72 @@ describe('Detecting a successful rotation', () => {
     expect(packageNames.length > 0).toBe(false);
   });
 });
+
+/**
+ * "Show taps" during a recording: the commands run here in a real `sh` with a
+ * stand-in `settings`, so the shell logic itself is tested, not just the text.
+ */
+describe('Taps in the recording (show_touches)', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { mkdtempSync, readFileSync, writeFileSync, existsSync } = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { showTouchesOnCommand, showTouchesRestoreCommand, SHOW_TOUCHES_MARKER } = await import(
+    '../src/android/screen-record.js'
+  );
+
+  /** A phone in miniature: one setting in a file, `settings get/put` over it. */
+  function phone(initial: string) {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'mdf-touches-'));
+    const value = path.join(dir, 'value');
+    const marker = path.join(dir, 'marker');
+    writeFileSync(value, `${initial}\n`);
+    const stub = `settings() { if [ "$1" = get ]; then cat ${value}; else echo "$4" > ${value}; fi; }; `;
+    const run = (cmd: string) =>
+      execFileSync('sh', ['-c', stub + cmd.split(SHOW_TOUCHES_MARKER).join(marker)]);
+    return {
+      on: () => run(showTouchesOnCommand()),
+      restore: () => run(showTouchesRestoreCommand()),
+      value: () => readFileSync(value, 'utf8').trim(),
+      marked: () => existsSync(marker),
+    };
+  }
+
+  it('turns on for the recording and restores off', () => {
+    const p = phone('0');
+    p.on();
+    expect(p.value()).toBe('1');
+    p.restore();
+    expect(p.value()).toBe('0');
+    expect(p.marked()).toBe(false);
+  });
+
+  it('someone who keeps taps on permanently keeps them', () => {
+    const p = phone('1');
+    p.on();
+    p.restore();
+    expect(p.value()).toBe('1');
+  });
+
+  it('a second start does not overwrite the original with our 1', () => {
+    const p = phone('0');
+    p.on();
+    p.on();
+    p.restore();
+    expect(p.value()).toBe('0');
+  });
+
+  it('never set (null) goes back to off; restoring is idempotent', () => {
+    const p = phone('null');
+    p.on();
+    p.restore();
+    p.restore();
+    expect(p.value()).toBe('0');
+  });
+
+  it('without a marker it changes nothing - we never touch a setting we did not change', () => {
+    const p = phone('1');
+    p.restore();
+    expect(p.value()).toBe('1');
+  });
+});

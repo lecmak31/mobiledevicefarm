@@ -97,3 +97,36 @@ export async function recordingSize(serial: string): Promise<string | null> {
     return null;
   }
 }
+
+/**
+ * "Show taps" for the length of a recording.
+ *
+ * Android draws the dot itself, as a system overlay, so `screenrecord` burns it
+ * into the clip — every touch, whoever made it: the farm, Appium, a finger on
+ * the glass. No sync between the video and an action log is needed.
+ *
+ * It is a phone-wide setting, so it has to go back to what it was. The
+ * previous value lives in a marker file ON THE PHONE, not in provider memory:
+ * a provider restart mid-recording must not leave dots on for the next person.
+ * The marker is written only when absent, so a second start (or a start after
+ * a crash) never overwrites the real original with our own `1`. Restoring is
+ * idempotent and runs at stop, when `screenrecord` ends on its own, and in the
+ * session cleanup.
+ */
+export const SHOW_TOUCHES_MARKER = '/data/local/tmp/mdf-show-touches.prev';
+
+/** One shell round-trip: remember the current value (once), then turn the dots on. */
+export function showTouchesOnCommand(): string {
+  const m = SHOW_TOUCHES_MARKER;
+  return `[ -f ${m} ] || settings get system show_touches > ${m}; settings put system show_touches 1`;
+}
+
+/**
+ * Put the value back — only when it wasn't `1` before (someone who keeps taps
+ * on for themselves keeps them). Without a marker it does nothing: we never
+ * touch a setting we didn't change.
+ */
+export function showTouchesRestoreCommand(): string {
+  const m = SHOW_TOUCHES_MARKER;
+  return `if [ -f ${m} ]; then [ "$(cat ${m})" = "1" ] || settings put system show_touches 0; rm -f ${m}; fi`;
+}

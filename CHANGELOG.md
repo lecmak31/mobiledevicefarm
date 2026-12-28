@@ -16,6 +16,11 @@ together.
   itself too. The last adb calls that went through a shell now pass arguments
   directly, and a crafted ADB key can no longer make the key parser backtrack
   for seconds.
+- **Taps visible in screen recordings (Android).** While recording, the phone's
+  own "Show taps" is on, so every touch appears as a dot in the clip - from the
+  farm, Appium or a finger. The previous value is restored when the recording
+  stops or ends on its own, and in the session cleanup (also after a provider
+  restart mid-recording). People who keep "Show taps" on for themselves keep it.
 - **Security:** the Android provider no longer passes user- or phone-supplied
   values through a shell. Removing a port forward/reverse, pulling/pushing files
   and opening DevTools ran `adb` via `/bin/sh`, so a crafted spec, file path or a
