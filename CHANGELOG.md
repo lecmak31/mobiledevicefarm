@@ -47,6 +47,9 @@ together.
   it logs the error and keeps running.
 - The first jump from an old version without `deploy.sh` is documented step by
   step, including the database migrations and the `var/` certificates.
+- Quieter logs: the supervisor's `/healthz` checks are no longer logged (only
+  warnings and errors), and `farm.sh` rotates any log over 50 MB
+  (`MDF_LOG_MAX_MB`), keeping three previous files.
 
 ## v0.7.2 - 2026-11-13
 

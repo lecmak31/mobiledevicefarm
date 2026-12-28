@@ -162,6 +162,24 @@ is_healthy() {
   [ "$code" = "200" ]
 }
 
+# Size-capped logs. Services write with `>>` (O_APPEND), so copy-and-truncate
+# works under a running process: the next write lands at the start of the
+# emptied file. A server log reached 14M lines before this existed.
+LOG_MAX_BYTES=$(( ${MDF_LOG_MAX_MB:-50} * 1024 * 1024 ))
+LOG_KEEP=3
+rotate_logs() {
+  local f size i
+  for f in "$LOGS"/*.log; do
+    [ -f "$f" ] || continue
+    size=$(wc -c < "$f" 2>/dev/null || echo 0)
+    [ "$size" -gt "$LOG_MAX_BYTES" ] || continue
+    for (( i=LOG_KEEP-1; i>=1; i-- )); do
+      [ -f "$f.$i" ] && mv -f "$f.$i" "$f.$((i+1))"
+    done
+    cp "$f" "$f.1" && : > "$f"
+  done
+}
+
 log_line() {
   echo "$(date '+%Y-%m-%d %H:%M:%S')  $*" >> "$LOGS/nadzorca.log"
 }
@@ -236,6 +254,7 @@ supervisor_loop() {
     log_line "keeping the machine awake while the farm runs (caffeinate; MDF_ALLOW_SLEEP=1 to allow sleep)"
   fi
   while true; do
+    rotate_logs
     for u in "${SERVICES[@]}"; do
       is_healthy "$u" && continue
       in_grace "$u" && continue
@@ -266,6 +285,7 @@ cmd_start() {
     exit 0
   fi
 
+  rotate_logs
   for u in "${SERVICES[@]}"; do
     is_healthy "$u" || start_service "$u"
   done

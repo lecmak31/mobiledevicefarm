@@ -7,7 +7,9 @@ import { buildInfo } from '../build-info.js';
 const startTime = Date.now();
 
 const healthRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get('/healthz', async (_request, reply) => {
+  // The supervisor polls this every 10 s: at info level that was ~25 log lines
+  // per check, millions of lines a month. Only warnings and errors get logged.
+  fastify.get('/healthz', { logLevel: 'warn' }, async (_request, reply) => {
     const dbOk = await checkDatabase();
     const redisOk = await checkRedis();
     const allOk = dbOk && redisOk;
