@@ -21,14 +21,6 @@ together.
   itself too. The last adb calls that went through a shell now pass arguments
   directly, and a crafted ADB key can no longer make the key parser backtrack
   for seconds.
-- **Taps visible in screen recordings (Android).** While recording, the phone's
-  own "Show taps" is on, so every touch appears as a dot in the clip - from the
-  farm, Appium or a finger. The previous value is restored when the recording
-  stops or ends on its own, and in the session cleanup (also after a provider
-  restart mid-recording). People who keep "Show taps" on for themselves keep it.
-- Postgres and Redis containers restart on their own (`restart: unless-stopped`)
-  after a Mac reboot or a Docker restart, so the server no longer stays down with
-  `ECONNREFUSED :5433`. Docker Desktop itself must start at login.
 - **Security:** the Android provider no longer passes user- or phone-supplied
   values through a shell. Removing a port forward/reverse, pulling/pushing files
   and opening DevTools ran `adb` via `/bin/sh`, so a crafted spec, file path or a
@@ -37,6 +29,11 @@ together.
   `jdwp:<pid>`), and a reverse can no longer point the phone at the farm
   machine's own services (adb server, Postgres, Redis, the provider APIs).
   Uploaded file names can't escape the temp directory.
+- **Taps visible in screen recordings (Android).** While recording, the phone's
+  own "Show taps" is on, so every touch appears as a dot in the clip - from the
+  farm, Appium or a finger. The previous value is restored when the recording
+  stops or ends on its own, and in the session cleanup (also after a provider
+  restart mid-recording). People who keep "Show taps" on for themselves keep it.
 - Farms without internet: `ops/bundle.sh <tag>` builds an **offline bundle** on a
   machine with internet (code with git history, installed dependencies, built
   packages, DevTools frontend), and `ops/deploy.sh --bundle <file>` deploys it
@@ -46,6 +43,9 @@ together.
   frontend from disk (shipped in the offline bundle, or fetched with
   `ops/fetch-devtools-frontend.mjs`), falling back to the newest copy on disk when
   the phone's exact version isn't there.
+- Postgres and Redis containers restart on their own (`restart: unless-stopped`)
+  after a Mac reboot or a Docker restart, so the server no longer stays down with
+  `ECONNREFUSED :5433`. Docker Desktop itself must start at login.
 - Deploy's health check reads the server port from `.env` instead of assuming
   28001, so a farm on another port deploys too.
 - `farm.sh stop` waits for every port of a service (the server's certificate
@@ -58,6 +58,11 @@ together.
 - Quieter logs: the supervisor's `/healthz` checks are no longer logged (only
   warnings and errors), and `farm.sh` rotates any log over 50 MB
   (`MDF_LOG_MAX_MB`), keeping three previous files.
+- The artifacts list shows line counts in the farm's UI language, not the
+  machine's locale (an English UI on a Polish Mac showed "9098", not "9,098").
+- Dependencies updated, including zod 4, vite 6.4, react-router 7.18,
+  @fastify/static 11 and @fastify/swagger-ui 6; the unused bullmq is gone. No
+  action needed on update.
 
 ## v0.7.2 - 2026-11-13
 
