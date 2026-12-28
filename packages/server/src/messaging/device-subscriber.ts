@@ -1,10 +1,11 @@
 import { Redis } from 'ioredis';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import pino from 'pino';
 import { db } from '../db/client.js';
 import { writeAuditLog } from '../services/audit.service.js';
 import { touchSessionActivity } from '../services/session-timeout.service.js';
-import { devices } from '../db/schema.js';
+import { devices, devicePools, users } from '../db/schema.js';
+import { canSeeDevice, isAdminRole } from '../services/device-access.js';
 import { env } from '../config/env.js';
 import { getRedis } from './redis.js';
 import { devicesOnline } from '../telemetry/metrics.js';
@@ -87,29 +88,69 @@ export function redisSnapshots(): SnapshotSource {
  */
 const lastAppliedAt = new Map<string, number>();
 
-// SSE clients listening for device status changes
-const sseClients = new Set<{
+// SSE clients listening for device status changes. Each one remembers who is
+// on the other end, so an event reaches only the people who may see that phone.
+export interface SSEClient {
+  userId: string;
   send: (data: string) => void;
   close: () => void;
-}>();
+}
 
-export function addSSEClient(client: {
-  send: (data: string) => void;
-  close: () => void;
-}): void {
+const sseClients = new Set<SSEClient>();
+
+export function addSSEClient(client: SSEClient): void {
   sseClients.add(client);
 }
 
-export function removeSSEClient(client: {
-  send: (data: string) => void;
-  close: () => void;
-}): void {
+export function removeSSEClient(client: SSEClient): void {
   sseClients.delete(client);
 }
 
-function broadcastSSE(event: string, data: unknown): void {
+/** For tests: how many streams are open. */
+export function sseClientCount(): number {
+  return sseClients.size;
+}
+
+/**
+ * Sends a device event to the streams of people who can see that device.
+ *
+ * The same rule as the device list (canSeeDevice): another team's phone or one
+ * in quarantine must not leak through the stream either. Role and team are read
+ * from the database on every event, not taken from the token - a person moved
+ * to another team stops seeing the old team's phones right away, and the stream
+ * of a deactivated or deleted account is closed.
+ */
+export async function broadcastDeviceEvent(event: string, serial: string, data: unknown): Promise<void> {
+  if (sseClients.size === 0) return;
   const message = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-  for (const client of sseClients) {
+
+  const [device] = await db
+    .select({ poolId: devices.poolId, poolTeamId: devicePools.teamId })
+    .from(devices)
+    .leftJoin(devicePools, eq(devicePools.id, devices.poolId))
+    .where(eq(devices.serial, serial))
+    .limit(1);
+
+  const clients = [...sseClients];
+  const userIds = [...new Set(clients.map((c) => c.userId))];
+  const people = await db
+    .select({ id: users.id, role: users.role, teamId: users.teamId, isActive: users.isActive, deletedAt: users.deletedAt })
+    .from(users)
+    .where(inArray(users.id, userIds));
+  const byId = new Map(people.map((p) => [p.id, p]));
+
+  for (const client of clients) {
+    const person = byId.get(client.userId);
+    if (!person || !person.isActive || person.deletedAt) {
+      sseClients.delete(client);
+      try { client.close(); } catch { /* already gone */ }
+      continue;
+    }
+    // A device not in the database yet is visible to admins only.
+    const visible = device
+      ? canSeeDevice(person, { poolId: device.poolId, poolTeamId: device.poolTeamId })
+      : isAdminRole(person.role);
+    if (!visible) continue;
     try {
       client.send(message);
     } catch {
@@ -311,13 +352,13 @@ export async function handleDeviceState(state: DeviceStateMessage): Promise<void
     .where(eq(devices.status, 'online'));
   devicesOnline.set(onlineDevices.length);
 
-  // Broadcast to SSE clients
-  broadcastSSE('deviceStatus', {
+  // Broadcast to the SSE streams of people who can see this device
+  await broadcastDeviceEvent('deviceStatus', state.serial, {
     serial: state.serial,
     status: applied,
     model: state.properties?.model,
     streamUrl: state.streamUrl,
-  });
+  }).catch((err) => logger.warn({ err, serial: state.serial }, 'SSE broadcast failed'));
 
   logger.info(
     { serial: state.serial, status: applied },

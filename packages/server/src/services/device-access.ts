@@ -67,6 +67,24 @@ export function visibleDevicesCondition(viewer: Viewer): SQL | undefined {
 }
 
 /**
+ * The visibility rule itself, for a device whose pool is already known.
+ *
+ * Kept as one function so every place that decides "can this person see this
+ * phone" - the API lookups below and the SSE stream - applies the same rule.
+ */
+export function canSeeDevice(
+  viewer: { role: string; teamId?: string | null },
+  device: { poolId: string | null; poolTeamId: string | null }
+): boolean {
+  if (isAdminRole(viewer.role)) return true;
+  // No pool - the device is in quarantine, visible only to an admin.
+  if (!device.poolId) return false;
+  const shared = device.poolTeamId === null;
+  const ownTeam = viewer.teamId != null && device.poolTeamId === viewer.teamId;
+  return shared || ownTeam;
+}
+
+/**
  * The device visible to this person, or null.
  *
  * Null means "no such device" from the caller's point of view — and that's how
@@ -82,14 +100,7 @@ export async function findVisibleDevice(viewer: Viewer, serial: string) {
     .limit(1);
 
   if (!row) return null;
-  if (isAdminRole(viewer.role)) return row.device;
-
-  // No pool — the device is in quarantine, visible only to an admin.
-  if (!row.device.poolId) return null;
-
-  const shared = row.poolTeamId === null;
-  const ownTeam = viewer.teamId != null && row.poolTeamId === viewer.teamId;
-  return shared || ownTeam ? row.device : null;
+  return canSeeDevice(viewer, { poolId: row.device.poolId, poolTeamId: row.poolTeamId }) ? row.device : null;
 }
 
 /** The same by id — used by bookings. */

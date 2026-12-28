@@ -9,6 +9,11 @@ together.
 
 ## Unreleased
 
+- **Security:** the device event stream (`GET /api/v1/events/devices`, SSE)
+  sent every phone's status changes to every signed-in account - including
+  another team's phones and phones in quarantine. It now follows the same rule
+  as the device list, reads role and team from the database on every event (a
+  team move applies at once), and closes the stream of a deactivated account.
 - **Security:** a device serial from the request path can no longer steer the
   server's requests to the provider APIs (an encoded `../` used to reach other
   provider routes). Serials are checked on the way in (400 `invalid_serial`) and
