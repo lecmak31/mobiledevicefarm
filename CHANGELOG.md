@@ -21,6 +21,9 @@ together.
   farm, Appium or a finger. The previous value is restored when the recording
   stops or ends on its own, and in the session cleanup (also after a provider
   restart mid-recording). People who keep "Show taps" on for themselves keep it.
+- Postgres and Redis containers restart on their own (`restart: unless-stopped`)
+  after a Mac reboot or a Docker restart, so the server no longer stays down with
+  `ECONNREFUSED :5433`. Docker Desktop itself must start at login.
 - **Security:** the Android provider no longer passes user- or phone-supplied
   values through a shell. Removing a port forward/reverse, pulling/pushing files
   and opening DevTools ran `adb` via `/bin/sh`, so a crafted spec, file path or a

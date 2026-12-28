@@ -2,6 +2,8 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: mdf-postgres
+    # Comes back after a reboot or Docker restart; without it the server fails with ECONNREFUSED :5433.
+    restart: unless-stopped
     environment:
       POSTGRES_USER: mdf
       POSTGRES_PASSWORD: mdf_secret
@@ -19,6 +21,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: mdf-redis
+    restart: unless-stopped
     ports:
       - "6379:6379"
     volumes:
