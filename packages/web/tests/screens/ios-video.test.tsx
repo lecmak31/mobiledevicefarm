@@ -11,6 +11,15 @@ vi.mock('../../src/lib/api.js', async importOriginal => ({
 }));
 import IosControl from '../../src/pages/IosControl.js';
 
+/**
+ * The canvas renders first and the socket opens in an effect right after, so
+ * waiting for the canvas alone races on a slow machine (it did on CI).
+ */
+async function videoShown() {
+  await screen.findByTestId('ios-video');
+  await waitFor(() => expect(FakeSocket.last).not.toBeNull());
+}
+
 /** A WebSocket the test drives by hand. */
 class FakeSocket {
   static last: FakeSocket | null = null;
@@ -45,7 +54,7 @@ describe('iPhone preview: H.264 over the cable, MJPEG as fallback', () => {
     vi.stubGlobal('VideoDecoder', class { state = 'unconfigured'; configure() {} close() {} });
     vi.stubGlobal('WebSocket', FakeSocket);
     const view = open();
-    expect(await screen.findByTestId('ios-video')).toBeInTheDocument();
+    await videoShown();
     expect(FakeSocket.last?.url).toBe(`${VIDEO}?ticket=t1&r=0`);
     expect(document.querySelector(`img[src^="${MJPEG}"]`)).toBeNull();
     view.unmount();
@@ -55,7 +64,7 @@ describe('iPhone preview: H.264 over the cable, MJPEG as fallback', () => {
     vi.stubGlobal('VideoDecoder', class { state = 'unconfigured'; configure() {} close() {} });
     vi.stubGlobal('WebSocket', FakeSocket);
     const view = open();
-    await screen.findByTestId('ios-video');
+    await videoShown();
     api.streamTicket.mockResolvedValue({ ticket: 't2', streamUrl: MJPEG, audioStreamUrl: null, videoStreamUrl: VIDEO });
     await act(async () => { FakeSocket.last?.onclose?.(); });
     await waitFor(() => expect(document.querySelector('img[src*="ticket=t2"]')).not.toBeNull());
