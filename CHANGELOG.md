@@ -7,7 +7,7 @@ the commit messages; here what counts is what you see in operation.
 Format: newest first. The whole farm has one version, because all parts deploy
 together.
 
-## Unreleased
+## v0.7.3 - 2026-12-28
 
 - **Security:** the device event stream (`GET /api/v1/events/devices`, SSE)
   sent every phone's status changes to every signed-in account - including
