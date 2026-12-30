@@ -13,7 +13,7 @@ const publicInfoMock = vi.fn(() => Promise.resolve({}));
 
 vi.mock('../../src/lib/api.js', () => ({
   userApi: {
-    list: () => listMock(),
+    list: (params?: unknown) => listMock(params),
     update: (id: string, d: unknown) => updateMock(id, d),
     remove: (id: string) => removeMock(id),
     setPassword: (id: string, password: string) => setPasswordMock(id, password),
@@ -30,7 +30,7 @@ vi.mock('../../src/lib/auth-context.js', () => ({
   useAuth: () => ({ user: { id: 'me', name: 'Me', role: myRole } }),
 }));
 
-const { default: AdminUsers } = await import('../../src/pages/AdminUsers.js');
+const { default: AdminUsers, pageNumbers } = await import('../../src/pages/AdminUsers.js');
 
 const USER = {
   id: 'u1',
@@ -208,5 +208,83 @@ describe('User management screen', () => {
     } finally {
       myRole = 'super-admin';
     }
+  });
+});
+
+/**
+ * Paging and search run on the server. The list used to load 100 accounts and
+ * filter those in the browser, so anyone past the first hundred was unreachable.
+ */
+describe('User list - server-side search and pages', () => {
+  const people = (from: number, n: number) =>
+    Array.from({ length: n }, (_, i) => ({ ...USER, id: `u${from + i}`, name: `user-${from + i}`, email: `user-${from + i}@example.com` }));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    myRole = 'super-admin';
+    localStorage.clear();
+    teamsMock.mockResolvedValue({ teams: [] });
+    listMock.mockImplementation(async (p?: { q?: string; page?: number; limit?: number }) => {
+      const all = p?.q ? people(120, 10) : people(1, 1284);
+      const limit = p?.limit ?? all.length;
+      const page = p?.page ?? 1;
+      return { users: all.slice((page - 1) * limit, page * limit), total: all.length, totalAll: 1284, page, limit: p?.limit ?? null };
+    });
+  });
+
+  it('asks the server for the first 50 and shows the range and the pages', async () => {
+    renderScreen(<AdminUsers />);
+    await screen.findByText('user-1');
+    expect(listMock).toHaveBeenLastCalledWith({ q: undefined, page: 1, limit: 50 });
+    expect(screen.getByText('Showing 1–50 of 1,284')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Page 26' })).toBeInTheDocument();
+  });
+
+  it('the next page comes from the server', async () => {
+    renderScreen(<AdminUsers />);
+    await screen.findByText('user-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByText('user-51')).toBeInTheDocument();
+    expect(listMock).toHaveBeenLastCalledWith({ q: undefined, page: 2, limit: 50 });
+    expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('search goes to the server over every account and starts from page 1', async () => {
+    renderScreen(<AdminUsers />);
+    await screen.findByText('user-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await screen.findByText('user-51');
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await screen.findByText('user-101');
+    await userEvent.type(screen.getByRole('searchbox'), 'user-12');
+    await waitFor(() => expect(listMock).toHaveBeenLastCalledWith({ q: 'user-12', page: 1, limit: 50 }));
+    expect(await screen.findByText('Found 10 of 1,284')).toBeInTheDocument();
+    expect(screen.getByText('user-125')).toBeInTheDocument();
+    expect(screen.queryByText('user-101')).not.toBeInTheDocument();
+  });
+
+  it('"All" loads every account without a limit, and the choice is remembered', async () => {
+    // 130 accounts, not 1284: rendering every row in jsdom is what this would time.
+    listMock.mockImplementation(async (p?: { page?: number; limit?: number }) => {
+      const all = people(1, 130);
+      const limit = p?.limit ?? all.length;
+      const page = p?.page ?? 1;
+      return { users: all.slice((page - 1) * limit, page * limit), total: 130, totalAll: 130, page, limit: p?.limit ?? null };
+    });
+    renderScreen(<AdminUsers />);
+    await screen.findByText('user-1');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /per page/i }), 'all');
+    await waitFor(() => expect(listMock).toHaveBeenLastCalledWith({ q: undefined, page: undefined, limit: undefined }));
+    expect(await screen.findByText('user-130')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: /pages/i })).not.toBeInTheDocument();
+    expect(localStorage.getItem('mdf.adminUsers.pageSize')).toBe('all');
+  });
+
+  it('page buttons: first, last, the current one with neighbours, gaps between', () => {
+    expect(pageNumbers(1, 1)).toEqual([1]);
+    expect(pageNumbers(1, 26)).toEqual([1, 2, null, 26]);
+    expect(pageNumbers(5, 26)).toEqual([1, null, 4, 5, 6, null, 26]);
+    expect(pageNumbers(3, 26)).toEqual([1, 2, 3, 4, null, 26]);
+    expect(pageNumbers(26, 26)).toEqual([1, null, 25, 26]);
   });
 });

@@ -819,7 +819,15 @@ export const poolApi = {
 
 // Users
 export const userApi = {
-  list: () => request<{ users: any[] }>('/users'),
+  /** Without params: every account. `q` searches name and email on the server. */
+  list: (params: { q?: string; page?: number; limit?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set('q', params.q);
+    if (params.page) qs.set('page', String(params.page));
+    if (params.limit) qs.set('limit', String(params.limit));
+    const s = qs.toString();
+    return request<{ users: any[]; total: number; totalAll: number; page: number; limit: number | null }>(`/users${s ? `?${s}` : ''}`);
+  },
   update: (id: string, data: any) =>
     request<{ user: any }>(`/users/${id}`, {
       method: 'PATCH',

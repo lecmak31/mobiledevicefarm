@@ -1,16 +1,42 @@
 import { notifyError, notifyInfo } from '../lib/notices.js';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import ConfirmDialog from '../components/ui/ConfirmDialog.js';
 import { userApi, teamApi, auth } from '../lib/api.js';
-import { useT, type TranslationKey } from '../lib/i18n/index.js';
+import { useI18n, type TranslationKey } from '../lib/i18n/index.js';
 import RowAction from '../components/ui/RowAction.js';
 import { USER_ROLES } from '@mdf/shared';
 import RolesReference from '../components/admin/RolesReference.js';
 import { usePublicInfo } from '../lib/public-info.js';
 import { useAuth } from '../lib/auth-context.js';
 
+const PAGE_SIZES = ['50', '100', '200', 'all'] as const;
+type PageSize = (typeof PAGE_SIZES)[number];
+/** Remembered per browser - a convenience, so a failed read just means the default. */
+const PAGE_SIZE_KEY = 'mdf.adminUsers.pageSize';
+
+function readPageSize(): PageSize {
+  try {
+    const v = localStorage.getItem(PAGE_SIZE_KEY);
+    return (PAGE_SIZES as readonly string[]).includes(v ?? '') ? (v as PageSize) : '50';
+  } catch {
+    return '50';
+  }
+}
+
+/** 1 … 4 5 6 … 26: first, last, and the current page with its neighbours; null = a gap. */
+export function pageNumbers(current: number, count: number): (number | null)[] {
+  const keep = new Set([1, count, current - 1, current, current + 1].filter((p) => p >= 1 && p <= count));
+  const sorted = [...keep].sort((a, b) => a - b);
+  const out: (number | null)[] = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) out.push(p - sorted[i - 1] === 2 ? p - 1 : null);
+    out.push(p);
+  });
+  return out;
+}
+
 export default function AdminUsers() {
-  const t = useT();
+  const { t, language } = useI18n();
   const info = usePublicInfo();
   // Same rule as the server: only a super-admin touches a super-admin or grants the role.
   const { user: me } = useAuth();
@@ -30,6 +56,14 @@ export default function AdminUsers() {
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  // Paging and search run on the server: the list can hold thousands of
+  // accounts, and filtering only what was loaded used to hide everyone past
+  // the first hundred.
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(readPageSize);
+  const [total, setTotal] = useState(0);
+  const [totalAll, setTotalAll] = useState<number | null>(null);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -55,20 +89,51 @@ export default function AdminUsers() {
   }
 
   useEffect(() => {
-    loadUsers();
     teamApi.list().then(d => setTeams(d.teams)).catch(() => {});
   }, []);
 
-  async function loadUsers() {
+  // Typing settles for a moment before the server is asked, and a new search
+  // starts from page 1 - otherwise the result could sit on a page past its end.
+  // Only a real change of the phrase resets the page: without this check the
+  // first run after mount sent someone who had already clicked "next" back to 1.
+  useEffect(() => {
+    const next = search.trim();
+    if (next === query) return;
+    const id = setTimeout(() => {
+      setQuery(next);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(id);
+  }, [search, query]);
+
+  const loadUsers = useCallback(async () => {
     try {
-      const data = await userApi.list();
+      const limit = pageSize === 'all' ? undefined : Number(pageSize);
+      const data = await userApi.list({ q: query || undefined, page: limit ? page : undefined, limit });
       setUsers(data.users);
+      setTotal(data.total);
+      setTotalAll(data.totalAll);
     } catch {
       console.error('Failed to load users');
     } finally {
       setLoading(false);
     }
+  }, [query, page, pageSize]);
+
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
+
+  function changePageSize(value: PageSize) {
+    setPageSize(value);
+    setPage(1);
+    try { localStorage.setItem(PAGE_SIZE_KEY, value); } catch { /* private mode */ }
   }
+
+  const pageCount = pageSize === 'all' ? 1 : Math.max(1, Math.ceil(total / Number(pageSize)));
+  const fmt = (n: number) => n.toLocaleString(language);
+  const firstShown = users.length ? (pageSize === 'all' ? 1 : (page - 1) * Number(pageSize) + 1) : 0;
+  const lastShown = firstShown ? firstShown + users.length - 1 : 0;
 
   async function handleRoleChange(userId: string, role: string) {
     try {
@@ -142,7 +207,10 @@ export default function AdminUsers() {
     setUserToRemove(null);
     try {
       await userApi.remove(id);
-      setUsers((prev) => prev.filter((u) => u.id !== id));
+      // Reload: the page shifts by one, and if it was the last row on the last
+      // page, step back a page.
+      if (users.length === 1 && page > 1) setPage(page - 1);
+      else await loadUsers();
     } catch (err: any) {
       notifyError(t('admin.deleteFailed'), err);
     }
@@ -161,16 +229,6 @@ export default function AdminUsers() {
     }
   }
 
-  // Quick filter by name or email — the list can be long and you usually look for
-  // a specific person.
-  const query = search.trim().toLowerCase();
-  const visible = query
-    ? users.filter(
-        (u) =>
-          (u.name ?? '').toLowerCase().includes(query) ||
-          (u.email ?? '').toLowerCase().includes(query)
-      )
-    : users;
 
   if (loading) return <p className="text-content-muted">{t('common.loading')}</p>;
 
@@ -274,8 +332,22 @@ export default function AdminUsers() {
           className="w-full max-w-sm px-3 py-1.5 border border-border-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-red"
         />
         {query && (
-          <span className="text-xs text-content-muted whitespace-nowrap">{visible.length}/{users.length}</span>
+          <span className="text-xs text-content-muted whitespace-nowrap" aria-live="polite">
+            {t('admin.foundOf', { n: fmt(total), total: fmt(totalAll ?? total) })}
+          </span>
         )}
+        <label className="ml-auto flex items-center gap-2 text-xs text-content-muted whitespace-nowrap">
+          {t('admin.perPage')}
+          <select
+            value={pageSize}
+            onChange={(e) => changePageSize(e.target.value as PageSize)}
+            className="px-2 py-1 border border-border-strong rounded-lg text-sm bg-surface text-content"
+          >
+            {PAGE_SIZES.map((s) => (
+              <option key={s} value={s}>{s === 'all' ? t('admin.perPageAll') : s}</option>
+            ))}
+          </select>
+        </label>
       </div>
 
       <div className="bg-surface rounded-xl shadow-sm border border-border-subtle overflow-hidden">
@@ -292,7 +364,7 @@ export default function AdminUsers() {
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle">
-            {visible.map((user) => (
+            {users.map((user) => (
               <tr key={user.id} className="hover:bg-surface-raised">
                 <td className="px-4 py-3 font-medium text-content">
                   {user.name}
@@ -394,7 +466,7 @@ export default function AdminUsers() {
                 </td>
               </tr>
             ))}
-            {query && visible.length === 0 && (
+            {query && users.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-4 py-6 text-center text-content-muted">
                   {t('admin.noMatches')}
@@ -404,6 +476,50 @@ export default function AdminUsers() {
           </tbody>
         </table>
       </div>
+
+      {total > 0 && (
+        <div className="flex flex-wrap items-center gap-2 mt-3 text-xs text-content-muted">
+          <span>{t('admin.showingRange', { from: fmt(firstShown), to: fmt(lastShown), total: fmt(total) })}</span>
+          {pageCount > 1 && (
+            <nav aria-label={t('admin.pagination')} className="ml-auto flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setPage(page - 1)}
+                disabled={page <= 1}
+                aria-label={t('admin.prevPage')}
+                className="px-2 py-1 rounded-lg border border-border-strong text-content disabled:opacity-40"
+              >
+                ‹
+              </button>
+              {pageNumbers(page, pageCount).map((p, i) =>
+                p === null ? (
+                  <span key={`gap-${i}`} className="px-1">…</span>
+                ) : (
+                  <button
+                    type="button"
+                    key={p}
+                    onClick={() => setPage(p)}
+                    aria-current={p === page ? 'page' : undefined}
+                    aria-label={t('admin.pageN', { n: p })}
+                    className={`min-w-8 px-2 py-1 rounded-lg border ${p === page ? 'border-brand-navy bg-brand-navy text-white font-semibold' : 'border-border-strong text-content hover:bg-surface-raised'}`}
+                  >
+                    {p}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                onClick={() => setPage(page + 1)}
+                disabled={page >= pageCount}
+                aria-label={t('admin.nextPage')}
+                className="px-2 py-1 rounded-lg border border-border-strong text-content disabled:opacity-40"
+              >
+                ›
+              </button>
+            </nav>
+          )}
+        </div>
+      )}
 
       {resetCode && (
         <div

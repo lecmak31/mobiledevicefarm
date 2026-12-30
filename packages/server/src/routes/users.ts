@@ -45,7 +45,8 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
   // Without parameters: every account (there used to be a hard cap of 100, so
   // anyone past the first hundred could neither be seen nor found). Optional:
   // `q` searches name and email on the server, `page` + `limit` paginate;
-  // `total` is the count matching `q`, so a client can draw the pages.
+  // `total` is the count matching `q`, so a client can draw the pages, and
+  // `totalAll` the count of every account.
   fastify.get<{ Querystring: { q?: string; page?: string; limit?: string } }>(
     '/',
     { preHandler: requirePermission('user:view') },
@@ -66,6 +67,10 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
         : isNull(users.deletedAt);
 
       const [{ total }] = await db.select({ total: count() }).from(users).where(where);
+      // Every account, for "found 7 of 1284" while searching.
+      const totalAll = q
+        ? (await db.select({ n: count() }).from(users).where(isNull(users.deletedAt)))[0].n
+        : total;
       const base = db
         .select({
           id: users.id,
@@ -82,7 +87,7 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
         .orderBy(users.name, users.email);
       const rows = limit === undefined ? await base : await base.limit(limit).offset((page - 1) * limit);
 
-      return reply.send({ users: rows, total, page: limit === undefined ? 1 : page, limit: limit ?? null });
+      return reply.send({ users: rows, total, totalAll, page: limit === undefined ? 1 : page, limit: limit ?? null });
     }
   );
 

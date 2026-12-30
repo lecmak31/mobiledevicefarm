@@ -67,6 +67,7 @@ describe('User list beyond 100 accounts', () => {
       'user-125', 'user-126', 'user-127', 'user-128', 'user-129',
     ]);
     expect(body.total).toBe(10);
+    expect(body.totalAll).toBe(132);
     expect((await list('?q=user-129%40example')).body.total).toBe(1);
   });
 

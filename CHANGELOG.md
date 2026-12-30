@@ -12,7 +12,12 @@ together.
 - **Fixed:** the user list stopped at 100 accounts, so anyone past the first
   hundred could neither be seen nor found with the page's search. The list now
   shows every account. `GET /api/v1/users` also takes `q` (server-side search
-  by name or email), `page` and `limit` (1-500), and returns `total`.
+  by name or email), `page` and `limit` (1-500), and returns `total` and
+  `totalAll`.
+- **The user list has pages.** Search runs on the server over every account
+  ("Found 7 of 1,284"), "Per page" offers 50 / 100 / 200 / All (remembered in
+  the browser), and page buttons sit under the table. A new search starts from
+  page 1.
 
 ## v0.7.3 - 2026-12-28
 
