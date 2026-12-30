@@ -11,7 +11,7 @@ import {
   deviceBookings,
   bookingSeries,
 } from '../db/schema.js';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, count, eq, gt, ilike, isNull, or } from 'drizzle-orm';
 import { writeAuditLog } from '../services/audit.service.js';
 import { updateUserSchema, setPasswordSchema } from '@mdf/shared';
 import { hashPassword, bumpPasswordEpoch, issueResetCode } from '../services/auth.service.js';
@@ -40,12 +40,33 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
   const targetRole = async (id: string) =>
     (await db.select({ role: users.role }).from(users).where(eq(users.id, id)).limit(1))[0]?.role;
 
-  // GET /api/v1/users — list users (requires user:view)
-  fastify.get(
+  // GET /api/v1/users - list users (requires user:view)
+  //
+  // Without parameters: every account (there used to be a hard cap of 100, so
+  // anyone past the first hundred could neither be seen nor found). Optional:
+  // `q` searches name and email on the server, `page` + `limit` paginate;
+  // `total` is the count matching `q`, so a client can draw the pages.
+  fastify.get<{ Querystring: { q?: string; page?: string; limit?: string } }>(
     '/',
     { preHandler: requirePermission('user:view') },
-    async (_request, reply) => {
-      const allUsers = await db
+    async (request, reply) => {
+      const q = (request.query.q ?? '').trim();
+      const limitRaw = request.query.limit;
+      const limit = limitRaw === undefined ? undefined : Number(limitRaw);
+      const page = Math.max(1, Number(request.query.page ?? 1) || 1);
+      if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 500)) {
+        return reply.status(400).send({ error: 'limit must be an integer from 1 to 500', code: 'invalid_limit' });
+      }
+
+      // Deleted accounts stay in the DB for history, but have no business on
+      // the list - for the admin they're gone.
+      const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      const where = q
+        ? and(isNull(users.deletedAt), or(ilike(users.name, pattern), ilike(users.email, pattern)))
+        : isNull(users.deletedAt);
+
+      const [{ total }] = await db.select({ total: count() }).from(users).where(where);
+      const base = db
         .select({
           id: users.id,
           email: users.email,
@@ -57,13 +78,11 @@ const userRoutes: FastifyPluginAsync = async (fastify) => {
           createdAt: users.createdAt,
         })
         .from(users)
-        // Deleted accounts stay in the DB for history, but have no business on
-        // the list — for the admin they're gone.
-        .where(isNull(users.deletedAt))
-        .limit(100)
+        .where(where)
         .orderBy(users.name, users.email);
+      const rows = limit === undefined ? await base : await base.limit(limit).offset((page - 1) * limit);
 
-      return reply.send({ users: allUsers });
+      return reply.send({ users: rows, total, page: limit === undefined ? 1 : page, limit: limit ?? null });
     }
   );
 

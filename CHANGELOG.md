@@ -7,6 +7,13 @@ the commit messages; here what counts is what you see in operation.
 Format: newest first. The whole farm has one version, because all parts deploy
 together.
 
+## Unreleased
+
+- **Fixed:** the user list stopped at 100 accounts, so anyone past the first
+  hundred could neither be seen nor found with the page's search. The list now
+  shows every account. `GET /api/v1/users` also takes `q` (server-side search
+  by name or email), `page` and `limit` (1-500), and returns `total`.
+
 ## v0.7.3 - 2026-12-28
 
 - **Security:** the device event stream (`GET /api/v1/events/devices`, SSE)
